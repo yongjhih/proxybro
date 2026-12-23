@@ -238,12 +238,18 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(revealBtn);
     expect(screen.getByText(/Bearer sample-synthetic-token-001/i)).toBeTruthy();
 
-    // 1-click Mock Response adds mock item DIRECTLY without popping a modal!
+    // 1-click Mock Response adds mock item DIRECTLY without popping a modal, with inline toggle switch!
     const mocksBefore = screen.getAllByTestId('sidebar-mock-item').length;
     fireEvent.click(screen.getByTestId('inspector-direct-mock-btn'));
     await waitFor(() => {
       expect(screen.getAllByTestId('sidebar-mock-item')).toHaveLength(mocksBefore + 1);
     });
+    const firstMockToggle = screen.getAllByTestId('sidebar-mock-toggle')[0]!;
+    expect(firstMockToggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(firstMockToggle);
+    expect(firstMockToggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(firstMockToggle);
+    expect(firstMockToggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByTestId('pure-mock-dialog')).toBeNull();
     expect(screen.queryByText('Rules & Security Settings')).toBeNull();
 

@@ -92,6 +92,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
@@ -1412,6 +1413,20 @@ export function App() {
     setMockDialogOpen(true);
   };
 
+  const handleToggleMock = useCallback(
+    async (mock: MockRule) => {
+      if (!connected) {
+        setMocks((prev) => prev.map((m) => (m.id === mock.id ? { ...m, enabled: !m.enabled } : m)));
+        return;
+      }
+      await executeWithWritePasskey(`PATCH /api/mocks/${mock.id}`, async (wt) => {
+        await client.updateMock(mock.id, { enabled: !mock.enabled }, wt);
+        setMocks(await client.listMocks());
+      });
+    },
+    [connected, client, executeWithWritePasskey]
+  );
+
   const startSidebarResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -2010,22 +2025,35 @@ export function App() {
               {mocks.length > 0 && (
                 <div className="flex flex-col gap-0.5 pl-1.5">
                   {mocks.slice(0, 12).map((m) => (
-                    <button
+                    <div
                       key={m.id}
-                      type="button"
                       data-testid="sidebar-mock-item"
-                      onClick={() => handleOpenMockDialog(m.id)}
                       className={cn(
-                        'flex items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left text-[11px] hover:bg-accent',
-                        !m.enabled && 'opacity-50'
+                        'flex items-center justify-between gap-1.5 rounded px-1.5 py-1 text-[11px] hover:bg-accent',
+                        !m.enabled && 'opacity-55'
                       )}
                       title={m.urlPattern}
                     >
-                      <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">
-                        {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLK' : m.status}
-                      </span>
-                      <span className="truncate font-mono text-sidebar-foreground">{m.name || m.urlPattern}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenMockDialog(m.id)}
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                      >
+                        <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">
+                          {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLK' : m.status}
+                        </span>
+                        <span className="truncate font-mono text-sidebar-foreground">
+                          {m.name || m.urlPattern}
+                        </span>
+                      </button>
+                      <Switch
+                        size="sm"
+                        data-testid="sidebar-mock-toggle"
+                        aria-label={`Toggle ${m.name || m.urlPattern}`}
+                        checked={m.enabled}
+                        onCheckedChange={() => void handleToggleMock(m)}
+                      />
+                    </div>
                   ))}
                 </div>
               )}
@@ -2501,16 +2529,7 @@ export function App() {
               setMocks(await client.listMocks());
             });
           }}
-          onToggleMock={async (mock) => {
-            if (!connected) {
-              setMocks((prev) => prev.map((m) => (m.id === mock.id ? { ...m, enabled: !m.enabled } : m)));
-              return;
-            }
-            await executeWithWritePasskey(`PATCH /api/mocks/${mock.id}`, async (wt) => {
-              await client.updateMock(mock.id, { enabled: !mock.enabled }, wt);
-              setMocks(await client.listMocks());
-            });
-          }}
+          onToggleMock={handleToggleMock}
           onDeleteMock={async (id) => {
             if (!connected) {
               setMocks((prev) => prev.filter((m) => m.id !== id));
