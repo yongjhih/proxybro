@@ -348,9 +348,34 @@ export function TrafficTable({
     return { tableMinTs: min, tableSpanMs: Math.max(1, max - min) };
   }, [rows]);
 
-  // 1-click scroll & flash back to the currently selected traffic row (even when virtualized off-screen)
+  const lastHandledScrollTokenRef = useRef(0);
+  const pendingScrollTargetRef = useRef<{
+    readonly token: number;
+    readonly recordId: string;
+    readonly frameId: string | undefined;
+  } | null>(null);
+
+  // 1-click scroll & flash back to the currently selected traffic row ONLY when
+  // `scrollToSelectedToken` explicitly increments (never on normal row clicks, live traffic, or resize).
   useEffect(() => {
     if (!scrollToSelectedToken || !selectedRecordId) return;
+    if (scrollToSelectedToken > lastHandledScrollTokenRef.current) {
+      pendingScrollTargetRef.current = {
+        token: scrollToSelectedToken,
+        recordId: selectedRecordId,
+        frameId: selectedFrameId
+      };
+    }
+
+    const pending = pendingScrollTargetRef.current;
+    if (!pending) return;
+    if (pending.recordId !== selectedRecordId || pending.frameId !== selectedFrameId) {
+      // User clicked a different traffic item before any pending jump resolved — cancel pending jump!
+      lastHandledScrollTokenRef.current = pending.token;
+      pendingScrollTargetRef.current = null;
+      return;
+    }
+
     const targetIdx = rows.findIndex((row) => {
       if (row.rowType === 'group') {
         return row.entries.some((e) =>
@@ -365,6 +390,9 @@ export function TrafficTable({
         : e.entryType === 'record' && e.record.id === selectedRecordId;
     });
     if (targetIdx < 0) return;
+
+    lastHandledScrollTokenRef.current = pending.token;
+    pendingScrollTargetRef.current = null;
 
     const targetTop = Math.max(
       0,

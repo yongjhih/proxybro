@@ -93,6 +93,13 @@ describe('@proxybro/web full UX interactions', () => {
     expect(streamItems[0]!.textContent).toContain('ws');
     fireEvent.click(streamItems[0]!);
     expect(streamItems[0]!.getAttribute('aria-current')).toBe('true');
+
+    // Regression: clicking a traffic row after an explicit jump/locate MUST NOT jump or reset scrollTop!
+    const listbox = screen.getByRole('listbox');
+    listbox.scrollTop = 180;
+    fireEvent.scroll(listbox);
+    fireEvent.click(getTrafficRows()[1]!);
+    expect(listbox.scrollTop).toBe(180);
     expect(screen.getByTestId('group-count-badge').textContent).toBe('×2');
     expect(screen.getAllByTestId('traffic-row-seq').map((el) => el.textContent)).toEqual([
       '#3.3',
