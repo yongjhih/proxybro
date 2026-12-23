@@ -37,6 +37,7 @@ export interface UiPreferences {
   readonly vimMode?: boolean;
   readonly dark?: boolean;
   readonly locale?: Locale;
+  readonly defaultProxyPort?: number;
   readonly themePreset?: ThemePreset;
   readonly syntaxTheme?: SyntaxTheme;
   readonly sidebarWidth?: number;
@@ -90,6 +91,7 @@ function sanitizePreferences(raw: unknown): UiPreferences {
     vimMode?: boolean;
     dark?: boolean;
     locale?: Locale;
+    defaultProxyPort?: number;
     themePreset?: ThemePreset;
     syntaxTheme?: SyntaxTheme;
     sidebarWidth?: number;
@@ -112,6 +114,8 @@ function sanitizePreferences(raw: unknown): UiPreferences {
   if (typeof obj['vimMode'] === 'boolean') prefs.vimMode = obj['vimMode'];
   if (typeof obj['dark'] === 'boolean') prefs.dark = obj['dark'];
   if (isOneOf(SUPPORTED_LOCALES, obj['locale'])) prefs.locale = obj['locale'];
+  const dp = clampNumber(obj['defaultProxyPort'], 1, 65535);
+  if (dp !== undefined) prefs.defaultProxyPort = dp;
   if (isOneOf(THEME_PRESETS, obj['themePreset'])) prefs.themePreset = obj['themePreset'];
   if (isOneOf(SYNTAX_THEMES, obj['syntaxTheme'])) prefs.syntaxTheme = obj['syntaxTheme'];
   const sw = clampNumber(obj['sidebarWidth'], 160, 420);

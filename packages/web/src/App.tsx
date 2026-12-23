@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BUILTIN_NETWORK_PROFILES,
   DEFAULT_FAILOVER_RELAY,
+  DEFAULT_PORT,
   DEFAULT_SECURITY_POLICY,
   SUPPORTED_LOCALES,
   buildTrafficListEntries,
@@ -153,15 +154,18 @@ interface PendingWriteRetry {
 }
 
 export function App() {
-  const boot = useMemo(() => bootstrapFromLocation(), []);
   const savedPrefs = useMemo(() => loadUiPreferences(), []);
+  const boot = useMemo(() => bootstrapFromLocation(savedPrefs.defaultProxyPort), [savedPrefs.defaultProxyPort]);
+  const [defaultProxyPort, setDefaultProxyPort] = useState<number>(
+    () => savedPrefs.defaultProxyPort ?? DEFAULT_PORT
+  );
   const [proxyUrl, setProxyUrl] = useState(boot.proxyUrl);
   const [apiKey, setApiKey] = useState(boot.apiKey ?? '');
   const [proxyServers, setProxyServers] = useState<readonly ProxyServerEndpoint[]>(() => [
     {
       id: 'primary',
       name: boot.isHosted ? 'Local Proxy' : 'Host Proxy',
-      url: boot.proxyUrl || 'http://127.0.0.1:8888',
+      url: boot.proxyUrl || `http://127.0.0.1:${savedPrefs.defaultProxyPort ?? DEFAULT_PORT}`,
       enabled: true
     }
   ]);
@@ -300,6 +304,7 @@ export function App() {
       vimMode,
       dark,
       locale,
+      defaultProxyPort,
       themePreset,
       syntaxTheme,
       sidebarWidth,
@@ -319,6 +324,7 @@ export function App() {
     vimMode,
     dark,
     locale,
+    defaultProxyPort,
     themePreset,
     syntaxTheme,
     sidebarWidth,
@@ -2528,6 +2534,7 @@ export function App() {
           sessions={sessions}
           isLoopbackHost={isLoopbackHost}
           proxyUrl={proxyUrl}
+          defaultProxyPort={defaultProxyPort}
           apiKey={apiKey}
           servers={serversWithStatus}
           activeServerId={activeServerId}
@@ -2631,13 +2638,19 @@ export function App() {
             setDrawerOpen(false);
             setRemotePairOpen(true);
           }}
-          onUpdateConnection={(url, key) => {
+          onUpdateConnection={(url, key, nextPort) => {
+            if (nextPort !== undefined) {
+              setDefaultProxyPort(nextPort);
+            }
+            const effectivePort = nextPort ?? defaultProxyPort;
             const safe = url.trim() === '' ? '' : sanitizeProxyUrl(url);
             if (safe !== undefined) {
               setProxyUrl(safe);
               setProxyServers((prev) =>
                 prev.map((s) =>
-                  s.id === activeServerId ? { ...s, url: safe || 'http://127.0.0.1:8888' } : s
+                  s.id === activeServerId
+                    ? { ...s, url: safe || `http://127.0.0.1:${effectivePort}` }
+                    : s
                 )
               );
             }

@@ -416,4 +416,107 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     expect(rightKeyPart?.className).toContain('text-syn-key');
     expect(stringPart?.className).toContain('text-syn-string');
   });
+
+  it('supports full Vim NORMAL/INSERT editing: insert-session undo (u), dw, D, C, ci", and dot-repeat (.)', () => {
+    const raw = '{\n  "status": "pending",\n  "note": "hello world foo"\n}';
+    const body: BodySnapshot = {
+      encoding: 'utf8',
+      content: raw,
+      byteLength: raw.length,
+      truncated: false,
+      contentType: 'application/json'
+    };
+
+    render(
+      <BodyViewerEditor
+        title="Response Body"
+        body={body}
+        editable={true}
+        defaultStatus={200}
+        vimMode={true}
+        messages={MESSAGES.en}
+      />
+    );
+
+    const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    textarea.focus();
+
+    // 1. Insert mode typing -> Esc -> `u` undoes the entire INSERT session cleanly!
+    const statusValIdx = textarea.value.indexOf('pending');
+    textarea.setSelectionRange(statusValIdx, statusValIdx);
+    fireEvent.keyDown(textarea, { key: 'i' });
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- INSERT --');
+    fireEvent.change(textarea, {
+      target: {
+        value: textarea.value.slice(0, statusValIdx) + 'XYZ_' + textarea.value.slice(statusValIdx)
+      }
+    });
+    textarea.setSelectionRange(statusValIdx + 4, statusValIdx + 4);
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(textarea.value).toContain('"XYZ_pending"');
+    fireEvent.keyDown(textarea, { key: 'u' });
+    expect(textarea.value).toBe(raw);
+
+    // 2. `ci"` inside "pending" -> clears inner string, enters INSERT, type "ok" -> Esc -> repeat with `.` on "hello world foo"!
+    const insidePending = textarea.value.indexOf('pending') + 2;
+    textarea.setSelectionRange(insidePending, insidePending);
+    fireEvent.keyDown(textarea, { key: 'c' });
+    fireEvent.keyDown(textarea, { key: 'i' });
+    fireEvent.keyDown(textarea, { key: '"' });
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- INSERT --');
+    expect(textarea.value).toContain('"status": ""');
+
+    const emptyQuotePos = textarea.value.indexOf('""') + 1;
+    fireEvent.change(textarea, {
+      target: { value: textarea.value.slice(0, emptyQuotePos) + 'ok' + textarea.value.slice(emptyQuotePos) }
+    });
+    textarea.setSelectionRange(emptyQuotePos + 2, emptyQuotePos + 2);
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(textarea.value).toContain('"status": "ok"');
+
+    // Move into `"hello world foo"` and press `.` -> repeats `ci"` + "ok"!
+    const insideNote = textarea.value.indexOf('hello') + 1;
+    textarea.setSelectionRange(insideNote, insideNote);
+    fireEvent.keyDown(textarea, { key: '.' });
+    expect(textarea.value).toContain('"note": "ok"');
+
+    // Undo `.` with `u` -> restores `"hello world foo"`
+    fireEvent.keyDown(textarea, { key: 'u' });
+    expect(textarea.value).toContain('"note": "hello world foo"');
+
+    // 3. `dw` deletes word "hello " -> leaves `"world foo"`, and `.` deletes "world "!
+    const helloPos = textarea.value.indexOf('hello');
+    textarea.setSelectionRange(helloPos, helloPos);
+    fireEvent.keyDown(textarea, { key: 'd' });
+    fireEvent.keyDown(textarea, { key: 'w' });
+    expect(textarea.value).toContain('"note": "world foo"');
+    fireEvent.keyDown(textarea, { key: '.' });
+    expect(textarea.value).toContain('"note": "foo"');
+    fireEvent.keyDown(textarea, { key: 'u' });
+    fireEvent.keyDown(textarea, { key: 'u' });
+    expect(textarea.value).toContain('"note": "hello world foo"');
+
+    // 4. `D` deletes from cursor to end of line; `u` restores it!
+    const worldPos = textarea.value.indexOf('world');
+    textarea.setSelectionRange(worldPos, worldPos);
+    fireEvent.keyDown(textarea, { key: 'D' });
+    expect(textarea.value).toContain('"note": "hello \n}');
+    fireEvent.keyDown(textarea, { key: 'u' });
+    expect(textarea.value).toContain('"note": "hello world foo"');
+
+    // 5. `C` deletes to end of line and enters INSERT mode; typing + Esc + `u` undoes cleanly!
+    const worldPos2 = textarea.value.indexOf('world');
+    textarea.setSelectionRange(worldPos2, worldPos2);
+    fireEvent.keyDown(textarea, { key: 'C' });
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- INSERT --');
+    expect(textarea.value).toContain('"note": "hello \n}');
+    fireEvent.change(textarea, {
+      target: { value: textarea.value.replace('"note": "hello \n}', '"note": "hello bar"\n}') }
+    });
+    textarea.setSelectionRange(worldPos2 + 4, worldPos2 + 4);
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(textarea.value).toContain('"note": "hello bar"');
+    fireEvent.keyDown(textarea, { key: 'u' });
+    expect(textarea.value).toContain('"note": "hello world foo"');
+  });
 });

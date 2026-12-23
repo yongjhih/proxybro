@@ -29,12 +29,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useTextareaVim } from '@/hooks/use-textarea-vim';
 import type { AppMessages } from '@/i18n/messages';
 import { loadUiPreferences, saveUiPreferences } from '@/lib/ui-prefs';
 import { cn } from '@/lib/utils';
 import { useGlobalVimMode } from '@/lib/vim-context';
-
-type VimState = 'NORMAL' | 'INSERT';
 
 interface BodyViewerEditorProps {
   readonly title: string;
@@ -368,17 +367,6 @@ function computeFoldRanges(lines: readonly string[]): ReadonlyMap<number, number
   return ranges;
 }
 
-function getLineBounds(text: string, pos: number): { start: number; end: number; line: number; col: number } {
-  const safePos = Math.max(0, Math.min(text.length, pos));
-  const start = text.lastIndexOf('\n', safePos - 1) + 1;
-  const nextNl = text.indexOf('\n', safePos);
-  const end = nextNl === -1 ? text.length : nextNl;
-  const before = text.slice(0, safePos);
-  const line = before.split('\n').length;
-  const col = safePos - start + 1;
-  return { start, end, line, col };
-}
-
 function initialTextForBody(body: BodySnapshot | undefined, analyzed: ParsedBodyInfo | null): string {
   if (!body) return '';
   // Preserve exact original UTF-8 text without silently altering formatting!
@@ -470,19 +458,25 @@ export function BodyViewerEditor({
 
   const globalVim = useGlobalVimMode();
   const vimEnabled = vimMode ?? globalVim.vimMode;
-  const [vimState, setVimState] = useState<VimState>('NORMAL');
-  const [vimPendingOp, setVimPendingOp] = useState<string>('');
-  const [vimYank, setVimYank] = useState<string>('');
-  const [vimCmdOpen, setVimCmdOpen] = useState(false);
-  const [vimCmdText, setVimCmdText] = useState('');
-  const [vimSearchOpen, setVimSearchOpen] = useState(false);
-  const [vimSearchText, setVimSearchText] = useState('');
-  const [vimLastSearch, setVimLastSearch] = useState('');
-  const [undoStack, setUndoStack] = useState<string[]>([]);
-  const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1, pos: 0 });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightBackdropRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
+  const vimCommandHandlerRef = useRef<(cmd: string) => boolean | void>(() => false);
+
+  const vim = useTextareaVim({
+    enabled: vimEnabled && editable,
+    value: draft,
+    onChange: (next) => {
+      setDraft(next);
+      setFoldedLines(new Set());
+      setDraftError(null);
+    },
+    textareaRef,
+    customBlockCursor: true,
+    onCommand: (cmd) => vimCommandHandlerRef.current(cmd)
+  });
+  const vimState = vim.vimState;
+  const cursorInfo = vim.cursorInfo;
 
   // Dynamically check ReJSON decodable fields on original/live content
   const liveAnalyzed = useMemo(() => {
@@ -654,11 +648,7 @@ export function BodyViewerEditor({
     setFoldedLines(new Set());
     setDraftError(null);
     setSavedMock(false);
-    setUndoStack([]);
-    setVimState('NORMAL');
-    setVimPendingOp('');
-    setVimCmdOpen(false);
-    setVimSearchOpen(false);
+    vim.resetHistory();
   }, [body, defaultDecodedText, defaultStatus]);
 
   const encodeDraftForMock = useCallback(
@@ -682,23 +672,8 @@ export function BodyViewerEditor({
     onDraftChange({ body: encodeDraftForMock(draft), status: statusNum });
   }, [draft, mockStatus, defaultStatus, onDraftChange, encodeDraftForMock]);
 
-  const setTextareaSelection = (pos: number) => {
-    const el = textareaRef.current;
-    if (!el) return;
-    const clamped = Math.max(0, Math.min(el.value.length, pos));
-    el.setSelectionRange(clamped, clamped);
-    const info = getLineBounds(el.value, clamped);
-    setCursorInfo({ line: info.line, col: info.col, pos: clamped });
-  };
-
   const pushDraft = (next: string, nextCursor?: number) => {
-    setUndoStack((prev) => [...prev.slice(-24), draft]);
-    setDraft(next);
-    setFoldedLines(new Set());
-    setDraftError(null);
-    if (nextCursor !== undefined) {
-      window.setTimeout(() => setTextareaSelection(nextCursor), 0);
-    }
+    vim.pushExternalEdit(next, nextCursor);
   };
 
   const handleFormat = () => {
@@ -789,8 +764,7 @@ export function BodyViewerEditor({
       if (!res.ok) return;
       const formattedLines = res.formatted.split('\n');
       targetRanges = computeFoldRanges(formattedLines);
-      setUndoStack((prev) => [...prev.slice(-24), draft]);
-      setDraft(res.formatted);
+      vim.pushExternalEdit(res.formatted);
     }
     if (targetRanges.size === 0) return;
     // Fold nested blocks (depth >= 1) if present, else fold root
@@ -818,238 +792,40 @@ export function BodyViewerEditor({
     }
   };
 
-  const handleVimCommandSubmit = () => {
-    const cmd = vimCmdText.trim();
-    setVimCmdOpen(false);
-    setVimCmdText('');
+  vimCommandHandlerRef.current = (cmd: string) => {
     if (cmd === 'w' || cmd === 'wq') {
       void handleSaveMock();
-    } else if (cmd === 'fmt' || cmd === 'format' || cmd === 'beauty') {
+      return true;
+    }
+    if (cmd === 'fmt' || cmd === 'format' || cmd === 'beauty') {
       handleFormat();
-    } else if (cmd === 'e!' || cmd === 'revert') {
+      return true;
+    }
+    if (cmd === 'e!' || cmd === 'revert') {
       handleRevert();
-    } else if (cmd === 'wrap' || cmd === 'set wrap') {
+      return true;
+    }
+    if (cmd === 'wrap' || cmd === 'set wrap') {
       setWordWrap(true);
-    } else if (cmd === 'nowrap' || cmd === 'set nowrap') {
+      return true;
+    }
+    if (cmd === 'nowrap' || cmd === 'set nowrap') {
       setWordWrap(false);
-    } else if (cmd === 'nu' || cmd === 'number' || cmd === 'set nu') {
+      return true;
+    }
+    if (cmd === 'nu' || cmd === 'number' || cmd === 'set nu') {
       setShowLineNumbers(true);
-    } else if (cmd === 'nonu' || cmd === 'nonumber' || cmd === 'set nonu') {
+      return true;
+    }
+    if (cmd === 'nonu' || cmd === 'nonumber' || cmd === 'set nonu') {
       setShowLineNumbers(false);
-    } else if (cmd === 'q') {
-      textareaRef.current?.blur();
-      return;
+      return true;
     }
-    textareaRef.current?.focus();
-  };
-
-  const jumpToSearchMatch = (query: string, direction: 1 | -1, fromPos?: number) => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return;
-    const hay = draft.toLowerCase();
-    const cur = fromPos ?? textareaRef.current?.selectionStart ?? 0;
-    let found = -1;
-    if (direction === 1) {
-      found = hay.indexOf(needle, cur + 1);
-      if (found === -1) found = hay.indexOf(needle, 0);
-    } else {
-      found = cur > 0 ? hay.lastIndexOf(needle, cur - 1) : -1;
-      if (found === -1) found = hay.lastIndexOf(needle);
-    }
-    if (found >= 0) {
-      setTextareaSelection(found);
-    }
-  };
-
-  const handleVimSearchSubmit = () => {
-    const q = vimSearchText.trim();
-    setVimSearchOpen(false);
-    if (q) {
-      setVimLastSearch(q);
-      const cur = textareaRef.current?.selectionStart ?? 0;
-      jumpToSearchMatch(q, 1, Math.max(-1, cur - 1));
-    }
-    textareaRef.current?.focus();
+    return false;
   };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!vimEnabled || !editable) return;
-    const el = e.currentTarget;
-    const pos = el.selectionStart ?? 0;
-
-    if (vimState === 'INSERT') {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setVimState('NORMAL');
-        setVimPendingOp('');
-        setTextareaSelection(Math.max(0, pos - 1));
-      }
-      return;
-    }
-
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const key = e.key;
-    if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta' || key === 'Tab') return;
-
-    e.preventDefault();
-    e.stopPropagation();
-    const bounds = getLineBounds(draft, pos);
-
-    if (key === 'Escape') {
-      setVimPendingOp('');
-      setVimCmdOpen(false);
-      setVimSearchOpen(false);
-      return;
-    }
-
-    if (vimPendingOp === 'd') {
-      setVimPendingOp('');
-      if (key === 'd') {
-        const lineText = draft.slice(bounds.start, bounds.end);
-        setVimYank(lineText);
-        const removeStart = bounds.start > 0 && bounds.end === draft.length ? bounds.start - 1 : bounds.start;
-        const removeEnd = bounds.end < draft.length ? bounds.end + 1 : bounds.end;
-        pushDraft(draft.slice(0, removeStart) + draft.slice(removeEnd), Math.min(bounds.start, draft.length));
-      }
-      return;
-    }
-
-    if (vimPendingOp === 'y') {
-      setVimPendingOp('');
-      if (key === 'y') {
-        setVimYank(draft.slice(bounds.start, bounds.end));
-      }
-      return;
-    }
-
-    if (vimPendingOp === 'g') {
-      setVimPendingOp('');
-      if (key === 'g') setTextareaSelection(0);
-      return;
-    }
-
-    switch (key) {
-      case 'h':
-      case 'ArrowLeft':
-        setTextareaSelection(Math.max(0, pos - 1));
-        return;
-      case 'l':
-      case 'ArrowRight':
-        setTextareaSelection(Math.min(draft.length, pos + 1));
-        return;
-      case 'j':
-      case 'ArrowDown': {
-        if (bounds.end >= draft.length) return;
-        const nextLineStart = bounds.end + 1;
-        const nextBounds = getLineBounds(draft, nextLineStart);
-        const colOffset = pos - bounds.start;
-        setTextareaSelection(Math.min(nextBounds.end, nextLineStart + colOffset));
-        return;
-      }
-      case 'k':
-      case 'ArrowUp': {
-        if (bounds.start === 0) return;
-        const prevLineEnd = bounds.start - 1;
-        const prevBounds = getLineBounds(draft, prevLineEnd);
-        const colOffset = pos - bounds.start;
-        setTextareaSelection(Math.min(prevBounds.end, prevBounds.start + colOffset));
-        return;
-      }
-      case '0':
-        setTextareaSelection(bounds.start);
-        return;
-      case '$':
-        setTextareaSelection(bounds.end);
-        return;
-      case 'w': {
-        const rest = draft.slice(pos);
-        const m = /^\S*\s*/.exec(rest);
-        setTextareaSelection(Math.min(draft.length, pos + Math.max(1, m?.[0].length ?? 1)));
-        return;
-      }
-      case 'b': {
-        const before = draft.slice(0, pos);
-        const m = /\S+\s*$/.exec(before);
-        setTextareaSelection(Math.max(0, pos - Math.max(1, m?.[0].length ?? 1)));
-        return;
-      }
-      case 'g':
-        setVimPendingOp('g');
-        return;
-      case 'G':
-        setTextareaSelection(draft.length);
-        return;
-      case 'i':
-        setVimState('INSERT');
-        return;
-      case 'a':
-        setVimState('INSERT');
-        setTextareaSelection(Math.min(draft.length, pos + 1));
-        return;
-      case 'I':
-        setVimState('INSERT');
-        setTextareaSelection(bounds.start);
-        return;
-      case 'A':
-        setVimState('INSERT');
-        setTextareaSelection(bounds.end);
-        return;
-      case 'o':
-        setVimState('INSERT');
-        pushDraft(`${draft.slice(0, bounds.end)}\n${draft.slice(bounds.end)}`, bounds.end + 1);
-        return;
-      case 'O':
-        setVimState('INSERT');
-        pushDraft(`${draft.slice(0, bounds.start)}\n${draft.slice(bounds.start)}`, bounds.start);
-        return;
-      case 'x':
-        if (pos < draft.length) {
-          pushDraft(draft.slice(0, pos) + draft.slice(pos + 1), pos);
-        }
-        return;
-      case 'd':
-        setVimPendingOp('d');
-        return;
-      case 'y':
-        setVimPendingOp('y');
-        return;
-      case 'p':
-        if (vimYank) {
-          pushDraft(`${draft.slice(0, bounds.end)}\n${vimYank}${draft.slice(bounds.end)}`, bounds.end + 1);
-        }
-        return;
-      case 'u': {
-        if (undoStack.length > 0) {
-          const prev = undoStack[undoStack.length - 1]!;
-          setUndoStack((s) => s.slice(0, -1));
-          setDraft(prev);
-        }
-        return;
-      }
-      case ':': {
-        setVimSearchOpen(false);
-        setVimCmdOpen(true);
-        setVimCmdText('');
-        return;
-      }
-      case '/': {
-        setVimCmdOpen(false);
-        setVimSearchOpen(true);
-        setVimSearchText('');
-        return;
-      }
-      case 'n': {
-        if (vimLastSearch) jumpToSearchMatch(vimLastSearch, 1, pos);
-        return;
-      }
-      case 'N': {
-        if (vimLastSearch) jumpToSearchMatch(vimLastSearch, -1, pos);
-        return;
-      }
-      default:
-        return;
-    }
+    vim.handleKeyDown(e);
   };
 
   // Compute visible line descriptors when 1 or more blocks are folded
@@ -1428,9 +1204,7 @@ export function BodyViewerEditor({
                 }}
                 onFocus={(e) => {
                   setEditorFocused(true);
-                  const pos = e.currentTarget.selectionStart ?? 0;
-                  const info = getLineBounds(e.currentTarget.value, pos);
-                  setCursorInfo({ line: info.line, col: info.col, pos });
+                  vim.syncCursor(e.currentTarget);
                 }}
                 onBlur={() => setEditorFocused(false)}
                 onScroll={(e) => {
@@ -1444,16 +1218,8 @@ export function BodyViewerEditor({
                     setDraftError(null);
                   }
                 }}
-                onClick={(e) => {
-                  const pos = e.currentTarget.selectionStart ?? 0;
-                  const info = getLineBounds(e.currentTarget.value, pos);
-                  setCursorInfo({ line: info.line, col: info.col, pos });
-                }}
-                onKeyUp={(e) => {
-                  const pos = e.currentTarget.selectionStart ?? 0;
-                  const info = getLineBounds(e.currentTarget.value, pos);
-                  setCursorInfo({ line: info.line, col: info.col, pos });
-                }}
+                onClick={(e) => vim.syncCursor(e.currentTarget)}
+                onKeyUp={(e) => vim.syncCursor(e.currentTarget)}
                 onKeyDown={handleEditorKeyDown}
                 spellCheck={false}
                 wrap="soft"
@@ -1547,9 +1313,7 @@ export function BodyViewerEditor({
                   value={draft}
                   onFocus={(e) => {
                     setEditorFocused(true);
-                    const pos = e.currentTarget.selectionStart ?? 0;
-                    const info = getLineBounds(e.currentTarget.value, pos);
-                    setCursorInfo({ line: info.line, col: info.col, pos });
+                    vim.syncCursor(e.currentTarget);
                   }}
                   onBlur={() => setEditorFocused(false)}
                   onScroll={(e) => {
@@ -1569,16 +1333,8 @@ export function BodyViewerEditor({
                       setDraftError(null);
                     }
                   }}
-                  onClick={(e) => {
-                    const pos = e.currentTarget.selectionStart ?? 0;
-                    const info = getLineBounds(e.currentTarget.value, pos);
-                    setCursorInfo({ line: info.line, col: info.col, pos });
-                  }}
-                  onKeyUp={(e) => {
-                    const pos = e.currentTarget.selectionStart ?? 0;
-                    const info = getLineBounds(e.currentTarget.value, pos);
-                    setCursorInfo({ line: info.line, col: info.col, pos });
-                  }}
+                  onClick={(e) => vim.syncCursor(e.currentTarget)}
+                  onKeyUp={(e) => vim.syncCursor(e.currentTarget)}
                   onKeyDown={handleEditorKeyDown}
                   spellCheck={false}
                   wrap="off"
@@ -1598,25 +1354,25 @@ export function BodyViewerEditor({
             data-testid="vim-status-bar"
             className="flex items-center justify-between gap-2 border-t bg-muted/70 px-2.5 py-1 font-mono text-[11px]"
           >
-            {vimCmdOpen ? (
+            {vim.cmdOpen ? (
               <form
                 className="flex flex-1 items-center gap-1"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleVimCommandSubmit();
+                  vim.submitCommand();
                 }}
               >
                 <span className="font-bold text-primary">:</span>
                 <input
                   autoFocus
                   data-testid="vim-command-input"
-                  value={vimCmdText}
-                  onChange={(e) => setVimCmdText(e.target.value)}
+                  value={vim.cmdText}
+                  onChange={(e) => vim.setCmdText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
                       e.preventDefault();
                       e.stopPropagation();
-                      setVimCmdOpen(false);
+                      vim.setCmdOpen(false);
                       textareaRef.current?.focus();
                     }
                   }}
@@ -1624,25 +1380,25 @@ export function BodyViewerEditor({
                   className="flex-1 bg-transparent outline-none"
                 />
               </form>
-            ) : vimSearchOpen ? (
+            ) : vim.searchOpen ? (
               <form
                 className="flex flex-1 items-center gap-1"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleVimSearchSubmit();
+                  vim.submitSearch();
                 }}
               >
                 <span className="font-bold text-primary">/</span>
                 <input
                   autoFocus
                   data-testid="vim-search-input"
-                  value={vimSearchText}
-                  onChange={(e) => setVimSearchText(e.target.value)}
+                  value={vim.searchText}
+                  onChange={(e) => vim.setSearchText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
                       e.preventDefault();
                       e.stopPropagation();
-                      setVimSearchOpen(false);
+                      vim.setSearchOpen(false);
                       textareaRef.current?.focus();
                     }
                   }}
@@ -1658,8 +1414,8 @@ export function BodyViewerEditor({
                   vimState === 'INSERT' ? 'text-status-ok' : 'text-primary'
                 )}
               >
-                -- {vimState} --{vimPendingOp ? ` (${vimPendingOp})` : ''}
-                {vimLastSearch ? `  /${vimLastSearch}` : ''}
+                -- {vimState} --{vim.pendingOp ? ` (${vim.pendingOp})` : ''}
+                {vim.lastSearch ? `  /${vim.lastSearch}` : ''}
               </span>
             )}
             <span className="text-muted-foreground tabular-nums">

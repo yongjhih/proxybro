@@ -54,6 +54,7 @@ interface RuleDrawerProps {
   readonly sessions: readonly PairedSessionView[];
   readonly isLoopbackHost: boolean;
   readonly proxyUrl: string;
+  readonly defaultProxyPort: number;
   readonly apiKey: string;
   readonly servers: readonly ProxyServerEndpoint[];
   readonly activeServerId: string;
@@ -83,7 +84,7 @@ interface RuleDrawerProps {
   readonly onUpdateSecurityPolicy: (patch: Partial<SecurityPolicy>) => Promise<void>;
   readonly onRevokeSession: (sessionId: string) => Promise<void>;
   readonly onOpenRemotePairing: () => void;
-  readonly onUpdateConnection: (url: string, key: string) => void;
+  readonly onUpdateConnection: (url: string, key: string, defaultPort?: number) => void;
   readonly onAddServer: (name: string, url: string, apiKey?: string) => void;
   readonly onRemoveServer: (id: string) => void;
   readonly onToggleServer: (id: string) => void;
@@ -112,6 +113,7 @@ export function RuleDrawer({
   sessions,
   isLoopbackHost,
   proxyUrl,
+  defaultProxyPort,
   apiKey,
   servers,
   activeServerId,
@@ -170,8 +172,30 @@ export function RuleDrawer({
   const [strmReplacement, setStrmReplacement] = useState('');
 
   const [connUrl, setConnUrl] = useState(proxyUrl);
+  const [connPort, setConnPort] = useState(String(defaultProxyPort));
   const [connKey, setConnKey] = useState(apiKey);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConnUrl(proxyUrl);
+  }, [proxyUrl]);
+
+  useEffect(() => {
+    setConnPort(String(defaultProxyPort));
+  }, [defaultProxyPort]);
+
+  const applyPortToUrl = (rawPort: string) => {
+    setConnPort(rawPort);
+    const portNum = Number(rawPort);
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) return;
+    try {
+      const base = connUrl.trim() ? new URL(connUrl.trim()) : new URL(`http://127.0.0.1:${portNum}`);
+      base.port = String(portNum);
+      setConnUrl(base.origin);
+    } catch {
+      setConnUrl(`http://127.0.0.1:${portNum}`);
+    }
+  };
 
   useEffect(() => {
     if (open) setActiveTab(initialTab);
@@ -633,10 +657,37 @@ export function RuleDrawer({
 
           <TabsContent value="settings" className="flex flex-col gap-4">
             <div className="flex flex-col gap-2.5 rounded-md border bg-muted/30 p-3">
-              <label className="flex flex-col gap-1 text-xs">
-                <span>{messages.proxyUrlLabel}</span>
-                <Input value={connUrl} onChange={(e) => setConnUrl(e.target.value)} />
-              </label>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_132px]">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span>{messages.proxyUrlLabel}</span>
+                  <Input
+                    data-testid="connection-proxy-url-input"
+                    value={connUrl}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setConnUrl(next);
+                      try {
+                        const u = new URL(next.trim());
+                        if (u.port) setConnPort(u.port);
+                      } catch {
+                        // ignore partial url
+                      }
+                    }}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span>{messages.defaultProxyPortLabel}</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    data-testid="default-proxy-port-input"
+                    value={connPort}
+                    onChange={(e) => applyPortToUrl(e.target.value)}
+                    className="font-mono"
+                  />
+                </label>
+              </div>
               <label className="flex flex-col gap-1 text-xs">
                 <span>{messages.apiKeyLabel}</span>
                 <Input
@@ -661,7 +712,15 @@ export function RuleDrawer({
                     <FingerprintIcon data-icon="inline-start" />
                     {messages.pairRemoteButton}
                   </Button>
-                  <Button size="sm" onClick={() => onUpdateConnection(connUrl, connKey)}>
+                  <Button
+                    size="sm"
+                    data-testid="connection-save-reconnect-btn"
+                    onClick={() => {
+                      const p = Number(connPort);
+                      const validPort = Number.isInteger(p) && p >= 1 && p <= 65535 ? p : undefined;
+                      onUpdateConnection(connUrl, connKey, validPort);
+                    }}
+                  >
                     {messages.reconnect}
                   </Button>
                 </div>

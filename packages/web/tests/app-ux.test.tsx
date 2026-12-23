@@ -372,10 +372,19 @@ describe('@proxybro/web full UX interactions', () => {
     expect(getTrafficRows()).toHaveLength(8); // 5 existing + 1 ×3 heartbeat group + /v2/profile + /v1/checkout
     expect(screen.getAllByTestId('group-count-badge').map((el) => el.textContent)).toContain('×3');
 
-    // Clicking connection badge opens Settings Connection tab with Multi-Proxy Server + Failover Relay controls
+    // Clicking connection badge opens Settings Connection tab with Multi-Proxy Server, Default Port & Failover Relay controls
     fireEvent.click(screen.getByTestId('connection-status-btn'));
     expect(screen.getByTestId('multi-server-section')).toBeTruthy();
     expect(screen.getByTestId('failover-relay-section')).toBeTruthy();
+
+    // Update Default Proxy Port (e.g. 9090) -> automatically updates proxy URL port and saves to UI preferences
+    const portInput = screen.getByTestId('default-proxy-port-input') as HTMLInputElement;
+    expect(portInput.value).toBe('8888');
+    fireEvent.change(portInput, { target: { value: '9090' } });
+    expect((screen.getByTestId('connection-proxy-url-input') as HTMLInputElement).value).toContain(':9090');
+    fireEvent.click(screen.getByTestId('connection-save-reconnect-btn'));
+    expect(window.localStorage.getItem('proxybro:ui-prefs:v1')).toContain('"defaultProxyPort":9090');
+    fireEvent.click(screen.getByTestId('connection-status-btn'));
 
     // Add a second proxy server and verify it appears in the multi-server list
     fireEvent.change(screen.getByTestId('multi-server-name-input'), { target: { value: 'QA Mac' } });

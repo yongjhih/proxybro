@@ -1,19 +1,26 @@
-import { useState, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import {
+  computeInsertedSessionText,
+  executeVimOp,
+  findTextObjectRange,
+  findWordBackward,
+  findWordEndExclusive,
+  findWordForward,
+  getVimLineBounds,
+  type LastVimChange,
+  type RepeatableVimOp,
+  type TextObjectModifier
+} from '@/lib/vim-engine';
 
 export type TextareaVimState = 'NORMAL' | 'INSERT';
 
-export function getTextareaLineBounds(
-  text: string,
-  pos: number
-): { start: number; end: number; line: number; col: number } {
-  const safePos = Math.max(0, Math.min(text.length, pos));
-  const start = text.lastIndexOf('\n', safePos - 1) + 1;
-  const nextNl = text.indexOf('\n', safePos);
-  const end = nextNl === -1 ? text.length : nextNl;
-  const before = text.slice(0, safePos);
-  const line = before.split('\n').length;
-  const col = safePos - start + 1;
-  return { start, end, line, col };
+export const getTextareaLineBounds = getVimLineBounds;
+
+interface InsertSession {
+  readonly preText: string;
+  readonly baseAfterOp: string;
+  readonly startPos: number;
+  readonly op: RepeatableVimOp;
 }
 
 interface UseTextareaVimOptions {
@@ -22,57 +29,154 @@ interface UseTextareaVimOptions {
   readonly onChange: (nextValue: string) => void;
   readonly textareaRef: RefObject<HTMLTextAreaElement | null>;
   readonly onCommand?: (cmd: string) => boolean | void;
+  /** Keep collapsed caret selection in NORMAL mode when caller draws its own custom block cursor overlay. */
+  readonly customBlockCursor?: boolean;
 }
 
 /**
  * Reusable Vim Mode engine for any `<textarea>` (Response Body, Mock Dialog,
- * AI Chat input, etc.): NORMAL/INSERT, Esc, /, n/N, :, motions, dd/yy/p/x/u.
+ * AI Chat input, etc.): NORMAL/INSERT, Esc, /, n/N, :, motions (h/j/k/l/w/e/b/0/$/gg/G),
+ * operators (dw/de/db/dd/D/d0/di"/da"/di{/cw/cc/C/ci"/ca"/ci{/s/S/x/X/p/P),
+ * full INSERT-session undo (`u`) + redo (`Ctrl-r`), and dot-repeat (`.`).
  */
 export function useTextareaVim({
   enabled,
   value,
   onChange,
   textareaRef,
-  onCommand
+  onCommand,
+  customBlockCursor = false
 }: UseTextareaVimOptions) {
   const [vimState, setVimState] = useState<TextareaVimState>('NORMAL');
   const [pendingOp, setPendingOp] = useState('');
-  const [yankBuffer, setYankBuffer] = useState('');
-  const [undoStack, setUndoStack] = useState<string[]>([]);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdText, setCmdText] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [lastSearch, setLastSearch] = useState('');
-  const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
+  const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1, pos: 0 });
 
-  const setSelection = (pos: number, modeOverride?: TextareaVimState) => {
+  const yankRef = useRef<{ text: string; linewise: boolean }>({ text: '', linewise: false });
+  const undoStackRef = useRef<string[]>([]);
+  const redoStackRef = useRef<string[]>([]);
+  const insertSessionRef = useRef<InsertSession | null>(null);
+  const lastChangeRef = useRef<LastVimChange | null>(null);
+  const pendingSelectionRef = useRef<{ pos: number; mode: TextareaVimState } | null>(null);
+
+  const setSelection = (pos: number, modeOverride?: TextareaVimState, textOverride?: string) => {
     const el = textareaRef.current;
-    if (!el) return;
-    const clamped = Math.max(0, Math.min(el.value.length, pos));
-    const activeMode = modeOverride ?? vimState;
-    // In Vim NORMAL mode, select the character under the cursor (1-char block selection)
-    // so the cursor visually contrasts with INSERT mode's thin vertical bar!
-    if (enabled && activeMode === 'NORMAL' && clamped < el.value.length && el.value[clamped] !== '\n') {
-      el.setSelectionRange(clamped, clamped + 1);
-    } else {
-      el.setSelectionRange(clamped, clamped);
+    const text = textOverride ?? el?.value ?? value;
+    const clamped = Math.max(0, Math.min(text.length, pos));
+    if (el) {
+      const activeMode = modeOverride ?? vimState;
+      if (
+        !customBlockCursor &&
+        enabled &&
+        activeMode === 'NORMAL' &&
+        clamped < text.length &&
+        text[clamped] !== '\n'
+      ) {
+        el.setSelectionRange(clamped, clamped + 1);
+      } else {
+        el.setSelectionRange(clamped, clamped);
+      }
     }
-    const info = getTextareaLineBounds(el.value, clamped);
-    setCursorInfo({ line: info.line, col: info.col });
+    const info = getVimLineBounds(text, clamped);
+    setCursorInfo({ line: info.line, col: info.col, pos: clamped });
   };
+
+  // Synchronously restore caret position immediately after React commits a controlled value update
+  // so rapid Vim sequences like `dw` -> `.` or `u` -> `.` never lose cursor position!
+  useLayoutEffect(() => {
+    const pending = pendingSelectionRef.current;
+    if (!pending) return;
+    pendingSelectionRef.current = null;
+    setSelection(pending.pos, pending.mode, value);
+  }, [value, vimState]);
 
   const syncCursor = (el: HTMLTextAreaElement) => {
-    const info = getTextareaLineBounds(el.value, el.selectionStart ?? 0);
-    setCursorInfo({ line: info.line, col: info.col });
+    const pos = el.selectionStart ?? 0;
+    const info = getVimLineBounds(el.value, pos);
+    setCursorInfo({ line: info.line, col: info.col, pos });
   };
 
-  const pushValue = (next: string, nextCursor?: number) => {
-    setUndoStack((prev) => [...prev.slice(-24), value]);
-    onChange(next);
-    if (nextCursor !== undefined) {
-      window.setTimeout(() => setSelection(nextCursor), 0);
+  const pushUndoSnapshot = (snapshot: string) => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0 || stack[stack.length - 1] !== snapshot) {
+      undoStackRef.current = [...stack.slice(-49), snapshot];
     }
+    redoStackRef.current = [];
+  };
+
+  const pushExternalEdit = (next: string, nextCursor?: number) => {
+    pushUndoSnapshot(value);
+    if (nextCursor !== undefined) {
+      pendingSelectionRef.current = { pos: nextCursor, mode: vimState };
+    }
+    onChange(next);
+  };
+
+  const resetHistory = () => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    insertSessionRef.current = null;
+    lastChangeRef.current = null;
+    setVimState('NORMAL');
+    setPendingOp('');
+    setCmdOpen(false);
+    setSearchOpen(false);
+  };
+
+  const applyOperator = (op: RepeatableVimOp, pos: number, replay = false) => {
+    const result = executeVimOp(value, pos, op, {
+      yank: yankRef.current,
+      replayMode: replay,
+      ...(replay && lastChangeRef.current ? { insertedText: lastChangeRef.current.insertedText } : {})
+    });
+    if (result.yanked) yankRef.current = result.yanked;
+
+    if (result.enterInsert) {
+      insertSessionRef.current = {
+        preText: value,
+        baseAfterOp: result.nextText,
+        startPos: result.nextCursor,
+        op
+      };
+      pendingSelectionRef.current = { pos: result.nextCursor, mode: 'INSERT' };
+      setVimState('INSERT');
+      if (result.nextText !== value) {
+        onChange(result.nextText);
+      } else {
+        setSelection(result.nextCursor, 'INSERT', result.nextText);
+      }
+      return;
+    }
+
+    if (result.changed) {
+      pushUndoSnapshot(value);
+      if (!replay) {
+        lastChangeRef.current = { op, insertedText: '' };
+      }
+      pendingSelectionRef.current = { pos: result.nextCursor, mode: 'NORMAL' };
+      onChange(result.nextText);
+    }
+  };
+
+  const commitInsertSession = (pos: number) => {
+    const session = insertSessionRef.current;
+    insertSessionRef.current = null;
+    if (session) {
+      if (value !== session.preText) {
+        pushUndoSnapshot(session.preText);
+        const insertedText = computeInsertedSessionText(session.baseAfterOp, session.startPos, value);
+        lastChangeRef.current = { op: session.op, insertedText };
+      } else if (session.baseAfterOp !== session.preText) {
+        // User entered change-op then reverted manually; still record no-op cleanly
+      }
+    }
+    setVimState('NORMAL');
+    setPendingOp('');
+    setSelection(Math.max(0, pos - 1), 'NORMAL', value);
   };
 
   const jumpToSearch = (query: string, direction: 1 | -1, fromPos?: number) => {
@@ -88,7 +192,7 @@ export function useTextareaVim({
       found = cur > 0 ? hay.lastIndexOf(needle, cur - 1) : -1;
       if (found === -1) found = hay.lastIndexOf(needle);
     }
-    if (found >= 0) setSelection(found);
+    if (found >= 0) setSelection(found, 'NORMAL');
   };
 
   const submitCommand = () => {
@@ -103,7 +207,7 @@ export function useTextareaVim({
           return;
         }
         if (cmd === 'clear') {
-          pushValue('', 0);
+          pushExternalEdit('', 0);
         }
       }
     }
@@ -130,12 +234,24 @@ export function useTextareaVim({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        setVimState('NORMAL');
-        setPendingOp('');
-        setSelection(Math.max(0, pos - 1), 'NORMAL');
+        commitInsertSession(pos);
         return true;
       }
       return false;
+    }
+
+    // Ctrl-r redo in NORMAL mode
+    if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (redoStackRef.current.length > 0) {
+        const next = redoStackRef.current[redoStackRef.current.length - 1]!;
+        redoStackRef.current = redoStackRef.current.slice(0, -1);
+        undoStackRef.current = [...undoStackRef.current.slice(-49), value];
+        onChange(next);
+        setSelection(Math.min(pos, next.length), 'NORMAL', next);
+      }
+      return true;
     }
 
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -146,7 +262,7 @@ export function useTextareaVim({
 
     e.preventDefault();
     e.stopPropagation();
-    const bounds = getTextareaLineBounds(value, pos);
+    const bounds = getVimLineBounds(value, pos);
 
     if (key === 'Escape') {
       setPendingOp('');
@@ -155,120 +271,203 @@ export function useTextareaVim({
       return true;
     }
 
-    if (pendingOp === 'd') {
+    // 3-key text-object operators: di", da", ci", ca", yi", ya", di{, ci[, diw, ciw, etc.
+    if (
+      pendingOp === 'di' ||
+      pendingOp === 'da' ||
+      pendingOp === 'ci' ||
+      pendingOp === 'ca' ||
+      pendingOp === 'yi' ||
+      pendingOp === 'ya'
+    ) {
+      const action = pendingOp[0]!;
+      const modifier = pendingOp[1] as TextObjectModifier;
       setPendingOp('');
-      if (key === 'd') {
-        setYankBuffer(value.slice(bounds.start, bounds.end));
-        const removeStart = bounds.start > 0 && bounds.end === value.length ? bounds.start - 1 : bounds.start;
-        const removeEnd = bounds.end < value.length ? bounds.end + 1 : bounds.end;
-        pushValue(value.slice(0, removeStart) + value.slice(removeEnd), Math.min(bounds.start, value.length));
+      if (action === 'd') {
+        applyOperator({ kind: 'delete_obj', modifier, obj: key }, pos);
+      } else if (action === 'c') {
+        applyOperator({ kind: 'change_obj', modifier, obj: key }, pos);
+      } else if (action === 'y') {
+        const range = findTextObjectRange(value, pos, modifier, key);
+        if (range) {
+          yankRef.current = { text: value.slice(range[0], range[1]), linewise: false };
+        }
       }
       return true;
     }
 
-    if (pendingOp === 'y') {
+    // 2-key `d` motions/modifiers
+    if (pendingOp === 'd') {
+      if (key === 'i' || key === 'a') {
+        setPendingOp(`d${key}`);
+        return true;
+      }
       setPendingOp('');
-      if (key === 'y') setYankBuffer(value.slice(bounds.start, bounds.end));
+      if (key === 'd') applyOperator({ kind: 'dd' }, pos);
+      else if (key === 'w') applyOperator({ kind: 'dw' }, pos);
+      else if (key === 'e') applyOperator({ kind: 'de' }, pos);
+      else if (key === 'b') applyOperator({ kind: 'db' }, pos);
+      else if (key === '$') applyOperator({ kind: 'D' }, pos);
+      else if (key === '0') applyOperator({ kind: 'd0' }, pos);
+      return true;
+    }
+
+    // 2-key `c` motions/modifiers
+    if (pendingOp === 'c') {
+      if (key === 'i' || key === 'a') {
+        setPendingOp(`c${key}`);
+        return true;
+      }
+      setPendingOp('');
+      if (key === 'c') applyOperator({ kind: 'cc' }, pos);
+      else if (key === 'w') applyOperator({ kind: 'cw' }, pos);
+      else if (key === 'e') applyOperator({ kind: 'ce' }, pos);
+      else if (key === 'b') applyOperator({ kind: 'cb' }, pos);
+      else if (key === '$') applyOperator({ kind: 'C' }, pos);
+      else if (key === '0') applyOperator({ kind: 'c0' }, pos);
+      return true;
+    }
+
+    // 2-key `y` motions/modifiers
+    if (pendingOp === 'y') {
+      if (key === 'i' || key === 'a') {
+        setPendingOp(`y${key}`);
+        return true;
+      }
+      setPendingOp('');
+      if (key === 'y') {
+        yankRef.current = { text: value.slice(bounds.start, bounds.end), linewise: true };
+      } else if (key === 'w') {
+        const end = findWordForward(value, pos, true);
+        yankRef.current = { text: value.slice(pos, end), linewise: false };
+      } else if (key === '$') {
+        yankRef.current = { text: value.slice(pos, bounds.end), linewise: false };
+      }
       return true;
     }
 
     if (pendingOp === 'g') {
       setPendingOp('');
-      if (key === 'g') setSelection(0);
+      if (key === 'g') setSelection(0, 'NORMAL');
       return true;
     }
 
     switch (key) {
       case 'h':
       case 'ArrowLeft':
-        setSelection(Math.max(0, pos - 1));
+        setSelection(Math.max(0, pos - 1), 'NORMAL');
         return true;
       case 'l':
       case 'ArrowRight':
-        setSelection(Math.min(value.length, pos + 1));
+        setSelection(Math.min(value.length, pos + 1), 'NORMAL');
         return true;
       case 'j':
       case 'ArrowDown': {
         if (bounds.end >= value.length) return true;
         const nextLineStart = bounds.end + 1;
-        const nextBounds = getTextareaLineBounds(value, nextLineStart);
-        setSelection(Math.min(nextBounds.end, nextLineStart + (pos - bounds.start)));
+        const nextBounds = getVimLineBounds(value, nextLineStart);
+        setSelection(Math.min(nextBounds.end, nextLineStart + (pos - bounds.start)), 'NORMAL');
         return true;
       }
       case 'k':
       case 'ArrowUp': {
         if (bounds.start === 0) return true;
         const prevLineEnd = bounds.start - 1;
-        const prevBounds = getTextareaLineBounds(value, prevLineEnd);
-        setSelection(Math.min(prevBounds.end, prevBounds.start + (pos - bounds.start)));
+        const prevBounds = getVimLineBounds(value, prevLineEnd);
+        setSelection(Math.min(prevBounds.end, prevBounds.start + (pos - bounds.start)), 'NORMAL');
         return true;
       }
       case '0':
-        setSelection(bounds.start);
+        setSelection(bounds.start, 'NORMAL');
         return true;
+      case '^': {
+        const lineText = value.slice(bounds.start, bounds.end);
+        const indent = /^\s*/.exec(lineText)?.[0].length ?? 0;
+        setSelection(bounds.start + indent, 'NORMAL');
+        return true;
+      }
       case '$':
-        setSelection(bounds.end);
+        setSelection(Math.max(bounds.start, bounds.end - (bounds.end > bounds.start ? 1 : 0)), 'NORMAL');
         return true;
-      case 'w': {
-        const rest = value.slice(pos);
-        const m = /^\S*\s*/.exec(rest);
-        setSelection(Math.min(value.length, pos + Math.max(1, m?.[0].length ?? 1)));
+      case 'w':
+        setSelection(findWordForward(value, pos, false), 'NORMAL');
         return true;
-      }
-      case 'b': {
-        const before = value.slice(0, pos);
-        const m = /\S+\s*$/.exec(before);
-        setSelection(Math.max(0, pos - Math.max(1, m?.[0].length ?? 1)));
+      case 'e': {
+        const end = findWordEndExclusive(value, pos);
+        setSelection(Math.max(pos, end - 1), 'NORMAL');
         return true;
       }
+      case 'b':
+        setSelection(findWordBackward(value, pos), 'NORMAL');
+        return true;
       case 'g':
         setPendingOp('g');
         return true;
       case 'G':
-        setSelection(value.length);
+        setSelection(value.length, 'NORMAL');
         return true;
       case 'i':
-        setVimState('INSERT');
-        setSelection(pos, 'INSERT');
+        applyOperator({ kind: 'i' }, pos);
         return true;
       case 'a':
-        setVimState('INSERT');
-        setSelection(Math.min(value.length, pos + 1), 'INSERT');
+        applyOperator({ kind: 'a' }, pos);
         return true;
       case 'I':
-        setVimState('INSERT');
-        setSelection(bounds.start, 'INSERT');
+        applyOperator({ kind: 'I' }, pos);
         return true;
       case 'A':
-        setVimState('INSERT');
-        setSelection(bounds.end, 'INSERT');
+        applyOperator({ kind: 'A' }, pos);
         return true;
       case 'o':
-        setVimState('INSERT');
-        pushValue(`${value.slice(0, bounds.end)}\n${value.slice(bounds.end)}`, bounds.end + 1);
+        applyOperator({ kind: 'o' }, pos);
         return true;
       case 'O':
-        setVimState('INSERT');
-        pushValue(`${value.slice(0, bounds.start)}\n${value.slice(bounds.start)}`, bounds.start);
+        applyOperator({ kind: 'O' }, pos);
+        return true;
+      case 's':
+        applyOperator({ kind: 's' }, pos);
+        return true;
+      case 'S':
+        applyOperator({ kind: 'S' }, pos);
         return true;
       case 'x':
-        if (pos < value.length) pushValue(value.slice(0, pos) + value.slice(pos + 1), pos);
+        applyOperator({ kind: 'x' }, pos);
+        return true;
+      case 'X':
+        applyOperator({ kind: 'X' }, pos);
+        return true;
+      case 'D':
+        applyOperator({ kind: 'D' }, pos);
+        return true;
+      case 'C':
+        applyOperator({ kind: 'C' }, pos);
         return true;
       case 'd':
         setPendingOp('d');
+        return true;
+      case 'c':
+        setPendingOp('c');
         return true;
       case 'y':
         setPendingOp('y');
         return true;
       case 'p':
-        if (yankBuffer) {
-          pushValue(`${value.slice(0, bounds.end)}\n${yankBuffer}${value.slice(bounds.end)}`, bounds.end + 1);
+        applyOperator({ kind: 'p' }, pos);
+        return true;
+      case 'P':
+        applyOperator({ kind: 'P' }, pos);
+        return true;
+      case '.':
+        if (lastChangeRef.current) {
+          applyOperator(lastChangeRef.current.op, pos, true);
         }
         return true;
       case 'u':
-        if (undoStack.length > 0) {
-          const prev = undoStack[undoStack.length - 1]!;
-          setUndoStack((s) => s.slice(0, -1));
+        if (undoStackRef.current.length > 0) {
+          const prev = undoStackRef.current[undoStackRef.current.length - 1]!;
+          undoStackRef.current = undoStackRef.current.slice(0, -1);
+          redoStackRef.current = [...redoStackRef.current.slice(-49), value];
+          pendingSelectionRef.current = { pos: Math.min(pos, prev.length), mode: 'NORMAL' };
           onChange(prev);
         }
         return true;
@@ -308,9 +507,12 @@ export function useTextareaVim({
     lastSearch,
     cursorInfo,
     syncCursor,
-    handleKeyDown,
+    setSelection,
+    pushExternalEdit,
+    resetHistory,
     submitCommand,
     submitSearch,
+    handleKeyDown,
     canTypeDirectly: !enabled || vimState === 'INSERT'
   };
 }

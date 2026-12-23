@@ -170,6 +170,7 @@ export interface AppMessages {
   readonly cancel: string;
   readonly hits: string;
   readonly proxyUrlLabel: string;
+  readonly defaultProxyPortLabel: string;
   readonly apiKeyLabel: string;
   readonly apiKeyMemoryHint: string;
   readonly caDownload: string;
@@ -426,6 +427,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     cancel: '取消',
     hits: '命中',
     proxyUrlLabel: '本機或區網 proxybro 位址',
+    defaultProxyPortLabel: '預設代理連接埠 (Port)',
     apiKeyLabel: 'API 金鑰（僅存於分頁記憶體，絕不寫入儲存空間）',
     apiKeyMemoryHint: '託管頁面金鑰透過 #key= 傳遞並立即從網址列移除。',
     caDownload: '下載 Root CA 憑證 (.pem)',
@@ -678,6 +680,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     cancel: 'Cancel',
     hits: 'hits',
     proxyUrlLabel: 'Local or LAN proxybro URL',
+    defaultProxyPortLabel: 'Default Proxy Port',
     apiKeyLabel: 'API Key (in-memory only, never stored in web storage)',
     apiKeyMemoryHint: 'Hosted links pass #key= in the fragment and scrub the address bar immediately.',
     caDownload: 'Download Root CA (.pem)',
@@ -930,6 +933,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     cancel: 'キャンセル',
     hits: 'ヒット',
     proxyUrlLabel: 'ローカル／LAN proxybro URL',
+    defaultProxyPortLabel: 'デフォルトプロキシポート',
     apiKeyLabel: 'API キー（タブメモリのみ保持、ストレージ保存なし）',
     apiKeyMemoryHint: 'ホスト版リンクの #key= は直ちにアドレスバーから消去されます。',
     caDownload: 'Root CA 証明書をダウンロード (.pem)',
@@ -1182,6 +1186,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     cancel: '취소',
     hits: '적중',
     proxyUrlLabel: '로컬/LAN proxybro 주소',
+    defaultProxyPortLabel: '기본 프록시 포트',
     apiKeyLabel: 'API 키 (탭 메모리에만 유지, 웹 스토리지 저장 금지)',
     apiKeyMemoryHint: '호스팅 링크의 #key= 값은 주소창에서 즉시 제거됩니다.',
     caDownload: 'Root CA 인증서 다운로드 (.pem)',

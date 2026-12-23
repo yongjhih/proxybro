@@ -27,9 +27,19 @@ export function getCliInfo(): CliInfo {
   };
 }
 
-export function createClientFromEnv(env: NodeJS.ProcessEnv = process.env): ProxybroClient {
+export function createClientFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  portOverride?: number
+): ProxybroClient {
+  let baseUrl = env.PROXYBRO_URL;
+  if (!baseUrl) {
+    const portNum = portOverride ?? (env.PROXYBRO_PORT ? Number(env.PROXYBRO_PORT) : undefined);
+    if (portNum && Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535) {
+      baseUrl = `http://${DEFAULT_BIND_HOST}:${portNum}`;
+    }
+  }
   return new ProxybroClient({
-    ...(env.PROXYBRO_URL ? { baseUrl: env.PROXYBRO_URL } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
     ...(env.PROXYBRO_KEY ? { apiKey: env.PROXYBRO_KEY } : {})
   });
 }
@@ -177,7 +187,9 @@ export async function runCli(
     return 0;
   }
 
-  const client = createClientFromEnv(io.env ?? process.env);
+  const portFlag = flagOne(flags, 'port');
+  const parsedPortFlag = portFlag ? Number(portFlag) : undefined;
+  const client = createClientFromEnv(io.env ?? process.env, parsedPortFlag);
 
   try {
     if (cmd === 'status') {

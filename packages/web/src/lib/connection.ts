@@ -33,11 +33,16 @@ export function sanitizeProxyUrl(raw?: string): string | undefined {
  * localStorage, sessionStorage, IndexedDB, or document.cookie.
  * `#proxy=` is restricted strictly to http:/https: origins (prevents javascript: DOM XSS).
  */
-export function bootstrapFromLocation(): BootstrapSession {
+export function bootstrapFromLocation(defaultPort?: number): BootstrapSession {
+  const effectivePort =
+    typeof defaultPort === 'number' && Number.isInteger(defaultPort) && defaultPort >= 1 && defaultPort <= 65535
+      ? defaultPort
+      : DEFAULT_PORT;
+
   if (typeof window === 'undefined') {
     return {
       isHosted: false,
-      proxyUrl: `http://${DEFAULT_BIND_HOST}:${DEFAULT_PORT}`,
+      proxyUrl: `http://${DEFAULT_BIND_HOST}:${effectivePort}`,
       initialView: createEmptyViewState()
     };
   }
@@ -53,7 +58,7 @@ export function bootstrapFromLocation(): BootstrapSession {
     const proxyUrl =
       sanitizeProxyUrl(extracted.proxyUrl) ??
       sanitizeProxyUrl(prevState.proxybroUrl) ??
-      `http://${DEFAULT_BIND_HOST}:${DEFAULT_PORT}`;
+      `http://${DEFAULT_BIND_HOST}:${effectivePort}`;
 
     if (extracted.apiKey) {
       window.history.replaceState(
