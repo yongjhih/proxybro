@@ -432,8 +432,13 @@ export function BodyViewerEditor({
 }: BodyViewerEditorProps) {
   const analyzed = useMemo(() => (body ? analyzeBody(body) : null), [body]);
   const originalText = useMemo(() => initialTextForBody(body, analyzed), [body, analyzed]);
+  const defaultFormattedText = useMemo(() => {
+    if (!originalText) return '';
+    const res = formatSmartBody(originalText);
+    return res.ok ? res.formatted : originalText;
+  }, [originalText]);
 
-  const [draft, setDraft] = useState(originalText);
+  const [draft, setDraft] = useState(defaultFormattedText);
   const [mockStatus, setMockStatus] = useState(String(defaultStatus));
   const [rejsonDecodeAll, setRejsonDecodeAll] = useState(false);
   const [rejsonDecodedPaths, setRejsonDecodedPaths] = useState<ReadonlySet<string>>(() => new Set());
@@ -607,8 +612,14 @@ export function BodyViewerEditor({
   };
 
   const foldRanges = useMemo(() => computeFoldRanges(lines), [lines]);
-  const hasChanged = draft !== originalText;
   const hasAnyFolded = foldedLines.size > 0;
+  const formattedNow = useMemo(() => {
+    if (!draft.trim()) return null;
+    const res = formatSmartBody(draft);
+    return res.ok ? res.formatted : null;
+  }, [draft]);
+  const canBeautify = formattedNow !== null && formattedNow !== draft;
+  const canRevert = !canBeautify && draft !== originalText;
   const canFormat = useMemo(() => {
     const t = draft.trim();
     if (!t) return false;
@@ -620,7 +631,7 @@ export function BodyViewerEditor({
   useEffect(() => {
     if (lastBodyRef.current === body) return;
     lastBodyRef.current = body;
-    setDraft(originalText);
+    setDraft(defaultFormattedText);
     setMockStatus(String(defaultStatus));
     setRejsonDecodeAll(false);
     setRejsonDecodedPaths(new Set());
@@ -633,7 +644,7 @@ export function BodyViewerEditor({
     setVimPendingOp('');
     setVimCmdOpen(false);
     setVimSearchOpen(false);
-  }, [body, originalText, defaultStatus]);
+  }, [body, defaultFormattedText, defaultStatus]);
 
   useEffect(() => {
     if (!onDraftChange) return;
@@ -699,7 +710,7 @@ export function BodyViewerEditor({
       setRejsonDecodeAll(false);
       setRejsonDecodedPaths(new Set());
       setRejsonRawPaths(new Set());
-      pushDraft(originalText, 0);
+      pushDraft(defaultFormattedText, 0);
       return;
     }
     if (analyzed && analyzed.baseParsed !== null) {
@@ -1073,17 +1084,17 @@ export function BodyViewerEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
-          <Button
-            size="xs"
-            variant="outline"
-            data-testid="body-format-btn"
-            onClick={handleFormat}
-          >
-            <Wand2Icon data-icon="inline-start" />
-            {messages.bodyFormat}
-          </Button>
-
-          {hasChanged && (
+          {canBeautify ? (
+            <Button
+              size="xs"
+              variant="outline"
+              data-testid="body-format-btn"
+              onClick={handleFormat}
+            >
+              <Wand2Icon data-icon="inline-start" />
+              {messages.bodyFormat}
+            </Button>
+          ) : canRevert ? (
             <Button
               size="xs"
               variant="outline"
@@ -1093,7 +1104,7 @@ export function BodyViewerEditor({
               <RotateCcwIcon data-icon="inline-start" />
               {messages.bodyRevert}
             </Button>
-          )}
+          ) : null}
 
           {(foldRanges.size > 0 || canFormat) && (
             <>

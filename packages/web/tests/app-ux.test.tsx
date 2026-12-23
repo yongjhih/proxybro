@@ -252,7 +252,9 @@ describe('@proxybro/web full UX interactions', () => {
     expect(within(pureMockDialog).queryByRole('tab', { name: 'Security & Passkey' })).toBeNull();
     expect(within(pureMockDialog).queryByRole('tab', { name: 'Connection' })).toBeNull();
     const mockBodyEditor = within(pureMockDialog).getByTestId('mock-dialog-body-editor');
-    expect(within(mockBodyEditor).getByTestId('body-format-btn')).toBeTruthy();
+    // Formatted by default; Format & Revert are mutually exclusive (only Revert shown initially)
+    expect(within(mockBodyEditor).getByTestId('body-revert-btn')).toBeTruthy();
+    expect(within(mockBodyEditor).queryByTestId('body-format-btn')).toBeNull();
     expect(within(mockBodyEditor).queryByTestId('body-vim-toggle-btn')).toBeNull();
     expect(within(mockBodyEditor).getByTestId('body-highlighted-code')).toBeTruthy();
     expect(within(mockBodyEditor).getByTestId('body-editor-textarea')).toBeTruthy();

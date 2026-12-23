@@ -70,15 +70,15 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     expect(screen.queryByRole('button', { name: 'Tree' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Code' })).toBeNull();
 
-    // Revert button is hidden until content actually changes
-    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    // Formatted by default! Format and Revert are mutually exclusive — only Revert is shown initially.
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
 
-    // Preserves exact original raw content with syntax highlighting AND inline pills placed right after "key":
+    // Pre-formatted JSON with syntax highlighting AND inline ReJSON pills right after "key":
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
-    expect(textarea.value).toBe(nested);
+    expect(textarea.value).toContain('\n  "user": "alice"');
     const highlightedCode = screen.getByTestId('body-highlighted-code');
-    expect(highlightedCode.textContent).toContain('"user":"alice"');
-    // Inline pills appear directly right after "meta": and "b64": even on raw single-line JSON!
+    expect(highlightedCode.textContent).toContain('"user": "alice"');
     const initialInlinePills = screen.getAllByTestId('rejson-inline-pill');
     expect(initialInlinePills.map((el) => el.getAttribute('data-rejson-path'))).toEqual(['$.meta', '$.b64']);
 
@@ -101,9 +101,21 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.click(wrapBtn);
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).getAttribute('wrap')).toBe('soft');
 
-    // Clicking Format formats JSON in-place and reveals the Revert button
+    // Clicking Revert restores exact raw minified JSON and mutually swaps to ONLY the Format button
+    fireEvent.click(screen.getByTestId('body-revert-btn'));
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(nested);
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    expect(screen.getByTestId('body-format-btn')).toBeTruthy();
+    // Inline pills STILL appear directly right after "meta": and "b64": even on raw single-line JSON!
+    expect(screen.getAllByTestId('rejson-inline-pill').map((el) => el.getAttribute('data-rejson-path'))).toEqual([
+      '$.meta',
+      '$.b64'
+    ]);
+
+    // Clicking Format beautifies JSON in-place and mutually swaps back to ONLY the Revert button
     fireEvent.click(screen.getByTestId('body-format-btn'));
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('\n  "user": "alice"');
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
     expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
 
     // Built-in inline code folding works directly inside the editor without switching modes
@@ -139,10 +151,11 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.click(b64InlinePill!);
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('"region": "ap-east-1"');
 
-    // Clicking Revert restores the exact original untouched content and hides Revert again
+    // Clicking Revert restores the exact original untouched content and swaps to Format only
     fireEvent.click(screen.getByTestId('body-revert-btn'));
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(nested);
     expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    expect(screen.getByTestId('body-format-btn')).toBeTruthy();
   });
 
   it('auto-decodes binary Protobuf payloads without a schema in the unified highlighted foldable editor', () => {
@@ -197,10 +210,11 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     // No redundant Vim button inside textarea toolbar (Vim is controlled globally from topbar!)
     expect(screen.queryByTestId('body-vim-toggle-btn')).toBeNull();
 
-    // Directly editable right away — starts in NORMAL mode when global Vim is active
+    // Directly editable right away — pre-formatted by default and starts in NORMAL mode when global Vim is active
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
-    expect(textarea.value).toBe('{"a":1,"b":2}');
-    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    expect(textarea.value).toBe('{\n  "a": 1,\n  "b": 2\n}');
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
     expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
 
     // Focusing textarea in NORMAL mode renders a distinct solid Vim block cursor (vs thin caret in INSERT)!
@@ -214,15 +228,18 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     expect(screen.queryByTestId('vim-block-cursor')).toBeNull();
     expect(textarea.getAttribute('data-vim-mode')).toBe('INSERT');
 
-    // Edit content -> Revert button appears; return to NORMAL with Esc and Format
+    // Edit content into unformatted JSON -> mutually switches to Format button; return to NORMAL with Esc and Format
     fireEvent.change(textarea, { target: { value: '{"alpha":1,"beta":2}' } });
-    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+    expect(screen.getByTestId('body-format-btn')).toBeTruthy();
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
     fireEvent.keyDown(textarea, { key: 'Escape' });
     expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
     expect(screen.getByTestId('vim-block-cursor')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('body-format-btn'));
     expect(textarea.value).toBe('{\n  "alpha": 1,\n  "beta": 2\n}');
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
 
     // Move down with j and delete line with dd, then undo with u
     textarea.setSelectionRange(0, 0);
@@ -298,18 +315,29 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       />
     );
 
-    // Click Format -> preserves `event: order` and pretty-prints ONLY the JSON after `data: `
-    fireEvent.click(screen.getByTestId('body-format-btn'));
+    // Formatted by default: preserves `event: order` and pretty-prints ONLY the JSON after `data: `
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
     expect(textarea.value).toBe(
       'event: order\ndata: {\n  "orderId": "ord_881",\n  "step": "packed"\n}'
     );
-    // Inline fold chevron automatically appears on line 1 (`data: {`)
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+    // Inline fold chevron immediately appears on line 1 (`data: {`)
     expect(screen.getByTestId('fold-toggle-line-1')).toBeTruthy();
 
-    // Revert restores exact original SSE text
+    // Revert restores exact original SSE text and swaps button to Format only
     fireEvent.click(screen.getByTestId('body-revert-btn'));
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(sseRaw);
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    expect(screen.getByTestId('body-format-btn')).toBeTruthy();
+
+    // Format beautifies again and swaps back to Revert only
+    fireEvent.click(screen.getByTestId('body-format-btn'));
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(
+      'event: order\ndata: {\n  "orderId": "ord_881",\n  "step": "packed"\n}'
+    );
+    expect(screen.queryByTestId('body-format-btn')).toBeNull();
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
   });
 
   it('preserves exact JSON syntax highlight colors when moving the Vim NORMAL block cursor inside keys and strings', () => {
