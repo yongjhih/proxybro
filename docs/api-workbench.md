@@ -82,3 +82,34 @@ flowchart TD
 | **Web / Mobile UI (`@proxybro/ui`)** | Mode toggle between **Traffic Monitor** and **API Workbench** (or split); Collection tree + Environment switcher; Request Composer (Method, URL with `{{var}}`, Headers, Body with Vim/ReJSON/Highlight, Assertions, Extractors); 1-click **Open in Composer / Save to Collection** from any captured `TrafficRecord`; Collection Runner with pass/fail summary; built-in **AI Skills** (`/gen-tests`, `/parameterize`, `/diagnose`, `/to-mock`) |
 | **CLI & CI (`@proxybro/cli`)** | `proxybro send <METHOD> <URL>`, `proxybro collection list/import`, `proxybro env list/set`, `proxybro run <collectionId> [--env <envId>]` (returns exit code `0` on all assertions passing, `1` on failure — drop-in CI replacement for Newman / Postman CLI) |
 | **MCP (`/mcp`)** | `list_collections`, `save_collection_request`, `list_environments`, `upsert_environment`, `send_api_request`, `run_collection`, `run_workbench_ai_skill` (`gen-tests`, `parameterize`, `diagnose`, `to-mock`) |
+
+---
+
+## 5. Proxy × API Workbench Synergies (What Standalone Proxies & Standalone API Clients Cannot Do)
+
+Because `proxybro` owns **both** the live MITM traffic pipeline (`@proxybro/proxy`) **and** the Postman-style API Workbench (`@proxybro/workbench`) inside the same process and MCP surface, connecting them unlocks workflows neither tool can deliver alone:
+
+1. **Real Mobile Session → 1-Click Executable CI Regression Suite**
+   - Tap through a user flow (Login → Cart → Checkout) once on a real iPhone/Android phone routed through proxybro.
+   - Select the captured traffic records and send them into a Workbench Collection → `/parameterize` automatically extracts `{{baseUrl}}` and secret `{{authToken}}`, `/gen-tests` synthesizes schema/prefix/latency assertions from the actual responses, and extractors chain `$.token` across requests.
+   - Run `proxybro run <collectionId>` in GitHub Actions CI as a drop-in, zero-license replacement for Newman / Postman CLI.
+
+2. **Proxy-to-Workbench Live Auth Token Sync (Zero Expired-Token Copy/Paste)** *(Planned Phase 2)*
+   - A classic pain point in Postman is constantly copying fresh OAuth JWTs or CSRF cookies after they expire.
+   - Because proxybro intercepts the app/browser's real login traffic, an opt-in **Auto-Sync Rule** (strictly scoped to a chosen host + client, with `secret: true` masking) can extract fresh tokens from live proxy responses directly into the active Workbench Environment (`{{authToken}}`) — keeping Workbench requests authenticated automatically.
+
+3. **Closed-Loop Mock, Throttle & Failover Verification (`Via Proxy` Mode)**
+   - Executing Workbench requests or a full Collection with **Via Proxy** enabled routes them directly through proxybro's Mock, `forwardTo`, Header Injection, Slow Network Profile, and Failover Relay pipeline.
+   - Every Workbench run immediately appears in the **Traffic Waterfall** with transparent mutation badges (`mock`, `forward`, `header`), letting teams verify their mocks and resilience rules in one window.
+
+4. **Live vs Mock Drift Detection (Shadow Diff)** *(Planned Phase 2)*
+   - Run any Collection request twice — once **Direct (Live Staging)** and once **Via Proxy (Active Mock)** — to automatically diff status codes, headers, and JSON schema keys and catch stale mocks before mobile QA hits false positives.
+
+5. **Edit & Resend → Verify Hypothesis → Crystallize into Collection or Client-Scoped Mock**
+   - Spot a failing `401`/`503` in the Traffic List → click **Edit & Resend** right inside the Inspector to tweak the URL/host, Query Params (live-synced with URL), Headers, or Body while preserving the original device's `client` attribution.
+   - Once the fix works, 1-click **Open in Workbench** to save it as a permanent test case or `/to-mock` to turn the response into a client-scoped Mock rule.
+
+6. **Unified MCP Context Graph for AI Agents**
+   - Over a single `/mcp` connection, an AI agent sees **both** live runtime failures (`recipe(failures)`) **and** the team's Collections/Environments (`list_workbench`):
+     > *"Find the checkout failure my phone just hit, save it to the Orders collection, run `/diagnose`, replay a fixed request via `send_api_request`, generate assertions with `/gen-tests`, and verify the whole collection passes with `run_collection`."*
+

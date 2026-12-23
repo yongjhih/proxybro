@@ -439,6 +439,9 @@
       gap: 0.9rem;
       margin-top: 1.5rem;
     }
+    .posture-gallery.two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .posture-card {
       margin: 0;
       display: flex;
@@ -938,9 +941,11 @@
             <div class="stage-tabs" role="tablist" aria-label="Product demo views">
               <button class="stage-tab" role="tab" data-stage="video" aria-selected="true" data-i18n="tabVideo">操作錄屏 Demo</button>
               <button class="stage-tab" role="tab" data-stage="ai-video" aria-selected="false" data-i18n="tabAiVideo">AI / MCP 實戰錄屏</button>
+              <button class="stage-tab" role="tab" data-stage="wb-video" aria-selected="false" data-i18n="tabWbVideo">API Workbench 錄屏</button>
               <button class="stage-tab" role="tab" data-stage="fold-video" aria-selected="false" data-i18n="tabFoldVideo">折疊 Duo / 平板錄屏</button>
               <button class="stage-tab" role="tab" data-stage="light" aria-selected="false" data-i18n="tabLight">桌面淺色檢視</button>
               <button class="stage-tab" role="tab" data-stage="dark" aria-selected="false" data-i18n="tabDark">深色 AI 對話</button>
+              <button class="stage-tab" role="tab" data-stage="edit-resend" aria-selected="false" data-i18n="tabEditResend">編輯並重送</button>
               <button class="stage-tab" role="tab" data-stage="fold-book" aria-selected="false" data-i18n="tabFoldBook">雙屏書本</button>
               <button class="stage-tab" role="tab" data-stage="fold-tabletop" aria-selected="false" data-i18n="tabFoldTabletop">上下折疊</button>
               <button class="stage-tab" role="tab" data-stage="tablet" aria-selected="false" data-i18n="tabTablet">平板直向</button>
@@ -955,11 +960,15 @@
             <video id="stage-ai-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-ai-mcp-poster.webp">
               <source src="media/demo-ai-mcp.mp4" type="video/mp4" />
             </video>
+            <video id="stage-wb-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-workbench.webp">
+              <source src="media/demo-workbench.mp4" type="video/mp4" />
+            </video>
             <video id="stage-fold-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-fold-book.webp">
               <source src="media/demo-foldable-tablet.mp4" type="video/mp4" />
             </video>
             <img id="stage-light" class="hidden" src="media/app-desktop-light.webp" alt="proxybro desktop light workspace showing overview timeline, traffic table with mutation badges, and timing waterfall inspector" loading="lazy" />
             <img id="stage-dark" class="hidden" src="media/app-desktop-dark-chat.webp" alt="proxybro dark mode with built-in AI Chat running failures recipe and synced traffic table" loading="lazy" />
+            <img id="stage-edit-resend" class="hidden" src="media/app-edit-resend.webp" alt="proxybro inline Edit and Resend panel editing URL, synced Query Params, and Request Headers before replaying" loading="lazy" />
             <img id="stage-fold-book" class="hidden" src="media/app-fold-book.webp" alt="proxybro foldable Book posture (L|R) on Surface Duo / iPhone Fold with traffic table on screen 1, center hinge spacer, and ReJSON response inspector on screen 2" loading="lazy" />
             <img id="stage-fold-tabletop" class="hidden mobile-frame" src="media/app-fold-tabletop.webp" alt="proxybro foldable Tabletop / Tent posture (T/B) with timeline monitoring on top half, fold hinge in middle, and response editor on bottom half" loading="lazy" />
             <img id="stage-tablet" class="hidden mobile-frame" src="media/app-tablet-portrait.webp" alt="proxybro tablet portrait adaptive layout with full-width traffic list above inspector and slide-over sidebar drawer" loading="lazy" />
@@ -1074,6 +1083,46 @@
               <figcaption>
                 <strong data-i18n="postureCardPhoneTitle">單屏收合／手機窄屏</strong>
                 <span data-i18n="postureCardPhoneDesc">底部四分頁單手操作、支援 safe-area 邊距與一鍵下載 CA</span>
+              </figcaption>
+            </figure>
+          </div>
+
+          <article class="feature-row reverse" id="workbench">
+            <figure class="feature-figure">
+              <video autoplay loop muted playsinline controls poster="media/app-workbench.webp" aria-label="Live walkthrough of proxybro Edit & Resend, 1-click Open in Postman-style API Workbench, /parameterize and /gen-tests AI Skills, and Collection Runner">
+                <source src="media/demo-workbench.mp4" type="video/mp4" />
+              </video>
+            </figure>
+            <div class="feature-copy">
+              <h3 data-i18n="f4Title">內建 Postman 等級 API Workbench、AI Skills 與編輯重送</h3>
+              <p data-i18n="f4Body">
+                不用在 Proxyman 與 Postman 之間來回複製貼上。任何抓到的請求都能直接「編輯並重送（改 URL / Query / Headers / Body）」或一鍵送進內建 API 工作台：用 AI Skills 自動抽出 {{baseUrl}} 與加密 {{authToken}}、依真實回應生成 10 項斷言測試，並經由 Proxy 管線一鍵跑完整組 Collection。
+              </p>
+              <ul class="feature-list">
+                <li data-i18n="f4Li1">抓包詳情內建「編輯並重送」：URL 與 Query 參數表即時雙向同步，支援修改 Headers 與 Host</li>
+                <li data-i18n="f4Li2">AI Skills（/gen-tests、/parameterize、/diagnose、/to-mock）免外掛一鍵生成斷言與 Mock</li>
+                <li data-i18n="f4Li3">支援匯入 Postman v2.1 / OpenAPI 3.x / cURL，並可透過 proxybro run 直接跑在 CI/CD</li>
+              </ul>
+            </div>
+          </article>
+
+          <div class="posture-gallery two-col" aria-label="Edit & Resend and API Workbench screenshots">
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-edit-resend.webp" alt="Edit & Resend captured request with synced query params and headers" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="wbCardResendTitle">抓包即改即重送（URL / Query / Headers）</strong>
+                <span data-i18n="wbCardResendDesc">在詳情區直接調整 URL、Query 與 Header 重送，保留原裝置歸屬並走完整代理與 Mock 管線</span>
+              </figcaption>
+            </figure>
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-workbench.webp" alt="API Workbench with AI Skills generating 10 passing assertions" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="wbCardWorkbenchTitle">API Workbench × AI Skills × Collection Runner</strong>
+                <span data-i18n="wbCardWorkbenchDesc">一鍵 /parameterize 參數化與 /gen-tests 生成宣告式斷言，10/10 全綠並支援跨請求變數串接</span>
               </figcaption>
             </figure>
           </div>
@@ -1588,13 +1637,24 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: '已複製',
         tabVideo: '操作錄屏 Demo',
         tabAiVideo: 'AI / MCP 實戰錄屏',
+        tabWbVideo: 'API Workbench 錄屏',
         tabFoldVideo: '折疊 Duo / 平板錄屏',
         tabLight: '桌面淺色檢視',
         tabDark: '深色 AI 對話',
+        tabEditResend: '編輯並重送',
         tabFoldBook: '雙屏書本',
         tabFoldTabletop: '上下折疊',
         tabTablet: '平板直向',
         tabMobile: '手機窄屏',
+        f4Title: '內建 Postman 等級 API Workbench、AI Skills 與編輯重送',
+        f4Body: '不用在 Proxyman 與 Postman 之間來回複製貼上。任何抓到的請求都能直接「編輯並重送（改 URL / Query / Headers / Body）」或一鍵送進內建 API 工作台：用 AI Skills 自動抽出 {{baseUrl}} 與加密 {{authToken}}、依真實回應生成斷言測試，並經由 Proxy 管線一鍵跑完整組 Collection。',
+        f4Li1: '抓包詳情內建「編輯並重送」：URL 與 Query 參數表即時雙向同步，支援修改 Headers 與 Host',
+        f4Li2: 'AI Skills（/gen-tests、/parameterize、/diagnose、/to-mock）免外掛一鍵生成斷言與 Mock',
+        f4Li3: '支援匯入 Postman v2.1 / OpenAPI 3.x / cURL，並可透過 proxybro run 直接跑在 CI/CD',
+        wbCardResendTitle: '抓包即改即重送（URL / Query / Headers）',
+        wbCardResendDesc: '在詳情區直接調整 URL、Query 與 Header 重送，保留原裝置歸屬並走完整代理與 Mock 管線',
+        wbCardWorkbenchTitle: 'API Workbench × AI Skills × Collection Runner',
+        wbCardWorkbenchDesc: '一鍵 /parameterize 參數化與 /gen-tests 生成宣告式斷言，全綠通過並支援跨請求變數串接',
         postureCardBookTitle: '雙屏書本 Book (左 | 右)',
         postureCardBookDesc: '左屏流量＋時間軸、中央轉軸隔離、右屏詳情／AI 對話',
         postureCardTabletopTitle: '上下折疊 Tabletop (上 / 下)',
@@ -1705,13 +1765,24 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: 'Copied',
         tabVideo: 'Walkthrough Demo',
         tabAiVideo: 'AI / MCP Live Demo',
+        tabWbVideo: 'API Workbench Demo',
         tabFoldVideo: 'Foldable Duo & Tablet',
         tabLight: 'Desktop Light',
         tabDark: 'Dark AI Chat',
+        tabEditResend: 'Edit & Resend',
         tabFoldBook: 'Book Fold (L|R)',
         tabFoldTabletop: 'Tabletop (T/B)',
         tabTablet: 'Tablet Portrait',
         tabMobile: 'Mobile View',
+        f4Title: 'Built-In Postman-Style API Workbench, AI Skills & Edit-Resend',
+        f4Body: 'Stop bouncing between a debugging proxy and Postman. Tweak URL, Query Params, Headers, or Body right inside any captured record and resend instantly — or open it in the layered API Workbench to run /parameterize, /gen-tests, /diagnose, /to-mock, and execute full Collections with variable chaining through proxybro.',
+        f4Li1: 'Inline Edit & Resend on every captured request with live bidirectional URL ↔ Query Params sync',
+        f4Li2: 'Built-in AI Skills (/gen-tests, /parameterize, /diagnose, /to-mock) synthesize declarative tests & Mocks in 1 click',
+        f4Li3: 'Import Postman v2.1, OpenAPI 3.x, or cURL and run Collections in CI via `proxybro run <collectionId>`',
+        wbCardResendTitle: 'Inline Edit & Resend (URL / Query / Headers)',
+        wbCardResendDesc: 'Modify host, query params, headers, or body directly in the Inspector while preserving device client attribution.',
+        wbCardWorkbenchTitle: 'API Workbench × AI Skills × Collection Runner',
+        wbCardWorkbenchDesc: 'Auto-extract {{baseUrl}}/{{authToken}}, generate 10+ schema assertions from live responses, and chain variables across runs.',
         postureCardBookTitle: 'Book Fold (Left | Right)',
         postureCardBookDesc: 'Traffic & Timeline on Screen 1, clean hinge dead-zone, Inspector / AI Chat on Screen 2.',
         postureCardTabletopTitle: 'Tabletop / Tent (Top / Bottom)',
@@ -1822,13 +1893,24 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: 'コピー済み',
         tabVideo: '操作デモ動画',
         tabAiVideo: 'AI / MCP 実演動画',
+        tabWbVideo: 'API ワークベンチ動画',
         tabFoldVideo: '折りたたみ Duo / タブレット',
         tabLight: 'デスクトップ (ライト)',
         tabDark: 'ダーク AI チャット',
+        tabEditResend: '編集して再送信',
         tabFoldBook: 'ブック (左|右)',
         tabFoldTabletop: '上下折りたたみ',
         tabTablet: 'タブレット縦',
         tabMobile: 'モバイル表示',
+        f4Title: 'Postman 級の API ワークベンチ、AI スキル & 編集再送信を統合',
+        f4Body: 'プロキシと Postman を行き来する必要はありません。捕捉済みリクエストの URL・クエリ・ヘッダーをその場で編集して再送信でき、ワンクリックで API ワークベンチへ送って AI スキルによる変数抽出・テスト自動生成・コレクション一括実行まで完結します。',
+        f4Li1: '詳細ペインの「編集して再送信」で URL とクエリ表が双方向同期し、ヘッダーやホスト変更も即座に反映',
+        f4Li2: 'AI スキル（/gen-tests・/parameterize・/diagnose・/to-mock）で実応答から宣言的アサーションやモックを生成',
+        f4Li3: 'Postman v2.1 / OpenAPI 3.x / cURL インポート対応、`proxybro run` で CI 実行も可能',
+        wbCardResendTitle: '捕捉リクエストをその場で編集・再送信',
+        wbCardResendDesc: '端末帰属を維持したまま URL・クエリ・ヘッダーを書き換えてプロキシ経由で即検証。',
+        wbCardWorkbenchTitle: 'API ワークベンチ × AI スキル × コレクション実行',
+        wbCardWorkbenchDesc: '{{baseUrl}}/{{authToken}} 自動抽出と実応答ベースのアサーション生成、変数チェーン実行に対応。',
         postureCardBookTitle: 'ブック姿勢 (左 | 右)',
         postureCardBookDesc: '左画面に一覧とタイムライン、中央ヒンジ回避、右画面に詳細と AI チャットを配置。',
         postureCardTabletopTitle: 'テーブルトップ姿勢 (上 / 下)',
@@ -1939,13 +2021,24 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: '복사됨',
         tabVideo: '데모 영상',
         tabAiVideo: 'AI / MCP 실전 녹화',
+        tabWbVideo: 'API 워크벤치 데모',
         tabFoldVideo: '폴더블 Duo / 태블릿',
         tabLight: '데스크톱 라이트',
         tabDark: '다크 AI 채팅',
+        tabEditResend: '편집 후 재전송',
         tabFoldBook: '북 모드 (좌|우)',
         tabFoldTabletop: '상하 폴드',
         tabTablet: '태블릿 세로',
         tabMobile: '모바일 화면',
+        f4Title: '내장 Postman급 API 워크벤치, AI 스킬 & 편집 재전송',
+        f4Body: '프록시와 Postman 사이를 오갈 필요가 없습니다. 캡처된 요청의 URL·쿼리·헤더를 바로 수정해 재전송하거나 원클릭으로 API 워크벤치로 보내 AI 스킬로 {{baseUrl}}/{{authToken}} 추출, 응답 기반 테스트 생성 및 컬렉션 일괄 실행까지 한 번에 끝내세요.',
+        f4Li1: '상세 패널의 편집 후 재전송: URL과 쿼리 파라미터 표가 실시간 양방향 동기화되며 헤더·호스트 수정 지원',
+        f4Li2: 'AI 스킬(/gen-tests, /parameterize, /diagnose, /to-mock)로 선언적 검증과 Mock을 원클릭 생성',
+        f4Li3: 'Postman v2.1 / OpenAPI 3.x / cURL 가져오기 지원 및 `proxybro run`으로 CI 파이프라인 연동',
+        wbCardResendTitle: '캡처 요청 즉시 편집 & 재전송 (URL / Query / Headers)',
+        wbCardResendDesc: '원래 기기 출처를 유지한 채 URL·쿼리·헤더를 수정해 전체 프록시/Mock 파이프라인으로 재실행합니다.',
+        wbCardWorkbenchTitle: 'API 워크벤치 × AI 스킬 × 컬렉션 러너',
+        wbCardWorkbenchDesc: '실제 응답 기반 검증 자동 생성과 변수 체이닝으로 전체 API 플로우를 한 번에 검증합니다.',
         postureCardBookTitle: '북 폴드 자세 (좌 | 우)',
         postureCardBookDesc: '좌측 화면 트래픽·타임라인, 중앙 힌지 회피, 우측 화면 상세·AI 채팅 도킹.',
         postureCardTabletopTitle: '테이블탑 자세 (상 / 하)',
@@ -2064,9 +2157,11 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
     const stageMap = {
       video: document.getElementById('stage-video'),
       'ai-video': document.getElementById('stage-ai-video'),
+      'wb-video': document.getElementById('stage-wb-video'),
       'fold-video': document.getElementById('stage-fold-video'),
       light: document.getElementById('stage-light'),
       dark: document.getElementById('stage-dark'),
+      'edit-resend': document.getElementById('stage-edit-resend'),
       'fold-book': document.getElementById('stage-fold-book'),
       'fold-tabletop': document.getElementById('stage-fold-tabletop'),
       tablet: document.getElementById('stage-tablet'),
