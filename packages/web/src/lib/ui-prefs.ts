@@ -1,6 +1,26 @@
-import { SUPPORTED_LOCALES, type Locale } from '@proxybro/core';
+import {
+  SUPPORTED_LOCALES,
+  type Locale,
+  type RestGroupKeyMode,
+  type StreamGroupKeyMode
+} from '@proxybro/core';
 
 export const UI_PREFS_STORAGE_KEY = 'proxybro:ui-prefs:v1';
+
+export type ThemePreset = 'default' | 'macos-studio' | 'midnight' | 'paper';
+export type SyntaxTheme = 'default' | 'vivid' | 'monokai' | 'dracula' | 'github';
+export type InspectorPosition = 'right' | 'bottom' | 'left';
+
+export const THEME_PRESETS: readonly ThemePreset[] = ['default', 'macos-studio', 'midnight', 'paper'];
+export const SYNTAX_THEMES: readonly SyntaxTheme[] = ['default', 'vivid', 'monokai', 'dracula', 'github'];
+export const INSPECTOR_POSITIONS: readonly InspectorPosition[] = ['right', 'bottom', 'left'];
+export const REST_GROUP_KEY_MODES: readonly RestGroupKeyMode[] = ['default', 'endpoint_status', 'endpoint', 'host'];
+export const STREAM_GROUP_KEY_MODES: readonly StreamGroupKeyMode[] = [
+  'auto',
+  'event_only',
+  'json_fields',
+  'exact_payload'
+];
 
 export interface SavedTrafficColumn {
   readonly id: string;
@@ -17,15 +37,32 @@ export interface UiPreferences {
   readonly vimMode?: boolean;
   readonly dark?: boolean;
   readonly locale?: Locale;
+  readonly themePreset?: ThemePreset;
+  readonly syntaxTheme?: SyntaxTheme;
+  readonly sidebarWidth?: number;
+  readonly sidebarCollapsed?: boolean;
+  readonly inspectorWidth?: number;
+  readonly inspectorHeight?: number;
+  readonly inspectorCollapsed?: boolean;
+  readonly inspectorPosition?: InspectorPosition;
+  readonly timelineCollapsed?: boolean;
   readonly expandStreams?: boolean;
   readonly groupConsecutive?: boolean;
+  readonly restGroupKeyMode?: RestGroupKeyMode;
+  readonly streamGroupKeyMode?: StreamGroupKeyMode;
+  readonly streamGroupJsonFields?: string;
   readonly editorWordWrap?: boolean;
   readonly editorShowLineNumbers?: boolean;
   readonly trafficColumns?: readonly SavedTrafficColumn[];
 }
 
-function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (SUPPORTED_LOCALES as readonly string[]).includes(value);
+function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value);
+}
+
+function clampNumber(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return Math.max(min, Math.min(max, Math.round(value)));
 }
 
 function sanitizeTrafficColumns(value: unknown): readonly SavedTrafficColumn[] | undefined {
@@ -53,8 +90,20 @@ function sanitizePreferences(raw: unknown): UiPreferences {
     vimMode?: boolean;
     dark?: boolean;
     locale?: Locale;
+    themePreset?: ThemePreset;
+    syntaxTheme?: SyntaxTheme;
+    sidebarWidth?: number;
+    sidebarCollapsed?: boolean;
+    inspectorWidth?: number;
+    inspectorHeight?: number;
+    inspectorCollapsed?: boolean;
+    inspectorPosition?: InspectorPosition;
+    timelineCollapsed?: boolean;
     expandStreams?: boolean;
     groupConsecutive?: boolean;
+    restGroupKeyMode?: RestGroupKeyMode;
+    streamGroupKeyMode?: StreamGroupKeyMode;
+    streamGroupJsonFields?: string;
     editorWordWrap?: boolean;
     editorShowLineNumbers?: boolean;
     trafficColumns?: readonly SavedTrafficColumn[];
@@ -62,9 +111,28 @@ function sanitizePreferences(raw: unknown): UiPreferences {
 
   if (typeof obj['vimMode'] === 'boolean') prefs.vimMode = obj['vimMode'];
   if (typeof obj['dark'] === 'boolean') prefs.dark = obj['dark'];
-  if (isLocale(obj['locale'])) prefs.locale = obj['locale'];
+  if (isOneOf(SUPPORTED_LOCALES, obj['locale'])) prefs.locale = obj['locale'];
+  if (isOneOf(THEME_PRESETS, obj['themePreset'])) prefs.themePreset = obj['themePreset'];
+  if (isOneOf(SYNTAX_THEMES, obj['syntaxTheme'])) prefs.syntaxTheme = obj['syntaxTheme'];
+  const sw = clampNumber(obj['sidebarWidth'], 160, 420);
+  if (sw !== undefined) prefs.sidebarWidth = sw;
+  if (typeof obj['sidebarCollapsed'] === 'boolean') prefs.sidebarCollapsed = obj['sidebarCollapsed'];
+  const iw = clampNumber(obj['inspectorWidth'], 280, 760);
+  if (iw !== undefined) prefs.inspectorWidth = iw;
+  const ih = clampNumber(obj['inspectorHeight'], 180, 560);
+  if (ih !== undefined) prefs.inspectorHeight = ih;
+  if (typeof obj['inspectorCollapsed'] === 'boolean') prefs.inspectorCollapsed = obj['inspectorCollapsed'];
+  if (isOneOf(INSPECTOR_POSITIONS, obj['inspectorPosition'])) prefs.inspectorPosition = obj['inspectorPosition'];
+  if (typeof obj['timelineCollapsed'] === 'boolean') prefs.timelineCollapsed = obj['timelineCollapsed'];
   if (typeof obj['expandStreams'] === 'boolean') prefs.expandStreams = obj['expandStreams'];
   if (typeof obj['groupConsecutive'] === 'boolean') prefs.groupConsecutive = obj['groupConsecutive'];
+  if (isOneOf(REST_GROUP_KEY_MODES, obj['restGroupKeyMode'])) prefs.restGroupKeyMode = obj['restGroupKeyMode'];
+  if (isOneOf(STREAM_GROUP_KEY_MODES, obj['streamGroupKeyMode'])) {
+    prefs.streamGroupKeyMode = obj['streamGroupKeyMode'];
+  }
+  if (typeof obj['streamGroupJsonFields'] === 'string') {
+    prefs.streamGroupJsonFields = obj['streamGroupJsonFields'].slice(0, 200);
+  }
   if (typeof obj['editorWordWrap'] === 'boolean') prefs.editorWordWrap = obj['editorWordWrap'];
   if (typeof obj['editorShowLineNumbers'] === 'boolean') {
     prefs.editorShowLineNumbers = obj['editorShowLineNumbers'];

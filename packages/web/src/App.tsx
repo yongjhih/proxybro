@@ -22,11 +22,15 @@ import {
   type PairedSessionView,
   type PairingRequestView,
   type ProxySettings,
+  type RecipeName,
+  type RestGroupKeyMode,
   type SecurityChangeRequestView,
   type StatusClass,
   type StreamCloseMode,
+  type StreamGroupKeyMode,
   type StreamRule,
   type TrafficKind,
+  type TrafficListEntry,
   type TrafficRecord,
   type ViewState
 } from '@proxybro/core';
@@ -51,7 +55,9 @@ import {
   LocateFixedIcon,
   MessageSquareIcon,
   MoonIcon,
+  PanelBottomIcon,
   PanelLeftIcon,
+  PanelRightIcon,
   PlayIcon,
   RadioIcon,
   SearchIcon,
@@ -72,7 +78,7 @@ import {
 import { RecordInspector } from '@/components/RecordInspector';
 import { RuleDrawer, type ProxyServerEndpoint } from '@/components/RuleDrawer';
 import { TimelineOverview } from '@/components/TimelineOverview';
-import { TrafficTable } from '@/components/TrafficTable';
+import { TrafficTable, type TrafficColumnId } from '@/components/TrafficTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -90,7 +96,13 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
 import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/connection';
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
-import { loadUiPreferences, saveUiPreferences } from '@/lib/ui-prefs';
+import {
+  loadUiPreferences,
+  saveUiPreferences,
+  type InspectorPosition,
+  type SyntaxTheme,
+  type ThemePreset
+} from '@/lib/ui-prefs';
 import { cn } from '@/lib/utils';
 import { VimProvider } from '@/lib/vim-context';
 import {
@@ -175,6 +187,32 @@ export function App() {
       savedPrefs.dark ??
       (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   );
+  const [themePreset, setThemePreset] = useState<ThemePreset>(() => savedPrefs.themePreset ?? 'default');
+  const [syntaxTheme, setSyntaxTheme] = useState<SyntaxTheme>(() => savedPrefs.syntaxTheme ?? 'default');
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => savedPrefs.sidebarWidth ?? 224);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => savedPrefs.sidebarCollapsed ?? false);
+  const [inspectorWidth, setInspectorWidth] = useState<number>(() => savedPrefs.inspectorWidth ?? 440);
+  const [inspectorHeight, setInspectorHeight] = useState<number>(() => savedPrefs.inspectorHeight ?? 300);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState<boolean>(
+    () => savedPrefs.inspectorCollapsed ?? false
+  );
+  const [inspectorPosition, setInspectorPosition] = useState<InspectorPosition>(
+    () => savedPrefs.inspectorPosition ?? 'right'
+  );
+  const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(
+    () => savedPrefs.timelineCollapsed ?? false
+  );
+  const [restGroupKeyMode, setRestGroupKeyMode] = useState<RestGroupKeyMode>(
+    () => savedPrefs.restGroupKeyMode ?? 'default'
+  );
+  const [streamGroupKeyMode, setStreamGroupKeyMode] = useState<StreamGroupKeyMode>(
+    () => savedPrefs.streamGroupKeyMode ?? 'auto'
+  );
+  const [streamGroupJsonFields, setStreamGroupJsonFields] = useState<string>(
+    () => savedPrefs.streamGroupJsonFields ?? 'type, symbol'
+  );
+  const [sortBy, setSortBy] = useState<TrafficColumnId | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   const [view, setView] = useState<ViewState>(() => ({
     ...boot.initialView,
@@ -218,7 +256,7 @@ export function App() {
   const globalVimPendingRef = useRef('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'settings'>('headers');
+  const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'appearance' | 'settings'>('headers');
   const [mockDialogOpen, setMockDialogOpen] = useState(false);
   const [editingMockId, setEditingMockId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -253,14 +291,49 @@ export function App() {
   }, [dark]);
 
   useEffect(() => {
+    document.documentElement.dataset.themePreset = themePreset;
+    document.documentElement.dataset.syntaxTheme = syntaxTheme;
+  }, [themePreset, syntaxTheme]);
+
+  useEffect(() => {
     saveUiPreferences({
       vimMode,
       dark,
       locale,
+      themePreset,
+      syntaxTheme,
+      sidebarWidth,
+      sidebarCollapsed,
+      inspectorWidth,
+      inspectorHeight,
+      inspectorCollapsed,
+      inspectorPosition,
+      timelineCollapsed,
+      restGroupKeyMode,
+      streamGroupKeyMode,
+      streamGroupJsonFields,
       expandStreams: view.expandStreams !== false,
       groupConsecutive: view.groupConsecutive !== false
     });
-  }, [vimMode, dark, locale, view.expandStreams, view.groupConsecutive]);
+  }, [
+    vimMode,
+    dark,
+    locale,
+    themePreset,
+    syntaxTheme,
+    sidebarWidth,
+    sidebarCollapsed,
+    inspectorWidth,
+    inspectorHeight,
+    inspectorCollapsed,
+    inspectorPosition,
+    timelineCollapsed,
+    restGroupKeyMode,
+    streamGroupKeyMode,
+    streamGroupJsonFields,
+    view.expandStreams,
+    view.groupConsecutive
+  ]);
 
   useEffect(() => {
     syncViewToUrl(view, boot.isHosted);
@@ -694,13 +767,96 @@ export function App() {
     [filteredRecords, expandStreams, view.timeRange, view.query]
   );
 
+  const sortedTrafficEntries = useMemo<readonly TrafficListEntry[]>(() => {
+    if (!sortBy) return trafficEntries;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const compare = (a: TrafficListEntry, b: TrafficListEntry): number => {
+      switch (sortBy) {
+        case 'seq': {
+          const sa = a.record.seq ?? 0;
+          const sb = b.record.seq ?? 0;
+          if (sa !== sb) return (sa - sb) * dir;
+          const fa = a.entryType === 'stream_frame' ? a.frameIndex : 0;
+          const fb = b.entryType === 'stream_frame' ? b.frameIndex : 0;
+          return (fa - fb) * dir;
+        }
+        case 'status': {
+          const sa = a.record.error ? 999 : (a.record.status ?? 0);
+          const sb = b.record.error ? 999 : (b.record.status ?? 0);
+          return (sa - sb) * dir;
+        }
+        case 'method': {
+          const ma = a.entryType === 'stream_frame' ? (a.record.kind === 'sse' ? 'SSE' : 'WS') : a.record.method;
+          const mb = b.entryType === 'stream_frame' ? (b.record.kind === 'sse' ? 'SSE' : 'WS') : b.record.method;
+          return ma.localeCompare(mb) * dir;
+        }
+        case 'path': {
+          const pa = a.entryType === 'stream_frame' ? a.frame.data : `${a.record.path}${a.record.query ? `?${a.record.query}` : ''}`;
+          const pb = b.entryType === 'stream_frame' ? b.frame.data : `${b.record.path}${b.record.query ? `?${b.record.query}` : ''}`;
+          return pa.localeCompare(pb) * dir;
+        }
+        case 'host':
+          return a.record.host.localeCompare(b.record.host) * dir;
+        case 'client':
+          return a.record.client.label.localeCompare(b.record.client.label) * dir;
+        case 'changes':
+          return (a.record.mutations.length - b.record.mutations.length) * dir;
+        case 'waterfall':
+          return (a.timestamp - b.timestamp) * dir;
+        case 'time': {
+          const ta =
+            a.entryType === 'stream_frame'
+              ? Math.max(0, a.frame.timestamp - a.record.timing.startedAt)
+              : a.record.timing.totalMs;
+          const tb =
+            b.entryType === 'stream_frame'
+              ? Math.max(0, b.frame.timestamp - b.record.timing.startedAt)
+              : b.record.timing.totalMs;
+          return (ta - tb) * dir;
+        }
+      }
+    };
+    return [...trafficEntries].sort(compare);
+  }, [trafficEntries, sortBy, sortDir]);
+
+  const handleToggleSort = useCallback(
+    (colId: TrafficColumnId) => {
+      const defaultDir: 'asc' | 'desc' =
+        colId === 'time' || colId === 'status' || colId === 'seq' || colId === 'changes' || colId === 'waterfall'
+          ? 'desc'
+          : 'asc';
+      if (sortBy !== colId) {
+        setSortBy(colId);
+        setSortDir(defaultDir);
+      } else if (sortDir === defaultDir) {
+        setSortDir(defaultDir === 'desc' ? 'asc' : 'desc');
+      } else {
+        setSortBy(null);
+      }
+    },
+    [sortBy, sortDir]
+  );
+
+  const groupingConfig = useMemo(
+    () => ({
+      restMode: restGroupKeyMode,
+      streamMode: streamGroupKeyMode,
+      streamJsonFields: streamGroupJsonFields
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }),
+    [restGroupKeyMode, streamGroupKeyMode, streamGroupJsonFields]
+  );
+
   const trafficRows = useMemo(
     () =>
-      groupConsecutiveTrafficEntries(trafficEntries, {
+      groupConsecutiveTrafficEntries(sortedTrafficEntries, {
         groupConsecutive,
-        expandedGroupKeys
+        expandedGroupKeys,
+        grouping: groupingConfig
       }),
-    [trafficEntries, groupConsecutive, expandedGroupKeys]
+    [sortedTrafficEntries, groupConsecutive, expandedGroupKeys, groupingConfig]
   );
 
   const toggleGroupExpanded = useCallback((groupKey: string) => {
@@ -1250,6 +1406,50 @@ export function App() {
     setMockDialogOpen(true);
   };
 
+  const startSidebarResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMove = (ev: PointerEvent) => {
+      setSidebarWidth(Math.max(160, Math.min(420, Math.round(startW + (ev.clientX - startX)))));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const startInspectorResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = inspectorWidth;
+    const startH = inspectorHeight;
+    const pos = inspectorPosition;
+    const onMove = (ev: PointerEvent) => {
+      if (pos === 'bottom') {
+        setInspectorHeight(Math.max(180, Math.min(560, Math.round(startH - (ev.clientY - startY)))));
+      } else if (pos === 'left') {
+        setInspectorWidth(Math.max(280, Math.min(760, Math.round(startW + (ev.clientX - startX)))));
+      } else {
+        setInspectorWidth(Math.max(280, Math.min(760, Math.round(startW - (ev.clientX - startX)))));
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const cycleInspectorPosition = () => {
+    setInspectorPosition((p) => (p === 'right' ? 'bottom' : p === 'bottom' ? 'left' : 'right'));
+    if (inspectorCollapsed) setInspectorCollapsed(false);
+  };
+
   const toggleClientFilter = (clientId: string) => {
     setView((prev) => ({
       ...prev,
@@ -1573,6 +1773,59 @@ export function App() {
           </Button>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
+            {/* Compact Pane Layout Controls: Collapse/Expand Sidebar, Timeline, Inspector & Dock Position */}
+            <div className="hidden items-center gap-0.5 md:flex">
+              <Button
+                size="icon-xs"
+                variant={!sidebarCollapsed ? 'secondary' : 'ghost'}
+                aria-pressed={!sidebarCollapsed}
+                data-testid="toggle-sidebar-collapse-btn"
+                title={t.toggleSidebarLabel}
+                aria-label={t.toggleSidebarLabel}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+              >
+                <PanelLeftIcon className="size-3.5" />
+              </Button>
+              <Button
+                size="icon-xs"
+                variant={!timelineCollapsed ? 'secondary' : 'ghost'}
+                aria-pressed={!timelineCollapsed}
+                data-testid="toggle-timeline-collapse-btn"
+                title={t.toggleTimelineLabel}
+                aria-label={t.toggleTimelineLabel}
+                onClick={() => setTimelineCollapsed((c) => !c)}
+              >
+                <ActivityIcon className="size-3.5" />
+              </Button>
+              <Button
+                size="icon-xs"
+                variant={!inspectorCollapsed ? 'secondary' : 'ghost'}
+                aria-pressed={!inspectorCollapsed}
+                data-testid="toggle-inspector-collapse-btn"
+                title={t.toggleInspectorLabel}
+                aria-label={t.toggleInspectorLabel}
+                onClick={() => setInspectorCollapsed((c) => !c)}
+              >
+                <PanelRightIcon className="size-3.5" />
+              </Button>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                data-testid="cycle-inspector-position-btn"
+                title={`${t.inspectorPositionLabel}: ${inspectorPosition}`}
+                aria-label={t.inspectorPositionLabel}
+                onClick={cycleInspectorPosition}
+              >
+                {inspectorPosition === 'bottom' ? (
+                  <PanelBottomIcon className="size-3.5" />
+                ) : inspectorPosition === 'left' ? (
+                  <PanelLeftIcon className="size-3.5 text-primary" />
+                ) : (
+                  <PanelRightIcon className="size-3.5 text-primary" />
+                )}
+              </Button>
+            </div>
+
             {selectedRecord && (
               <Button
                 size="xs"
@@ -1650,15 +1903,21 @@ export function App() {
           </div>
         </div>
 
-        {/* Multi-Form-Factor Workspace (Desktop 3-pane, Duo Dual-Screen Segments, Tablet 2-pane, Phone 1-pane) */}
-        <div className="proxybro-workspace relative flex min-h-0 flex-1 overflow-hidden">
-          {/* Scope Sidebar */}
+        {/* Multi-Form-Factor Workspace (Desktop resizable/dockable 3-pane, Duo Dual-Screen Segments, Tablet, Phone) */}
+        <div
+          data-testid="workspace-root"
+          data-inspector-position={inspectorPosition}
+          className="proxybro-workspace relative flex min-h-0 flex-1 overflow-hidden"
+        >
+          {/* Scope Sidebar (collapsible & drag-resizable width) */}
           <aside
+            data-testid="workspace-sidebar"
+            style={{ width: `${sidebarWidth}px` }}
             className={cn(
-              'proxybro-duo-sidebar flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r bg-sidebar p-3 text-xs',
-              'max-md:w-full',
+              'proxybro-duo-sidebar flex shrink-0 flex-col gap-3 overflow-y-auto border-r bg-sidebar p-3 text-xs',
+              'max-md:!w-full',
               mobilePane !== 'sidebar' && 'max-md:hidden',
-              'md:hidden xl:flex',
+              sidebarCollapsed ? 'md:hidden' : 'md:hidden xl:flex',
               tabletSidebarOpen && 'md:flex md:absolute md:inset-y-0 md:left-0 md:z-20 md:shadow-lg xl:static xl:shadow-none'
             )}
           >
@@ -1793,41 +2052,70 @@ export function App() {
             </section>
           </aside>
 
+          {/* Drag-Resizable Sidebar Splitter */}
+          {!sidebarCollapsed && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              data-testid="sidebar-resize-handle"
+              onPointerDown={startSidebarResize}
+              onDoubleClick={() => setSidebarWidth(224)}
+              className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 xl:block"
+            />
+          )}
+
+          {/* Traffic + Dockable Inspector Container (supports Right / Bottom / Left Inspector positioning) */}
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 flex-1 overflow-hidden',
+              inspectorPosition === 'bottom'
+                ? 'flex-col'
+                : inspectorPosition === 'left'
+                  ? 'flex-row-reverse'
+                  : 'flex-row'
+            )}
+          >
           {/* Center / Duo-Left Pane: Overview Timeline + Virtualized Traffic Table */}
           <main
             className={cn(
-              'proxybro-duo-left flex min-w-0 flex-1 flex-col border-r',
+              'proxybro-duo-left flex min-h-0 min-w-0 flex-1 flex-col',
               mobilePane !== 'traffic' && 'max-md:hidden'
             )}
           >
-            <TimelineOverview
-              records={records.filter((r) => view.includeArchived || !r.archived)}
-              {...(view.timeRange ? { timeRange: view.timeRange } : {})}
-              {...(visibleTimeSpan ? { visibleTimeSpan } : {})}
-              {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
-              onChangeRange={(range) =>
-                setView((v) => {
-                  const next = { ...v };
-                  if (range) return { ...next, timeRange: range };
-                  delete (next as { timeRange?: readonly [number, number] }).timeRange;
-                  return next;
-                })
-              }
-              title={t.timelineTitle}
-              clearLabel={t.timelineClearRange}
-              dragHint={t.timelineDragHint}
-              visibleFrameLabel={t.timelineVisibleFrame}
-              zoomInLabel={t.timelineZoomIn}
-              zoomOutLabel={t.timelineZoomOut}
-              zoomResetLabel={t.timelineZoomReset}
-              zoomToSelectionLabel={t.timelineZoomToSelection}
-            />
+            {!timelineCollapsed && (
+              <TimelineOverview
+                records={allRecords.filter((r) => view.includeArchived || !r.archived)}
+                {...(view.timeRange ? { timeRange: view.timeRange } : {})}
+                {...(visibleTimeSpan ? { visibleTimeSpan } : {})}
+                {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
+                onChangeRange={(range) =>
+                  setView((v) => {
+                    const next = { ...v };
+                    if (range) return { ...next, timeRange: range };
+                    delete (next as { timeRange?: readonly [number, number] }).timeRange;
+                    return next;
+                  })
+                }
+                title={t.timelineTitle}
+                clearLabel={t.timelineClearRange}
+                dragHint={t.timelineDragHint}
+                visibleFrameLabel={t.timelineVisibleFrame}
+                zoomInLabel={t.timelineZoomIn}
+                zoomOutLabel={t.timelineZoomOut}
+                zoomResetLabel={t.timelineZoomReset}
+                zoomToSelectionLabel={t.timelineZoomToSelection}
+              />
+            )}
 
             <TrafficTable
               rows={trafficRows}
               {...(view.selectedRecordId ? { selectedRecordId: view.selectedRecordId } : {})}
               {...(selectedFrameId ? { selectedFrameId } : {})}
               scrollToSelectedToken={scrollToSelectedToken}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onToggleSort={handleToggleSort}
               checkedRecordIds={checkedRecordIds}
               onChangeCheckedRecordIds={setCheckedRecordIds}
               onVisibleTimeSpanChange={setVisibleTimeSpan}
@@ -1849,11 +2137,37 @@ export function App() {
           {/* Surface Duo Physical Hinge Spacer (hidden outside dual-screen devices) */}
           <div className="proxybro-duo-hinge hidden" aria-hidden="true" />
 
-          {/* Right / Duo-Right Pane: Pure Traffic Item Details (Inspector) */}
+          {/* Drag-Resizable Inspector Splitter */}
+          {!inspectorCollapsed && (
+            <div
+              role="separator"
+              aria-orientation={inspectorPosition === 'bottom' ? 'horizontal' : 'vertical'}
+              aria-label="Resize inspector"
+              data-testid="inspector-resize-handle"
+              onPointerDown={startInspectorResize}
+              onDoubleClick={() => {
+                setInspectorWidth(440);
+                setInspectorHeight(300);
+              }}
+              className={cn(
+                'hidden shrink-0 bg-border/80 transition-colors hover:bg-primary/50 md:block',
+                inspectorPosition === 'bottom' ? 'h-1 w-full cursor-row-resize' : 'h-full w-1 cursor-col-resize'
+              )}
+            />
+          )}
+
+          {/* Right / Bottom / Left / Duo-Right Pane: Pure Traffic Item Details (Inspector) */}
           <div
+            data-testid="workspace-inspector"
+            style={
+              inspectorPosition === 'bottom'
+                ? { height: `${inspectorHeight}px` }
+                : { width: `${inspectorWidth}px` }
+            }
             className={cn(
-              'proxybro-duo-right flex w-[380px] shrink-0 flex-col lg:w-[440px] xl:w-[460px] max-md:w-full',
-              mobilePane !== 'inspector' && 'max-md:hidden'
+              'proxybro-duo-right flex shrink-0 flex-col max-md:!h-auto max-md:!w-full',
+              mobilePane !== 'inspector' && 'max-md:hidden',
+              inspectorCollapsed && 'md:hidden'
             )}
           >
             <RecordInspector
@@ -1997,6 +2311,7 @@ export function App() {
                 });
               }}
             />
+          </div>
           </div>
 
           {/* Global AI Chat Panel (scoped to entire Traffic List; independent of Item Details) */}
@@ -2216,7 +2531,25 @@ export function App() {
           apiKey={apiKey}
           servers={serversWithStatus}
           activeServerId={activeServerId}
+          themePreset={themePreset}
+          syntaxTheme={syntaxTheme}
+          inspectorPosition={inspectorPosition}
+          sidebarCollapsed={sidebarCollapsed}
+          inspectorCollapsed={inspectorCollapsed}
+          timelineCollapsed={timelineCollapsed}
+          restGroupKeyMode={restGroupKeyMode}
+          streamGroupKeyMode={streamGroupKeyMode}
+          streamGroupJsonFields={streamGroupJsonFields}
           messages={t}
+          onChangeThemePreset={setThemePreset}
+          onChangeSyntaxTheme={setSyntaxTheme}
+          onChangeInspectorPosition={setInspectorPosition}
+          onToggleSidebarCollapsed={() => setSidebarCollapsed((c) => !c)}
+          onToggleInspectorCollapsed={() => setInspectorCollapsed((c) => !c)}
+          onToggleTimelineCollapsed={() => setTimelineCollapsed((c) => !c)}
+          onChangeRestGroupKeyMode={setRestGroupKeyMode}
+          onChangeStreamGroupKeyMode={setStreamGroupKeyMode}
+          onChangeStreamGroupJsonFields={setStreamGroupJsonFields}
           onCreateHeaderRule={async (payload) => {
             if (!connected) return;
             await executeWithWritePasskey('POST /api/headers', async (wt) => {

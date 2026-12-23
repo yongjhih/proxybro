@@ -6,10 +6,21 @@ import {
   type NetworkProfile,
   type PairedSessionView,
   type ProxySettings,
+  type RestGroupKeyMode,
   type SecurityPolicy,
+  type StreamGroupKeyMode,
   type StreamRule
 } from '@proxybro/core';
-import { DownloadIcon, FingerprintIcon, LockIcon, PlusIcon, ServerIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
+import {
+  DownloadIcon,
+  FingerprintIcon,
+  LockIcon,
+  PaletteIcon,
+  PlusIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  Trash2Icon
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AppMessages } from '@/i18n/messages';
+import type { InspectorPosition, SyntaxTheme, ThemePreset } from '@/lib/ui-prefs';
 
 export interface ProxyServerEndpoint {
   readonly id: string;
@@ -35,7 +47,7 @@ export interface ProxyServerEndpoint {
 interface RuleDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly initialTab?: 'headers' | 'streams' | 'security' | 'settings';
+  readonly initialTab?: 'headers' | 'streams' | 'security' | 'appearance' | 'settings';
   readonly headers: readonly HeaderRule[];
   readonly streamRules: readonly StreamRule[];
   readonly settings: ProxySettings | null;
@@ -45,7 +57,25 @@ interface RuleDrawerProps {
   readonly apiKey: string;
   readonly servers: readonly ProxyServerEndpoint[];
   readonly activeServerId: string;
+  readonly themePreset: ThemePreset;
+  readonly syntaxTheme: SyntaxTheme;
+  readonly inspectorPosition: InspectorPosition;
+  readonly sidebarCollapsed: boolean;
+  readonly inspectorCollapsed: boolean;
+  readonly timelineCollapsed: boolean;
+  readonly restGroupKeyMode: RestGroupKeyMode;
+  readonly streamGroupKeyMode: StreamGroupKeyMode;
+  readonly streamGroupJsonFields: string;
   readonly messages: AppMessages;
+  readonly onChangeThemePreset: (preset: ThemePreset) => void;
+  readonly onChangeSyntaxTheme: (theme: SyntaxTheme) => void;
+  readonly onChangeInspectorPosition: (pos: InspectorPosition) => void;
+  readonly onToggleSidebarCollapsed: () => void;
+  readonly onToggleInspectorCollapsed: () => void;
+  readonly onToggleTimelineCollapsed: () => void;
+  readonly onChangeRestGroupKeyMode: (mode: RestGroupKeyMode) => void;
+  readonly onChangeStreamGroupKeyMode: (mode: StreamGroupKeyMode) => void;
+  readonly onChangeStreamGroupJsonFields: (fields: string) => void;
   readonly onCreateHeaderRule: (payload: Record<string, unknown>) => Promise<void>;
   readonly onDeleteHeaderRule: (id: string) => Promise<void>;
   readonly onCreateStreamRule: (payload: Record<string, unknown>) => Promise<void>;
@@ -85,7 +115,25 @@ export function RuleDrawer({
   apiKey,
   servers,
   activeServerId,
+  themePreset,
+  syntaxTheme,
+  inspectorPosition,
+  sidebarCollapsed,
+  inspectorCollapsed,
+  timelineCollapsed,
+  restGroupKeyMode,
+  streamGroupKeyMode,
+  streamGroupJsonFields,
   messages,
+  onChangeThemePreset,
+  onChangeSyntaxTheme,
+  onChangeInspectorPosition,
+  onToggleSidebarCollapsed,
+  onToggleInspectorCollapsed,
+  onToggleTimelineCollapsed,
+  onChangeRestGroupKeyMode,
+  onChangeStreamGroupKeyMode,
+  onChangeStreamGroupJsonFields,
   onCreateHeaderRule,
   onDeleteHeaderRule,
   onCreateStreamRule,
@@ -158,6 +206,7 @@ export function RuleDrawer({
             <TabsTrigger value="headers">{messages.tabHeaderRules}</TabsTrigger>
             <TabsTrigger value="streams">{messages.tabStreamRules}</TabsTrigger>
             <TabsTrigger value="security">{messages.tabSecurity}</TabsTrigger>
+            <TabsTrigger value="appearance">{messages.tabAppearance}</TabsTrigger>
             <TabsTrigger value="settings">{messages.tabSettings}</TabsTrigger>
           </TabsList>
 
@@ -418,6 +467,167 @@ export function RuleDrawer({
                   </div>
                 ))
               )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="appearance" className="flex flex-col gap-4 text-xs">
+            {/* Theme Style Preset (including Proxyman-like macOS Native Studio) & Syntax Highlight Palette */}
+            <div className="flex flex-col gap-3 rounded-md border bg-card p-3">
+              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                <PaletteIcon className="size-3.5 text-primary" />
+                <span>{messages.themePresetLabel}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">{messages.themePresetLabel}</span>
+                  <select
+                    data-testid="theme-preset-select"
+                    value={themePreset}
+                    onChange={(e) => onChangeThemePreset(e.target.value as ThemePreset)}
+                    className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                  >
+                    <option value="default">{messages.themePresetDefault}</option>
+                    <option value="macos-studio">{messages.themePresetMacosStudio}</option>
+                    <option value="midnight">{messages.themePresetMidnight}</option>
+                    <option value="paper">{messages.themePresetPaper}</option>
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">{messages.syntaxThemeLabel}</span>
+                  <select
+                    data-testid="syntax-theme-select"
+                    value={syntaxTheme}
+                    onChange={(e) => onChangeSyntaxTheme(e.target.value as SyntaxTheme)}
+                    className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                  >
+                    <option value="default">proxybro Balanced</option>
+                    <option value="vivid">One Vivid</option>
+                    <option value="monokai">Monokai</option>
+                    <option value="dracula">Dracula</option>
+                    <option value="github">GitHub Clean</option>
+                  </select>
+                </label>
+              </div>
+
+              {/* Live Syntax Swatch Preview */}
+              <div
+                data-testid="syntax-preview-swatch"
+                className="rounded-md border bg-background px-2.5 py-2 font-mono text-[11px] leading-5"
+              >
+                <span className="text-syn-directive font-semibold">data:</span>{' '}
+                <span>{'{ '}</span>
+                <span className="text-syn-key font-medium">&quot;status&quot;:</span>{' '}
+                <span className="text-syn-string">&quot;ok&quot;</span>,{' '}
+                <span className="text-syn-key font-medium">&quot;latency&quot;:</span>{' '}
+                <span className="text-syn-number">42</span>,{' '}
+                <span className="text-syn-key font-medium">&quot;mocked&quot;:</span>{' '}
+                <span className="text-syn-boolean font-medium">true</span>,{' '}
+                <span className="text-syn-key font-medium">&quot;err&quot;:</span>{' '}
+                <span className="text-syn-null italic">null</span>
+                <span>{' }'}</span>
+              </div>
+            </div>
+
+            {/* Pane Layout Position & Collapsible Visibility */}
+            <div className="flex flex-col gap-2.5 rounded-md border bg-card p-3">
+              <span className="font-semibold text-foreground">{messages.layoutSectionTitle}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">{messages.inspectorPositionLabel}</span>
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: 'left', label: messages.positionLeft },
+                      { id: 'bottom', label: messages.positionBottom },
+                      { id: 'right', label: messages.positionRight }
+                    ] as const
+                  ).map((pos) => (
+                    <Button
+                      key={pos.id}
+                      size="xs"
+                      variant={inspectorPosition === pos.id ? 'default' : 'outline'}
+                      data-testid={`inspector-pos-${pos.id}`}
+                      onClick={() => onChangeInspectorPosition(pos.id)}
+                    >
+                      {pos.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center justify-between gap-2">
+                <span>{messages.toggleSidebarLabel}</span>
+                <Switch
+                  data-testid="settings-show-sidebar-switch"
+                  checked={!sidebarCollapsed}
+                  onCheckedChange={() => onToggleSidebarCollapsed()}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2">
+                <span>{messages.toggleTimelineLabel}</span>
+                <Switch
+                  data-testid="settings-show-timeline-switch"
+                  checked={!timelineCollapsed}
+                  onCheckedChange={() => onToggleTimelineCollapsed()}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2">
+                <span>{messages.toggleInspectorLabel}</span>
+                <Switch
+                  data-testid="settings-show-inspector-switch"
+                  checked={!inspectorCollapsed}
+                  onCheckedChange={() => onToggleInspectorCollapsed()}
+                />
+              </label>
+            </div>
+
+            {/* Configurable Grouping Key Rules (Stream Event Group Key + Optional REST Group Key) */}
+            <div
+              data-testid="grouping-settings-section"
+              className="flex flex-col gap-2.5 rounded-md border bg-card p-3"
+            >
+              <span className="font-semibold text-foreground">{messages.groupingSectionTitle}</span>
+              <label className="flex flex-col gap-1">
+                <span className="text-muted-foreground">{messages.streamGroupKeyLabel}</span>
+                <select
+                  data-testid="stream-group-mode-select"
+                  value={streamGroupKeyMode}
+                  onChange={(e) => onChangeStreamGroupKeyMode(e.target.value as StreamGroupKeyMode)}
+                  className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                >
+                  <option value="auto">{messages.streamGroupModeAuto}</option>
+                  <option value="event_only">{messages.streamGroupModeEventOnly}</option>
+                  <option value="json_fields">{messages.streamGroupModeJsonFields}</option>
+                  <option value="exact_payload">{messages.streamGroupModeExact}</option>
+                </select>
+              </label>
+
+              {streamGroupKeyMode === 'json_fields' && (
+                <label className="flex flex-col gap-1">
+                  <span className="text-muted-foreground">{messages.streamGroupFieldsLabel}</span>
+                  <Input
+                    data-testid="stream-group-fields-input"
+                    value={streamGroupJsonFields}
+                    onChange={(e) => onChangeStreamGroupJsonFields(e.target.value)}
+                    placeholder="type, symbol, event, data.step"
+                    className="h-7 font-mono text-xs"
+                  />
+                </label>
+              )}
+
+              <label className="flex flex-col gap-1">
+                <span className="text-muted-foreground">{messages.restGroupKeyLabel}</span>
+                <select
+                  data-testid="rest-group-mode-select"
+                  value={restGroupKeyMode}
+                  onChange={(e) => onChangeRestGroupKeyMode(e.target.value as RestGroupKeyMode)}
+                  className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                >
+                  <option value="default">{messages.restGroupModeDefault}</option>
+                  <option value="endpoint_status">{messages.restGroupModeEndpointStatus}</option>
+                  <option value="endpoint">{messages.restGroupModeEndpoint}</option>
+                  <option value="host">{messages.restGroupModeHost}</option>
+                </select>
+              </label>
             </div>
           </TabsContent>
 

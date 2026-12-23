@@ -251,6 +251,26 @@ describe('filter query, sidebar narrowing, and view links', () => {
 
     // Disabling grouping flattens all 7 entries
     expect(groupConsecutiveTrafficEntries(entries, { groupConsecutive: false })).toHaveLength(7);
+
+    // Configurable Stream Event Group Key modes: exact_payload splits BTC ticks with different prices,
+    // while custom json_fields (`symbol`) groups them by the exact field value!
+    const exactStreamGrouped = groupConsecutiveTrafficEntries(entries, {
+      grouping: { streamMode: 'exact_payload' }
+    });
+    expect(exactStreamGrouped.filter((r) => r.rowType === 'group')).toHaveLength(1); // only HTTP poll group
+
+    const customFieldGrouped = groupConsecutiveTrafficEntries(entries, {
+      grouping: { streamMode: 'json_fields', streamJsonFields: ['symbol'] }
+    });
+    expect(customFieldGrouped.filter((r) => r.rowType === 'group')).toHaveLength(2); // BTC group + HTTP poll group
+
+    // Custom REST Group Key mode `endpoint` ignores status code so pollErr (503) merges with poll1/poll2 (200)
+    const restOnlyEntries = buildTrafficListEntries([poll1, poll2, pollErr]);
+    const restByEndpoint = groupConsecutiveTrafficEntries(restOnlyEntries, {
+      grouping: { restMode: 'endpoint' }
+    });
+    expect(restByEndpoint).toHaveLength(1);
+    expect(restByEndpoint[0]?.rowType === 'group' && restByEndpoint[0].count).toBe(3);
   });
 
   it('expands stream frames interleaved chronologically by default and hides them when expandStreams is false', () => {

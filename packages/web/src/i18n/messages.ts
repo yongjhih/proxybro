@@ -121,7 +121,34 @@ export interface AppMessages {
   readonly tabHeaderRules: string;
   readonly tabStreamRules: string;
   readonly tabSecurity: string;
+  readonly tabAppearance: string;
   readonly tabSettings: string;
+  readonly themePresetLabel: string;
+  readonly themePresetDefault: string;
+  readonly themePresetMacosStudio: string;
+  readonly themePresetMidnight: string;
+  readonly themePresetPaper: string;
+  readonly syntaxThemeLabel: string;
+  readonly layoutSectionTitle: string;
+  readonly inspectorPositionLabel: string;
+  readonly positionRight: string;
+  readonly positionBottom: string;
+  readonly positionLeft: string;
+  readonly toggleSidebarLabel: string;
+  readonly toggleInspectorLabel: string;
+  readonly toggleTimelineLabel: string;
+  readonly groupingSectionTitle: string;
+  readonly streamGroupKeyLabel: string;
+  readonly streamGroupModeAuto: string;
+  readonly streamGroupModeEventOnly: string;
+  readonly streamGroupModeJsonFields: string;
+  readonly streamGroupModeExact: string;
+  readonly streamGroupFieldsLabel: string;
+  readonly restGroupKeyLabel: string;
+  readonly restGroupModeDefault: string;
+  readonly restGroupModeEndpointStatus: string;
+  readonly restGroupModeEndpoint: string;
+  readonly restGroupModeHost: string;
   readonly addMock: string;
   readonly addHeaderRule: string;
   readonly addStreamRule: string;
@@ -350,7 +377,34 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     tabHeaderRules: '標頭規則',
     tabStreamRules: '串流規則',
     tabSecurity: '安全與 Passkey',
+    tabAppearance: '外觀與佈局',
     tabSettings: '連線設定',
+    themePresetLabel: '佈景風格',
+    themePresetDefault: 'proxybro 預設',
+    themePresetMacosStudio: 'macOS 專業工具（類 Proxyman）',
+    themePresetMidnight: '午夜靛藍',
+    themePresetPaper: '暖紙閱讀',
+    syntaxThemeLabel: '語法高亮風格',
+    layoutSectionTitle: '區塊佈局與顯示',
+    inspectorPositionLabel: '檢視詳情位置',
+    positionRight: '右側',
+    positionBottom: '下方',
+    positionLeft: '左側',
+    toggleSidebarLabel: '側邊欄',
+    toggleInspectorLabel: '檢視詳情',
+    toggleTimelineLabel: '時間軸',
+    groupingSectionTitle: '連續項目分組鍵（Group Key）',
+    streamGroupKeyLabel: '串流事件分組鍵（Stream Event Group Key）',
+    streamGroupModeAuto: '自動偵測（事件 + 結構鍵）',
+    streamGroupModeEventOnly: '僅依事件名稱（event: / opcode）',
+    streamGroupModeJsonFields: '自訂 JSON 欄位路徑',
+    streamGroupModeExact: '完全相同內容',
+    streamGroupFieldsLabel: 'JSON 欄位路徑（逗號分隔，例：type, symbol, data.step）',
+    restGroupKeyLabel: 'REST 請求分組鍵（選用）',
+    restGroupModeDefault: '預設（來源 + 方法 + 路徑 + Query + 狀態）',
+    restGroupModeEndpointStatus: '端點 + 狀態碼（忽略 Query）',
+    restGroupModeEndpoint: '僅依端點（忽略 Query 與狀態碼）',
+    restGroupModeHost: '依主機合併（Host）',
     addMock: '新增 Mock / 轉發',
     addHeaderRule: '新增標頭規則',
     addStreamRule: '新增串流規則',
@@ -575,7 +629,34 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     tabHeaderRules: 'Headers',
     tabStreamRules: 'Streams',
     tabSecurity: 'Security & Passkey',
+    tabAppearance: 'Appearance & Layout',
     tabSettings: 'Connection',
+    themePresetLabel: 'Theme Style',
+    themePresetDefault: 'proxybro Default',
+    themePresetMacosStudio: 'macOS Studio (Proxyman-like)',
+    themePresetMidnight: 'Midnight Indigo',
+    themePresetPaper: 'Warm Paper',
+    syntaxThemeLabel: 'Syntax Highlight Style',
+    layoutSectionTitle: 'Pane Layout & Visibility',
+    inspectorPositionLabel: 'Inspector Position',
+    positionRight: 'Right',
+    positionBottom: 'Bottom',
+    positionLeft: 'Left',
+    toggleSidebarLabel: 'Sidebar',
+    toggleInspectorLabel: 'Inspector',
+    toggleTimelineLabel: 'Timeline',
+    groupingSectionTitle: 'Grouping Key Rules',
+    streamGroupKeyLabel: 'Stream Event Group Key',
+    streamGroupModeAuto: 'Auto (event + JSON discriminator)',
+    streamGroupModeEventOnly: 'Event name / opcode only',
+    streamGroupModeJsonFields: 'Custom JSON field paths',
+    streamGroupModeExact: 'Exact payload match',
+    streamGroupFieldsLabel: 'JSON field paths (comma-separated, e.g. type, symbol, data.step)',
+    restGroupKeyLabel: 'REST Request Group Key (Optional)',
+    restGroupModeDefault: 'Default (Client + Method + Path + Query + Status)',
+    restGroupModeEndpointStatus: 'Method + Host + Path + Status (ignore query)',
+    restGroupModeEndpoint: 'Method + Host + Path only',
+    restGroupModeHost: 'Group by Host',
     addMock: 'Add Mock / Forward',
     addHeaderRule: 'Add Header Rule',
     addStreamRule: 'Add Stream Rule',
@@ -800,7 +881,34 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     tabHeaderRules: 'ヘッダー',
     tabStreamRules: 'ストリーム',
     tabSecurity: 'セキュリティ / Passkey',
+    tabAppearance: '外観とレイアウト',
     tabSettings: '接続設定',
+    themePresetLabel: 'テーマスタイル',
+    themePresetDefault: 'proxybro デフォルト',
+    themePresetMacosStudio: 'macOS スタジオ（Proxyman風）',
+    themePresetMidnight: 'ミッドナイト',
+    themePresetPaper: 'ウォームペーパー',
+    syntaxThemeLabel: 'シンタックス配色',
+    layoutSectionTitle: 'ペイン配置と表示',
+    inspectorPositionLabel: '詳細ペインの位置',
+    positionRight: '右',
+    positionBottom: '下',
+    positionLeft: '左',
+    toggleSidebarLabel: 'サイドバー',
+    toggleInspectorLabel: '詳細ペイン',
+    toggleTimelineLabel: 'タイムライン',
+    groupingSectionTitle: 'グループ化キー設定',
+    streamGroupKeyLabel: 'ストリームイベントのグループキー',
+    streamGroupModeAuto: '自動検出（イベント + 構造キー）',
+    streamGroupModeEventOnly: 'イベント名 / opcode のみ',
+    streamGroupModeJsonFields: 'カスタム JSON フィールド指定',
+    streamGroupModeExact: 'ペイロード完全一致',
+    streamGroupFieldsLabel: 'JSON フィールド（カンマ区切り 例: type, symbol, data.step）',
+    restGroupKeyLabel: 'REST リクエストのグループキー（任意）',
+    restGroupModeDefault: 'デフォルト（端末 + メソッド + パス + クエリ + 状態）',
+    restGroupModeEndpointStatus: 'エンドポイント + ステータス（クエリ無視）',
+    restGroupModeEndpoint: 'エンドポイントのみ（状態無視）',
+    restGroupModeHost: 'ホスト単位で統合',
     addMock: 'モック／転送を追加',
     addHeaderRule: 'ヘッダールールを追加',
     addStreamRule: 'ストリームルールを追加',
@@ -1025,7 +1133,34 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     tabHeaderRules: '헤더 규칙',
     tabStreamRules: '스트림 규칙',
     tabSecurity: '보안 및 Passkey',
+    tabAppearance: '외관 및 레이아웃',
     tabSettings: '연결 설정',
+    themePresetLabel: '테마 스타일',
+    themePresetDefault: 'proxybro 기본',
+    themePresetMacosStudio: 'macOS 스튜디오 (Proxyman 스타일)',
+    themePresetMidnight: '미드나잇 인디고',
+    themePresetPaper: '웜 페이퍼',
+    syntaxThemeLabel: '구문 강조 스타일',
+    layoutSectionTitle: '패널 레이아웃 및 표시',
+    inspectorPositionLabel: '상세 패널 위치',
+    positionRight: '오른쪽',
+    positionBottom: '아래',
+    positionLeft: '왼쪽',
+    toggleSidebarLabel: '사이드바',
+    toggleInspectorLabel: '상세 패널',
+    toggleTimelineLabel: '타임라인',
+    groupingSectionTitle: '그룹화 키 설정',
+    streamGroupKeyLabel: '스트림 이벤트 그룹 키',
+    streamGroupModeAuto: '자동 감지 (이벤트 + 구조 키)',
+    streamGroupModeEventOnly: '이벤트 이름 / opcode만',
+    streamGroupModeJsonFields: '사용자 지정 JSON 필드 경로',
+    streamGroupModeExact: '페이로드 완전 일치',
+    streamGroupFieldsLabel: 'JSON 필드 경로 (쉼표 구분, 예: type, symbol, data.step)',
+    restGroupKeyLabel: 'REST 요청 그룹 키 (선택)',
+    restGroupModeDefault: '기본 (클라이언트 + 메서드 + 경로 + 쿼리 + 상태)',
+    restGroupModeEndpointStatus: '엔드포인트 + 상태 코드 (쿼리 무시)',
+    restGroupModeEndpoint: '엔드포인트만 (상태 무시)',
+    restGroupModeHost: '호스트별 통합',
     addMock: 'Mock / 포워드 추가',
     addHeaderRule: '헤더 규칙 추가',
     addStreamRule: '스트림 규칙 추가',

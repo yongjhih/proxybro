@@ -201,16 +201,16 @@ function tokenizeJsonSyntax(text: string): readonly SyntaxToken[] {
 function tokenKindClass(kind: SyntaxToken['kind']): string | undefined {
   if (kind === 'plain') return undefined;
   return kind === 'directive'
-    ? 'text-mutation font-semibold'
+    ? 'text-syn-directive font-semibold'
     : kind === 'key'
-      ? 'text-primary font-medium'
+      ? 'text-syn-key font-medium'
       : kind === 'string'
-        ? 'text-status-ok'
+        ? 'text-syn-string'
         : kind === 'number'
-          ? 'text-status-warn'
+          ? 'text-syn-number'
           : kind === 'boolean'
-            ? 'text-mutation font-medium'
-            : 'text-muted-foreground italic';
+            ? 'text-syn-boolean font-medium'
+            : 'text-syn-null italic';
 }
 
 function renderHighlightedTokens(

@@ -405,15 +405,15 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     const cursorEl = screen.getByTestId('vim-block-cursor');
     expect(cursorEl.textContent).toBe('e');
 
-    // The left and right parts of `"message":` must BOTH keep key highlight (`text-primary`),
-    // and `"hello world"` must keep string highlight (`text-status-ok`) — never broken by slicing!
+    // The left and right parts of `"message":` must BOTH keep key highlight (`text-syn-key`),
+    // and `"hello world"` must keep string highlight (`text-syn-string`) — never broken by slicing!
     const highlighted = screen.getByTestId('body-highlighted-code');
     const spans = Array.from(highlighted.querySelectorAll('span'));
     const leftKeyPart = spans.find((el) => el.textContent === '"m');
     const rightKeyPart = spans.find((el) => el.textContent === 'ssage":');
     const stringPart = spans.find((el) => el.textContent === '"hello world"');
-    expect(leftKeyPart?.className).toContain('text-primary');
-    expect(rightKeyPart?.className).toContain('text-primary');
-    expect(stringPart?.className).toContain('text-status-ok');
+    expect(leftKeyPart?.className).toContain('text-syn-key');
+    expect(rightKeyPart?.className).toContain('text-syn-key');
+    expect(stringPart?.className).toContain('text-syn-string');
   });
 });

@@ -30,6 +30,9 @@ interface TrafficTableProps {
   readonly selectedRecordId?: string;
   readonly selectedFrameId?: string;
   readonly scrollToSelectedToken?: number;
+  readonly sortBy?: TrafficColumnId | null;
+  readonly sortDir?: 'asc' | 'desc';
+  readonly onToggleSort?: (colId: TrafficColumnId) => void;
   readonly checkedRecordIds?: ReadonlySet<string>;
   readonly onChangeCheckedRecordIds?: (next: ReadonlySet<string>) => void;
   readonly onSelectRecord: (record: TrafficRecord) => void;
@@ -175,6 +178,9 @@ export function TrafficTable({
   selectedRecordId,
   selectedFrameId,
   scrollToSelectedToken = 0,
+  sortBy = null,
+  sortDir = 'desc',
+  onToggleSort,
   checkedRecordIds,
   onChangeCheckedRecordIds,
   onSelectRecord,
@@ -823,58 +829,74 @@ export function TrafficTable({
           style={{ gridTemplateColumns }}
           className="relative grid items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground select-none"
         >
-          {visibleColumns.map((col) => (
-            <div
-              key={col.id}
-              draggable={true}
-              data-testid={`col-header-${col.id}`}
-              data-col-id={col.id}
-              onDragStart={(e) => {
-                setDraggingColId(col.id);
-                e.dataTransfer?.setData('text/plain', col.id);
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                if (dragOverColId !== col.id) setDragOverColId(col.id);
-              }}
-              onDragLeave={() => {
-                if (dragOverColId === col.id) setDragOverColId(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const sourceId = (draggingColId ?? e.dataTransfer?.getData('text/plain')) as TrafficColumnId | '';
-                if (sourceId) reorderColumn(sourceId, col.id);
-                setDraggingColId(null);
-                setDragOverColId(null);
-              }}
-              onDragEnd={() => {
-                setDraggingColId(null);
-                setDragOverColId(null);
-              }}
-              className={cn(
-                'relative flex min-w-0 cursor-grab items-center pr-1.5 active:cursor-grabbing',
-                col.alignRight && 'justify-end',
-                draggingColId === col.id && 'opacity-45',
-                dragOverColId === col.id && draggingColId !== col.id && 'border-l-2 border-l-primary pl-1'
-              )}
-            >
-              <span className="truncate">{getColumnLabel(col.id, messages)}</span>
-              <span
-                role="separator"
-                draggable={false}
-                aria-orientation="vertical"
-                aria-label={`${messages.columnsResizeHint}: ${getColumnLabel(col.id, messages)}`}
-                title={messages.columnsResizeHint}
-                data-testid={`col-resize-${col.id}`}
-                onDragStart={(e) => e.preventDefault()}
-                onPointerDown={(e) => startColumnResize(col, e)}
-                onDoubleClick={() => resetColumnWidth(col.id)}
-                className="absolute top-0 -right-1 bottom-0 z-10 w-2 cursor-col-resize rounded hover:bg-primary/40"
-              />
-            </div>
-          ))}
+          {visibleColumns.map((col) => {
+            const isSorted = sortBy === col.id;
+            return (
+              <div
+                key={col.id}
+                draggable={true}
+                data-testid={`col-header-${col.id}`}
+                data-col-id={col.id}
+                aria-sort={isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                onClick={() => onToggleSort?.(col.id)}
+                onDragStart={(e) => {
+                  setDraggingColId(col.id);
+                  e.dataTransfer?.setData('text/plain', col.id);
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                  if (dragOverColId !== col.id) setDragOverColId(col.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverColId === col.id) setDragOverColId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId = (draggingColId ?? e.dataTransfer?.getData('text/plain')) as TrafficColumnId | '';
+                  if (sourceId) reorderColumn(sourceId, col.id);
+                  setDraggingColId(null);
+                  setDragOverColId(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingColId(null);
+                  setDragOverColId(null);
+                }}
+                className={cn(
+                  'relative flex min-w-0 cursor-pointer items-center gap-1 pr-1.5 hover:text-foreground',
+                  col.alignRight && 'justify-end',
+                  isSorted && 'text-primary font-semibold',
+                  draggingColId === col.id && 'opacity-45',
+                  dragOverColId === col.id && draggingColId !== col.id && 'border-l-2 border-l-primary pl-1'
+                )}
+              >
+                <span className="truncate">{getColumnLabel(col.id, messages)}</span>
+                {isSorted &&
+                  (sortDir === 'asc' ? (
+                    <ArrowUpIcon data-testid={`col-sort-asc-${col.id}`} className="size-3 shrink-0 text-primary" />
+                  ) : (
+                    <ArrowDownIcon data-testid={`col-sort-desc-${col.id}`} className="size-3 shrink-0 text-primary" />
+                  ))}
+                <span
+                  role="separator"
+                  draggable={false}
+                  aria-orientation="vertical"
+                  aria-label={`${messages.columnsResizeHint}: ${getColumnLabel(col.id, messages)}`}
+                  title={messages.columnsResizeHint}
+                  data-testid={`col-resize-${col.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  onDragStart={(e) => e.preventDefault()}
+                  onPointerDown={(e) => startColumnResize(col, e)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    resetColumnWidth(col.id);
+                  }}
+                  className="absolute top-0 -right-1 bottom-0 z-10 w-2 cursor-col-resize rounded hover:bg-primary/40"
+                />
+              </div>
+            );
+          })}
 
           {/* Column Visibility & Reorder Popover Button */}
           <div ref={popoverRef} className="relative flex justify-end">

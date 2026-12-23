@@ -359,21 +359,114 @@ export function extractPayloadStructureKey(raw: string): string {
   return `text:${trimmed.replace(/\d+/g, '#').replace(/\s+/g, ' ').slice(0, 64)}`;
 }
 
+export type RestGroupKeyMode = 'default' | 'endpoint_status' | 'endpoint' | 'host';
+
+export type StreamGroupKeyMode = 'auto' | 'event_only' | 'json_fields' | 'exact_payload';
+
+export interface GroupingKeyConfig {
+  readonly restMode?: RestGroupKeyMode;
+  readonly streamMode?: StreamGroupKeyMode;
+  readonly streamJsonFields?: readonly string[];
+}
+
+function tryParseJsonPayload(raw: string): unknown | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      return JSON.parse(trimmed) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  // Support SSE frames like `event: order\ndata: {"orderId":"ord_881","step":"packed"}`
+  const dataLines: string[] = [];
+  for (const line of trimmed.split('\n')) {
+    const m = /^\s*data\s*:\s*(.*)$/.exec(line);
+    if (m) dataLines.push(m[1]!);
+  }
+  if (dataLines.length > 0) {
+    const joined = dataLines.join('\n').trim();
+    if (joined.startsWith('{') || joined.startsWith('[')) {
+      try {
+        return JSON.parse(joined) as unknown;
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function getNestedFieldValue(obj: unknown, dotPath: string): unknown {
+  let cur: unknown = obj;
+  for (const part of dotPath.split('.').map((s) => s.trim()).filter(Boolean)) {
+    if (cur === null || cur === undefined || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+function extractCustomJsonFieldsKey(raw: string, fields: readonly string[]): string | null {
+  const cleaned = fields.map((f) => f.trim()).filter(Boolean);
+  if (cleaned.length === 0) return null;
+  const parsed = tryParseJsonPayload(raw);
+  if (parsed === null || typeof parsed !== 'object') return null;
+  const pairs: string[] = [];
+  for (const field of cleaned) {
+    const val = getNestedFieldValue(parsed, field);
+    if (val !== undefined) {
+      const rendered = typeof val === 'object' ? JSON.stringify(val) : String(val);
+      pairs.push(`${field}=${rendered.slice(0, 64)}`);
+    } else {
+      pairs.push(`${field}=<missing>`);
+    }
+  }
+  return `fields:${pairs.join('&')}`;
+}
+
 /**
  * Computes a deterministic grouping key for consecutive identical traffic items:
- * - HTTP/HTTPS/WS/SSE records: normalized request key (client, method, scheme, host,
- *   path, query, request body structure key) + status/error class so failures stay visible.
- * - Stream frames: parent stream + direction + opcode + event + response/payload structure key.
+ * - HTTP/HTTPS/WS/SSE records: configurable REST key mode (default: client, method,
+ *   scheme, host, path, query, request body structure key + status).
+ * - Stream frames: configurable stream event key mode (`auto`, `event_only`,
+ *   `json_fields` by dot-path list, or `exact_payload`).
  */
-export function getTrafficEntryGroupKey(entry: TrafficListEntry): string {
+export function getTrafficEntryGroupKey(
+  entry: TrafficListEntry,
+  grouping?: GroupingKeyConfig
+): string {
   if (entry.entryType === 'stream_frame') {
     const { record, frame } = entry;
+    const mode: StreamGroupKeyMode = grouping?.streamMode ?? 'auto';
+    if (mode === 'event_only') {
+      return `stream_frame|${record.id}|${frame.direction}|${frame.opcode}|event:${frame.event ?? ''}`;
+    }
+    if (mode === 'exact_payload') {
+      return `stream_frame|${record.id}|${frame.direction}|${frame.opcode}|${frame.event ?? ''}|exact:${frame.data}`;
+    }
+    if (mode === 'json_fields') {
+      const customKey = extractCustomJsonFieldsKey(frame.data, grouping?.streamJsonFields ?? []);
+      if (customKey) {
+        return `stream_frame|${record.id}|${frame.direction}|${frame.opcode}|${frame.event ?? ''}|${customKey}`;
+      }
+    }
     const payloadKey = extractPayloadStructureKey(frame.data);
     return `stream_frame|${record.id}|${frame.direction}|${frame.opcode}|${frame.event ?? ''}|${payloadKey}`;
   }
 
   const { record } = entry;
+  const restMode: RestGroupKeyMode = grouping?.restMode ?? 'default';
   const statusSig = record.error ? `err:${record.error}` : String(record.status ?? 'pending');
+  if (restMode === 'host') {
+    return `record|host|${record.host}`;
+  }
+  if (restMode === 'endpoint') {
+    return `record|endpoint|${record.method.toUpperCase()}|${record.scheme}://${record.host}${record.path}`;
+  }
+  if (restMode === 'endpoint_status') {
+    return `record|endpoint_status|${record.method.toUpperCase()}|${record.scheme}://${record.host}${record.path}|${statusSig}`;
+  }
   let reqBodySig = '';
   if (record.requestBody) {
     reqBodySig =
@@ -413,6 +506,7 @@ export function groupConsecutiveTrafficEntries(
   options: {
     readonly groupConsecutive?: boolean;
     readonly expandedGroupKeys?: ReadonlySet<string>;
+    readonly grouping?: GroupingKeyConfig;
   } = {}
 ): readonly TrafficDisplayRow[] {
   if (options.groupConsecutive === false) {
@@ -423,9 +517,9 @@ export function groupConsecutiveTrafficEntries(
   let i = 0;
   while (i < entries.length) {
     const first = entries[i]!;
-    const sig = getTrafficEntryGroupKey(first);
+    const sig = getTrafficEntryGroupKey(first, options.grouping);
     let j = i + 1;
-    while (j < entries.length && getTrafficEntryGroupKey(entries[j]!) === sig) {
+    while (j < entries.length && getTrafficEntryGroupKey(entries[j]!, options.grouping) === sig) {
       j += 1;
     }
 

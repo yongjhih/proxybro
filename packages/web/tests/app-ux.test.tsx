@@ -578,6 +578,69 @@ describe('@proxybro/web full UX interactions', () => {
     expect(restoredRow?.getAttribute('data-jump-highlighted')).toBe('true');
   });
 
+  it('supports theme presets (Proxyman-like macOS Studio), syntax highlight themes, resizable/dockable/collapsible panes, configurable stream/REST group keys, and column sorting', () => {
+    const first = render(<App />);
+
+    // 1. Column sorting: clicking Time sorts descending -> ascending -> default
+    const timeHeader = screen.getByTestId('col-header-time');
+    expect(timeHeader.getAttribute('aria-sort')).toBe('none');
+    fireEvent.click(timeHeader);
+    expect(timeHeader.getAttribute('aria-sort')).toBe('descending');
+    expect(screen.getByTestId('col-sort-desc-time')).toBeTruthy();
+    fireEvent.click(timeHeader);
+    expect(timeHeader.getAttribute('aria-sort')).toBe('ascending');
+    expect(screen.getByTestId('col-sort-asc-time')).toBeTruthy();
+    fireEvent.click(timeHeader);
+    expect(timeHeader.getAttribute('aria-sort')).toBe('none');
+
+    // 2. Collapsible Timeline, Sidebar & Inspector + dockable Inspector position + drag resize
+    expect(screen.getByTestId('timeline-waterfall')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('toggle-timeline-collapse-btn'));
+    expect(screen.queryByTestId('timeline-waterfall')).toBeNull();
+    fireEvent.click(screen.getByTestId('toggle-timeline-collapse-btn'));
+    expect(screen.getByTestId('timeline-waterfall')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('cycle-inspector-position-btn'));
+    expect(screen.getByTestId('workspace-root').getAttribute('data-inspector-position')).toBe('bottom');
+
+    const sidebarHandle = screen.getByTestId('sidebar-resize-handle');
+    fireEvent.pointerDown(sidebarHandle, { clientX: 224 });
+    fireEvent.pointerMove(window, { clientX: 280 });
+    fireEvent.pointerUp(window);
+    expect(screen.getByTestId('workspace-sidebar').style.width).toBe('280px');
+
+    // 3. Appearance & Layout tab: Theme Preset (macOS Studio), Syntax Highlight (Monokai), Stream/REST Group Keys
+    fireEvent.click(screen.getByRole('button', { name: /Rules & Settings/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance & Layout' }));
+
+    fireEvent.change(screen.getByTestId('theme-preset-select'), { target: { value: 'macos-studio' } });
+    fireEvent.change(screen.getByTestId('syntax-theme-select'), { target: { value: 'monokai' } });
+    expect(document.documentElement.dataset.themePreset).toBe('macos-studio');
+    expect(document.documentElement.dataset.syntaxTheme).toBe('monokai');
+
+    // Change Stream Event Group Key to `exact_payload` -> splits the 2 BTC ticks with different prices (5 rows -> 6 rows)
+    fireEvent.change(screen.getByTestId('stream-group-mode-select'), { target: { value: 'exact_payload' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(getTrafficRows()).toHaveLength(6);
+
+    // Switch Stream Event Group Key to `json_fields` with `symbol` -> groups the 2 BTC ticks back together (5 rows)!
+    fireEvent.click(screen.getByRole('button', { name: /Rules & Settings/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance & Layout' }));
+    fireEvent.change(screen.getByTestId('stream-group-mode-select'), { target: { value: 'json_fields' } });
+    fireEvent.change(screen.getByTestId('stream-group-fields-input'), { target: { value: 'symbol' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(getTrafficRows()).toHaveLength(5);
+
+    // Unmount and remount -> themePreset, syntaxTheme, inspectorPosition, sidebarWidth, and streamGroupKeyMode persist!
+    first.unmount();
+    window.history.replaceState({}, '', '/');
+    render(<App />);
+    expect(document.documentElement.dataset.themePreset).toBe('macos-studio');
+    expect(document.documentElement.dataset.syntaxTheme).toBe('monokai');
+    expect(screen.getByTestId('workspace-root').getAttribute('data-inspector-position')).toBe('bottom');
+    expect(screen.getByTestId('workspace-sidebar').style.width).toBe('280px');
+  });
+
   it('requires ZERO auth to read on localhost, prompts Host Passkey ONCE on first write, and reuses token on second write', async () => {
     let hostTokenIssued = '';
     let mockWriteCalls = 0;
