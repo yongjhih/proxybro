@@ -46,11 +46,18 @@ export function useTextareaVim({
   const [lastSearch, setLastSearch] = useState('');
   const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
 
-  const setSelection = (pos: number) => {
+  const setSelection = (pos: number, modeOverride?: TextareaVimState) => {
     const el = textareaRef.current;
     if (!el) return;
     const clamped = Math.max(0, Math.min(el.value.length, pos));
-    el.setSelectionRange(clamped, clamped);
+    const activeMode = modeOverride ?? vimState;
+    // In Vim NORMAL mode, select the character under the cursor (1-char block selection)
+    // so the cursor visually contrasts with INSERT mode's thin vertical bar!
+    if (enabled && activeMode === 'NORMAL' && clamped < el.value.length && el.value[clamped] !== '\n') {
+      el.setSelectionRange(clamped, clamped + 1);
+    } else {
+      el.setSelectionRange(clamped, clamped);
+    }
     const info = getTextareaLineBounds(el.value, clamped);
     setCursorInfo({ line: info.line, col: info.col });
   };
@@ -125,7 +132,7 @@ export function useTextareaVim({
         e.stopPropagation();
         setVimState('NORMAL');
         setPendingOp('');
-        setSelection(Math.max(0, pos - 1));
+        setSelection(Math.max(0, pos - 1), 'NORMAL');
         return true;
       }
       return false;
@@ -222,18 +229,19 @@ export function useTextareaVim({
         return true;
       case 'i':
         setVimState('INSERT');
+        setSelection(pos, 'INSERT');
         return true;
       case 'a':
         setVimState('INSERT');
-        setSelection(Math.min(value.length, pos + 1));
+        setSelection(Math.min(value.length, pos + 1), 'INSERT');
         return true;
       case 'I':
         setVimState('INSERT');
-        setSelection(bounds.start);
+        setSelection(bounds.start, 'INSERT');
         return true;
       case 'A':
         setVimState('INSERT');
-        setSelection(bounds.end);
+        setSelection(bounds.end, 'INSERT');
         return true;
       case 'o':
         setVimState('INSERT');

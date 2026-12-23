@@ -352,9 +352,12 @@ describe('decoders, secrets, and recipes', () => {
       '$.configB64:base64:raw'
     ]);
 
-    // Decode ONLY $.metaJson -> reveals inner $.metaJson.flags raw pill while $.configB64 stays raw!
+    // Decode ONLY $.metaJson -> reveals inner $.metaJson.flags raw pill while $.configB64 stays raw,
+    // AND keeps $.metaJson's insertCol identical across raw <-> decoded so the pill never jumps!
     const onlyMeta = renderRejsonAnnotated(sampleObj, { decodedPaths: new Set(['$.metaJson']) });
     expect(onlyMeta.decodedCount).toBe(1);
+    expect(onlyMeta.annotations[0]?.insertCol).toBe(allRaw.annotations[0]?.insertCol);
+    expect(onlyMeta.annotations[0]?.insertCol).toBe('  "metaJson": '.length);
     expect(onlyMeta.annotations.map((a) => `${a.path}:${a.state}`)).toEqual([
       '$.metaJson:decoded',
       '$.metaJson.flags:raw',

@@ -73,10 +73,14 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     // Revert button is hidden until content actually changes
     expect(screen.queryByTestId('body-revert-btn')).toBeNull();
 
-    // Preserves exact original raw content with syntax highlighting
+    // Preserves exact original raw content with syntax highlighting AND inline pills placed right after "key":
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
     expect(textarea.value).toBe(nested);
-    expect(screen.getByTestId('body-highlighted-code').textContent).toContain(nested);
+    const highlightedCode = screen.getByTestId('body-highlighted-code');
+    expect(highlightedCode.textContent).toContain('"user":"alice"');
+    // Inline pills appear directly right after "meta": and "b64": even on raw single-line JSON!
+    const initialInlinePills = screen.getAllByTestId('rejson-inline-pill');
+    expect(initialInlinePills.map((el) => el.getAttribute('data-rejson-path'))).toEqual(['$.meta', '$.b64']);
 
     // Wrap & Line Numbers toggle buttons work cleanly
     const wrapBtn = screen.getByTestId('body-wrap-toggle-btn');
@@ -184,25 +188,41 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
         body={body}
         editable={true}
         defaultStatus={200}
+        vimMode={true}
         messages={MESSAGES.en}
         onSaveDirectMock={onSaveDirectMock}
       />
     );
 
-    // Directly editable right away — no Edit button click needed!
+    // No redundant Vim button inside textarea toolbar (Vim is controlled globally from topbar!)
+    expect(screen.queryByTestId('body-vim-toggle-btn')).toBeNull();
+
+    // Directly editable right away — starts in NORMAL mode when global Vim is active
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
     expect(textarea.value).toBe('{"a":1,"b":2}');
     expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
 
-    // Edit content -> Revert button appears; click Format to pretty-print
+    // Focusing textarea in NORMAL mode renders a distinct solid Vim block cursor (vs thin caret in INSERT)!
+    fireEvent.focus(textarea);
+    expect(screen.getByTestId('vim-block-cursor')).toBeTruthy();
+    expect(textarea.getAttribute('data-vim-mode')).toBe('NORMAL');
+
+    // Enter INSERT mode -> block cursor disappears and thin caret takes over, allowing direct edits
+    fireEvent.keyDown(textarea, { key: 'i' });
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- INSERT --');
+    expect(screen.queryByTestId('vim-block-cursor')).toBeNull();
+    expect(textarea.getAttribute('data-vim-mode')).toBe('INSERT');
+
+    // Edit content -> Revert button appears; return to NORMAL with Esc and Format
     fireEvent.change(textarea, { target: { value: '{"alpha":1,"beta":2}' } });
     expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
+    expect(screen.getByTestId('vim-block-cursor')).toBeTruthy();
+
     fireEvent.click(screen.getByTestId('body-format-btn'));
     expect(textarea.value).toBe('{\n  "alpha": 1,\n  "beta": 2\n}');
-
-    // Enable Vim Mode -> starts in NORMAL mode
-    fireEvent.click(screen.getByTestId('body-vim-toggle-btn'));
-    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
 
     // Move down with j and delete line with dd, then undo with u
     textarea.setSelectionRange(0, 0);

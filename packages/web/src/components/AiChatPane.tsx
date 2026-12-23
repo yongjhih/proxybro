@@ -629,8 +629,18 @@ export function AiChatPane({
           <InputGroupTextarea
             ref={textareaRef}
             data-testid="ai-chat-textarea"
+            data-vim-mode={vimMode ? chatVim.vimState : 'OFF'}
             rows={2}
             value={input}
+            onFocus={(e) => {
+              if (vimMode && chatVim.vimState === 'NORMAL') {
+                const pos = e.currentTarget.selectionStart ?? 0;
+                if (pos < e.currentTarget.value.length && e.currentTarget.value[pos] !== '\n') {
+                  e.currentTarget.setSelectionRange(pos, pos + 1);
+                }
+              }
+              chatVim.syncCursor(e.currentTarget);
+            }}
             onChange={(e) => {
               if (chatVim.canTypeDirectly) setInput(e.target.value);
             }}
@@ -644,7 +654,10 @@ export function AiChatPane({
               }
             }}
             placeholder={messages.chatPlaceholder}
-            className="text-xs"
+            className={cn(
+              'text-xs selection:bg-primary/60 selection:text-primary-foreground',
+              vimMode && chatVim.vimState === 'NORMAL' ? 'caret-transparent' : 'caret-foreground'
+            )}
           />
           <InputGroupAddon align="block-end" className="justify-end">
             <InputGroupButton

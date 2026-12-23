@@ -22,7 +22,6 @@ import {
   HashIcon,
   RotateCcwIcon,
   SparklesIcon,
-  TerminalIcon,
   Wand2Icon,
   WrapTextIcon
 } from 'lucide-react';
@@ -340,6 +339,7 @@ export function BodyViewerEditor({
   const [foldedLines, setFoldedLines] = useState<ReadonlySet<number>>(() => new Set());
   const [wordWrap, setWordWrap] = useState(true);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
+  const [editorFocused, setEditorFocused] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -347,18 +347,7 @@ export function BodyViewerEditor({
   const [savedMock, setSavedMock] = useState(false);
 
   const globalVim = useGlobalVimMode();
-  const [localVimEnabled, setLocalVimEnabled] = useState(false);
-  const vimEnabled = vimMode ?? (globalVim.vimMode || localVimEnabled);
-  const toggleVim = () => {
-    setFoldedLines(new Set());
-    setVimState('NORMAL');
-    setVimPendingOp('');
-    setVimCmdOpen(false);
-    setVimSearchOpen(false);
-    if (onToggleVimMode) onToggleVimMode();
-    else setLocalVimEnabled((v) => !v);
-    textareaRef.current?.focus();
-  };
+  const vimEnabled = vimMode ?? globalVim.vimMode;
   const [vimState, setVimState] = useState<VimState>('NORMAL');
   const [vimPendingOp, setVimPendingOp] = useState<string>('');
   const [vimYank, setVimYank] = useState<string>('');
@@ -368,7 +357,7 @@ export function BodyViewerEditor({
   const [vimSearchText, setVimSearchText] = useState('');
   const [vimLastSearch, setVimLastSearch] = useState('');
   const [undoStack, setUndoStack] = useState<string[]>([]);
-  const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
+  const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1, pos: 0 });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightBackdropRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -396,7 +385,27 @@ export function BodyViewerEditor({
   }, [analyzed, rejsonDecodeAll, rejsonDecodedPaths, rejsonRawPaths]);
 
   const rejsonActive = Boolean(rejsonDoc && rejsonDoc.decodedCount > 0);
+  const lines = useMemo(() => draft.split('\n'), [draft]);
   const inlineAnnotationsAligned = Boolean(rejsonDoc && draft === rejsonDoc.text);
+
+  // Locate inline pill positions on raw single-line minified JSON too (right after `"key":`)
+  const singleLineInlinePills = useMemo(() => {
+    if (!rejsonDoc || inlineAnnotationsAligned || lines.length !== 1) return [];
+    const line0 = lines[0] ?? '';
+    const found: { readonly col: number; readonly ann: RejsonInlineAnnotation }[] = [];
+    for (const ann of rejsonDoc.annotations) {
+      const key = ann.label.split('.').pop();
+      if (!key) continue;
+      const needle = `${JSON.stringify(key)}:`;
+      const idx = line0.indexOf(needle);
+      if (idx >= 0) {
+        let col = idx + needle.length;
+        while (col < line0.length && line0[col] === ' ') col += 1;
+        found.push({ col, ann });
+      }
+    }
+    return found.sort((a, b) => a.col - b.col);
+  }, [rejsonDoc, inlineAnnotationsAligned, lines]);
 
   const { inlineAnnByLine, strataDepthByLine } = useMemo(() => {
     const byLine = new Map<number, RejsonInlineAnnotation>();
@@ -419,7 +428,115 @@ export function BodyViewerEditor({
     return { inlineAnnByLine: byLine, strataDepthByLine: depthMap };
   }, [rejsonDoc, inlineAnnotationsAligned]);
 
-  const lines = useMemo(() => draft.split('\n'), [draft]);
+  const renderInlineCodecPill = (ann: RejsonInlineAnnotation, floating = false) => (
+    <button
+      key={`pill-${ann.path}`}
+      type="button"
+      data-testid="rejson-inline-pill"
+      data-rejson-path={ann.path}
+      aria-pressed={ann.state === 'decoded'}
+      title={`${ann.path} (${ann.shortCodec})`}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleToggleRejsonPath(ann.path, ann.state);
+      }}
+      className={cn(
+        'inline-flex h-4 cursor-pointer items-center rounded border px-1.5 align-middle font-mono text-[10px] leading-none font-semibold transition-colors',
+        floating ? 'absolute top-0.5 right-2 z-30 shadow-xs' : 'mr-1.5',
+        rejsonPillClass(ann.shortCodec, ann.state)
+      )}
+    >
+      {ann.shortCodec}
+    </button>
+  );
+
+  const renderLineWithOptionalBlockCursor = (line: string, lineIdx: number, showBlockCursor: boolean) => {
+    if (!showBlockCursor || cursorInfo.line - 1 !== lineIdx) {
+      return line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0';
+    }
+    const colIdx = Math.max(0, Math.min(line.length, cursorInfo.col - 1));
+    const before = line.slice(0, colIdx);
+    const cursorChar = colIdx < line.length ? line[colIdx]! : '\u00A0';
+    const after = colIdx < line.length ? line.slice(colIdx + 1) : '';
+    return (
+      <>
+        {before && renderHighlightedTokens(tokenizeJsonSyntax(before))}
+        <span
+          data-testid="vim-block-cursor"
+          className="inline-block rounded-[1px] bg-primary text-primary-foreground"
+        >
+          {cursorChar}
+        </span>
+        {after && renderHighlightedTokens(tokenizeJsonSyntax(after))}
+      </>
+    );
+  };
+
+  /**
+   * Renders a line with its ReJSON pill placed directly inline right after `"key": `
+   * (`"metaJson": [json] "..."` <-> `"metaJson": [json] {`) so toggling never shifts
+   * the pill's horizontal position — only its style changes!
+   */
+  const renderLineContent = (
+    line: string,
+    lineIdx: number,
+    allowInlinePill: boolean,
+    showBlockCursor = false
+  ) => {
+    if (showBlockCursor) {
+      return renderLineWithOptionalBlockCursor(line, lineIdx, true);
+    }
+    if (!line) return '\u00A0';
+
+    if (allowInlinePill) {
+      const lineAnn = inlineAnnByLine.get(lineIdx);
+      if (lineAnn) {
+        const col = Math.max(0, Math.min(line.length, lineAnn.insertCol));
+        const before = line.slice(0, col);
+        const after = line.slice(col);
+        return (
+          <>
+            {before && renderHighlightedTokens(tokenizeJsonSyntax(before))}
+            {renderInlineCodecPill(lineAnn, false)}
+            {after && renderHighlightedTokens(tokenizeJsonSyntax(after))}
+          </>
+        );
+      }
+
+      if (lineIdx === 0 && singleLineInlinePills.length > 0) {
+        const nodes: React.ReactNode[] = [];
+        let cursor = 0;
+        for (const item of singleLineInlinePills) {
+          const col = Math.max(cursor, Math.min(line.length, item.col));
+          if (col > cursor) {
+            nodes.push(
+              <span key={`seg-${cursor}`}>
+                {renderHighlightedTokens(tokenizeJsonSyntax(line.slice(cursor, col)))}
+              </span>
+            );
+          }
+          nodes.push(renderInlineCodecPill(item.ann, false));
+          cursor = col;
+        }
+        if (cursor < line.length) {
+          nodes.push(
+            <span key={`seg-${cursor}`}>
+              {renderHighlightedTokens(tokenizeJsonSyntax(line.slice(cursor)))}
+            </span>
+          );
+        }
+        return nodes;
+      }
+    }
+
+    return renderHighlightedTokens(tokenizeJsonSyntax(line));
+  };
+
   const foldRanges = useMemo(() => computeFoldRanges(lines), [lines]);
   const hasChanged = draft !== originalText;
   const hasAnyFolded = foldedLines.size > 0;
@@ -461,7 +578,7 @@ export function BodyViewerEditor({
     const clamped = Math.max(0, Math.min(el.value.length, pos));
     el.setSelectionRange(clamped, clamped);
     const info = getLineBounds(el.value, clamped);
-    setCursorInfo({ line: info.line, col: info.col });
+    setCursorInfo({ line: info.line, col: info.col, pos: clamped });
   };
 
   const pushDraft = (next: string, nextCursor?: number) => {
@@ -958,18 +1075,6 @@ export function BodyViewerEditor({
             {messages.bodyLineNumbers}
           </Button>
 
-          {editable && (
-            <Button
-              size="xs"
-              variant={vimEnabled ? 'default' : 'outline'}
-              data-testid="body-vim-toggle-btn"
-              onClick={toggleVim}
-            >
-              <TerminalIcon data-icon="inline-start" />
-              {messages.bodyVimMode}
-            </Button>
-          )}
-
           <Button
             size="xs"
             variant="ghost"
@@ -1094,8 +1199,7 @@ export function BodyViewerEditor({
                   <div
                     className={cn(
                       'min-w-0 flex-1 cursor-text',
-                      wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
-                      lineAnn && 'pr-16'
+                      wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
                     )}
                     onClick={() => {
                       if (editable && !isFolded) {
@@ -1104,7 +1208,7 @@ export function BodyViewerEditor({
                       }
                     }}
                   >
-                    {renderHighlightedTokens(tokenizeJsonSyntax(item.text))}
+                    {renderLineContent(item.text, item.lineIdx, true)}
                     {isFolded && (
                       <button
                         type="button"
@@ -1119,36 +1223,25 @@ export function BodyViewerEditor({
                       </button>
                     )}
                   </div>
-                  {lineAnn && (
-                    <button
-                      type="button"
-                      data-testid="rejson-inline-pill"
-                      data-rejson-path={lineAnn.path}
-                      aria-pressed={lineAnn.state === 'decoded'}
-                      title={`${lineAnn.path} (${lineAnn.shortCodec})`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleRejsonPath(lineAnn.path, lineAnn.state);
-                      }}
-                      className={cn(
-                        'absolute top-0.5 right-1.5 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold transition-colors',
-                        rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
-                      )}
-                    >
-                      {lineAnn.shortCodec}
-                    </button>
-                  )}
                 </div>
               );
             })}
           </div>
         ) : wordWrap ? (
-          /* Word-Wrap Mode: Per-line gutter + wrapped text share exact same row height as textarea overlay */
+          /* Word-Wrap Mode: Inline pills sit right after `"key": ` (stable x-position) when browsing; exact caret alignment when focused */
           <div className="relative h-72 w-full overflow-hidden">
             <div
               ref={highlightBackdropRef}
               data-testid="body-highlighted-code"
-              className="absolute inset-0 overflow-hidden font-mono text-xs leading-5 text-foreground"
+              onClick={() => {
+                if (editable && !editorFocused) {
+                  textareaRef.current?.focus();
+                }
+              }}
+              className={cn(
+                'absolute inset-0 font-mono text-xs leading-5 text-foreground',
+                editorFocused ? 'pointer-events-none overflow-hidden' : 'z-20 cursor-text overflow-y-auto overflow-x-hidden'
+              )}
             >
               <div className="py-2.5">
                 {draft ? (
@@ -1162,7 +1255,7 @@ export function BodyViewerEditor({
                         {showGutter && (
                           <span
                             className={cn(
-                              'relative z-20 flex shrink-0 items-center justify-end gap-0.5 border-r bg-muted/25 pr-1 text-[10px] leading-5 text-muted-foreground/70 select-none tabular-nums',
+                              'relative z-30 flex shrink-0 items-center justify-end gap-0.5 border-r bg-muted/25 pr-1 text-[10px] leading-5 text-muted-foreground/70 select-none tabular-nums',
                               showLineNumbers ? 'w-11' : 'w-5'
                             )}
                           >
@@ -1172,7 +1265,10 @@ export function BodyViewerEditor({
                                 type="button"
                                 data-testid={`fold-toggle-line-${idx}`}
                                 aria-expanded={true}
-                                onClick={() => toggleFoldLine(idx)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleFoldLine(idx);
+                                }}
                                 className="inline-flex size-3.5 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
                               >
                                 <ChevronDownIcon className="size-3" />
@@ -1183,27 +1279,14 @@ export function BodyViewerEditor({
                           </span>
                         )}
                         <div className="min-w-0 flex-1 px-2.5 whitespace-pre-wrap break-words">
-                          {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
+                          {renderLineContent(
+                            line,
+                            idx,
+                            !editorFocused,
+                            editorFocused && vimEnabled && vimState === 'NORMAL'
+                          )}
                         </div>
-                        {lineAnn && (
-                          <button
-                            type="button"
-                            data-testid="rejson-inline-pill"
-                            data-rejson-path={lineAnn.path}
-                            aria-pressed={lineAnn.state === 'decoded'}
-                            title={`${lineAnn.path} (${lineAnn.shortCodec})`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleRejsonPath(lineAnn.path, lineAnn.state);
-                            }}
-                            className={cn(
-                              'absolute top-0.5 right-2 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-colors',
-                              rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
-                            )}
-                          >
-                            {lineAnn.shortCodec}
-                          </button>
-                        )}
+                        {editorFocused && lineAnn && renderInlineCodecPill(lineAnn, true)}
                       </div>
                     );
                   })
@@ -1217,11 +1300,19 @@ export function BodyViewerEditor({
               <textarea
                 ref={textareaRef}
                 data-testid="body-editor-textarea"
+                data-vim-mode={vimEnabled ? vimState : 'OFF'}
                 aria-label={title}
                 value={draft}
                 style={{
                   left: showLineNumbers ? '44px' : foldRanges.size > 0 ? '20px' : '0px'
                 }}
+                onFocus={(e) => {
+                  setEditorFocused(true);
+                  const pos = e.currentTarget.selectionStart ?? 0;
+                  const info = getLineBounds(e.currentTarget.value, pos);
+                  setCursorInfo({ line: info.line, col: info.col, pos });
+                }}
+                onBlur={() => setEditorFocused(false)}
                 onScroll={(e) => {
                   if (highlightBackdropRef.current) {
                     highlightBackdropRef.current.scrollTop = e.currentTarget.scrollTop;
@@ -1234,17 +1325,23 @@ export function BodyViewerEditor({
                   }
                 }}
                 onClick={(e) => {
-                  const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-                  setCursorInfo({ line: info.line, col: info.col });
+                  const pos = e.currentTarget.selectionStart ?? 0;
+                  const info = getLineBounds(e.currentTarget.value, pos);
+                  setCursorInfo({ line: info.line, col: info.col, pos });
                 }}
                 onKeyUp={(e) => {
-                  const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-                  setCursorInfo({ line: info.line, col: info.col });
+                  const pos = e.currentTarget.selectionStart ?? 0;
+                  const info = getLineBounds(e.currentTarget.value, pos);
+                  setCursorInfo({ line: info.line, col: info.col, pos });
                 }}
                 onKeyDown={handleEditorKeyDown}
                 spellCheck={false}
                 wrap="soft"
-                className="absolute top-0 right-0 bottom-0 z-10 resize-none overflow-y-auto overflow-x-hidden bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-transparent caret-foreground outline-none selection:bg-primary/25"
+                className={cn(
+                  'absolute top-0 right-0 bottom-0 resize-none overflow-y-auto overflow-x-hidden bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-transparent outline-none selection:bg-primary/25',
+                  vimEnabled && vimState === 'NORMAL' ? 'caret-transparent' : 'caret-foreground',
+                  editorFocused ? 'z-20 pointer-events-auto' : 'z-10 pointer-events-none'
+                )}
               />
             )}
           </div>
@@ -1269,7 +1366,10 @@ export function BodyViewerEditor({
                           type="button"
                           data-testid={`fold-toggle-line-${idx}`}
                           aria-expanded={true}
-                          onClick={() => toggleFoldLine(idx)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFoldLine(idx);
+                          }}
                           className="inline-flex size-3.5 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
                         >
                           <ChevronDownIcon className="size-3" />
@@ -1287,7 +1387,15 @@ export function BodyViewerEditor({
               <div
                 ref={highlightBackdropRef}
                 data-testid="body-highlighted-code"
-                className="absolute inset-0 overflow-hidden p-2.5 font-mono text-xs leading-5 whitespace-pre text-foreground"
+                onClick={() => {
+                  if (editable && !editorFocused) {
+                    textareaRef.current?.focus();
+                  }
+                }}
+                className={cn(
+                  'absolute inset-0 p-2.5 font-mono text-xs leading-5 whitespace-pre text-foreground',
+                  editorFocused ? 'pointer-events-none overflow-hidden' : 'z-20 cursor-text overflow-auto'
+                )}
               >
                 {draft ? (
                   lines.map((line, idx) => {
@@ -1295,26 +1403,13 @@ export function BodyViewerEditor({
                     const depth = strataDepthByLine.get(idx) ?? 0;
                     return (
                       <div key={idx} className={cn('relative min-h-5', strataLineClass(depth))}>
-                        {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
-                        {lineAnn && (
-                          <button
-                            type="button"
-                            data-testid="rejson-inline-pill"
-                            data-rejson-path={lineAnn.path}
-                            aria-pressed={lineAnn.state === 'decoded'}
-                            title={`${lineAnn.path} (${lineAnn.shortCodec})`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleRejsonPath(lineAnn.path, lineAnn.state);
-                            }}
-                            className={cn(
-                              'absolute top-0.5 right-2 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-colors',
-                              rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
-                            )}
-                          >
-                            {lineAnn.shortCodec}
-                          </button>
+                        {renderLineContent(
+                          line,
+                          idx,
+                          !editorFocused,
+                          editorFocused && vimEnabled && vimState === 'NORMAL'
                         )}
+                        {editorFocused && lineAnn && renderInlineCodecPill(lineAnn, true)}
                       </div>
                     );
                   })
@@ -1327,8 +1422,16 @@ export function BodyViewerEditor({
                 <textarea
                   ref={textareaRef}
                   data-testid="body-editor-textarea"
+                  data-vim-mode={vimEnabled ? vimState : 'OFF'}
                   aria-label={title}
                   value={draft}
+                  onFocus={(e) => {
+                    setEditorFocused(true);
+                    const pos = e.currentTarget.selectionStart ?? 0;
+                    const info = getLineBounds(e.currentTarget.value, pos);
+                    setCursorInfo({ line: info.line, col: info.col, pos });
+                  }}
+                  onBlur={() => setEditorFocused(false)}
                   onScroll={(e) => {
                     const top = e.currentTarget.scrollTop;
                     const left = e.currentTarget.scrollLeft;
@@ -1347,17 +1450,23 @@ export function BodyViewerEditor({
                     }
                   }}
                   onClick={(e) => {
-                    const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-                    setCursorInfo({ line: info.line, col: info.col });
+                    const pos = e.currentTarget.selectionStart ?? 0;
+                    const info = getLineBounds(e.currentTarget.value, pos);
+                    setCursorInfo({ line: info.line, col: info.col, pos });
                   }}
                   onKeyUp={(e) => {
-                    const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-                    setCursorInfo({ line: info.line, col: info.col });
+                    const pos = e.currentTarget.selectionStart ?? 0;
+                    const info = getLineBounds(e.currentTarget.value, pos);
+                    setCursorInfo({ line: info.line, col: info.col, pos });
                   }}
                   onKeyDown={handleEditorKeyDown}
                   spellCheck={false}
                   wrap="off"
-                  className="relative z-10 size-full resize-none overflow-auto bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre text-transparent caret-foreground outline-none selection:bg-primary/25"
+                  className={cn(
+                    'relative size-full resize-none overflow-auto bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre text-transparent outline-none selection:bg-primary/25',
+                    vimEnabled && vimState === 'NORMAL' ? 'caret-transparent' : 'caret-foreground',
+                    editorFocused ? 'z-20 pointer-events-auto' : 'z-10 pointer-events-none'
+                  )}
                 />
               )}
             </div>

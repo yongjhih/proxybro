@@ -253,7 +253,7 @@ describe('@proxybro/web full UX interactions', () => {
     expect(within(pureMockDialog).queryByRole('tab', { name: 'Connection' })).toBeNull();
     const mockBodyEditor = within(pureMockDialog).getByTestId('mock-dialog-body-editor');
     expect(within(mockBodyEditor).getByTestId('body-format-btn')).toBeTruthy();
-    expect(within(mockBodyEditor).getByTestId('body-vim-toggle-btn')).toBeTruthy();
+    expect(within(mockBodyEditor).queryByTestId('body-vim-toggle-btn')).toBeNull();
     expect(within(mockBodyEditor).getByTestId('body-highlighted-code')).toBeTruthy();
     expect(within(mockBodyEditor).getByTestId('body-editor-textarea')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -466,13 +466,17 @@ describe('@proxybro/web full UX interactions', () => {
     const chatTextarea = screen.getByTestId('ai-chat-textarea') as HTMLTextAreaElement;
     expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- NORMAL --');
 
-    // Enter INSERT with `i`, type text, press `Esc` twice -> returns to NORMAL and STAYS FOCUSED in textarea!
+    // Enter INSERT with `i`, type text, press `Esc` -> returns to NORMAL with 1-char block selection & STAYS FOCUSED!
     chatTextarea.focus();
     fireEvent.keyDown(chatTextarea, { key: 'i' });
     expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- INSERT --');
+    expect(chatTextarea.getAttribute('data-vim-mode')).toBe('INSERT');
     fireEvent.change(chatTextarea, { target: { value: 'summary' } });
+    chatTextarea.setSelectionRange(3, 3);
     fireEvent.keyDown(chatTextarea, { key: 'Escape' });
     expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- NORMAL --');
+    expect(chatTextarea.getAttribute('data-vim-mode')).toBe('NORMAL');
+    expect(chatTextarea.selectionEnd - chatTextarea.selectionStart).toBe(1);
     expect(document.activeElement).toBe(chatTextarea);
     fireEvent.keyDown(chatTextarea, { key: 'Escape' });
     expect(document.activeElement).toBe(chatTextarea);

@@ -182,6 +182,7 @@ export interface RejsonInlineAnnotation {
   readonly state: 'decoded' | 'raw';
   readonly line: number;
   readonly endLine: number;
+  readonly insertCol: number;
   readonly depth: number;
   readonly rawValue: string;
 }
@@ -396,6 +397,7 @@ export function renderRejsonAnnotated(
       const detected = detectEncodedStringPayload(val);
       if (detected) {
         const startLine = currentLine();
+        const insertCol = lines[startLine]!.length;
         const isDecoded = shouldDecodePath(path);
         const label = path === '$' ? detected.shortCodec : path.replace(/^\$\./, '');
         if (isDecoded) {
@@ -409,6 +411,7 @@ export function renderRejsonAnnotated(
             state: 'decoded',
             line: startLine,
             endLine: startLine,
+            insertCol,
             depth: strataDepth + 1,
             rawValue: val
           });
@@ -426,6 +429,7 @@ export function renderRejsonAnnotated(
           state: 'raw',
           line: startLine,
           endLine: startLine,
+          insertCol,
           depth: strataDepth + 1,
           rawValue: val
         });
