@@ -296,6 +296,11 @@ export async function runCli(
         io.stdout(JSON.stringify(mocks, null, 2));
         return 0;
       }
+      if (sub === 'enable' || sub === 'disable') {
+        const updated = await client.setMocksEnabled(sub === 'enable');
+        io.stdout(JSON.stringify({ mocksEnabled: updated.mocksEnabled !== false }, null, 2));
+        return 0;
+      }
       if (sub === 'add') {
         const method = positional[2] ?? 'ALL';
         const urlPattern = positional[3] ?? '';

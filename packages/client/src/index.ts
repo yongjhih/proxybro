@@ -577,6 +577,10 @@ export class ProxybroClient {
     return this.updateSettings({ failoverRelay }, writeToken);
   }
 
+  async setMocksEnabled(enabled: boolean, writeToken?: string): Promise<ProxySettings> {
+    return this.updateSettings({ mocksEnabled: enabled }, writeToken);
+  }
+
   simulateTraffic(rounds = 1, writeToken?: string): Promise<{ ok: true; sent: number; rounds: number; kinds: string[] }> {
     return this.request(
       '/api/sim/traffic',

@@ -128,7 +128,7 @@ export class ProxybroServer {
     this.devices = new DeviceRegistry();
 
     this.engine = new ProxyEngine(toProxyEngineOptions(config), {
-      getMocks: () => this.store.listMocks(),
+      getMocks: () => (this.store.getSettings().mocksEnabled === false ? [] : this.store.listMocks()),
       getHeaderRules: () => this.store.listHeaderRules(),
       getStreamRules: () => this.store.listStreamRules(),
       getActiveNetworkProfile: () => this.store.getActiveNetworkProfile(),
@@ -1062,6 +1062,7 @@ export class ProxybroServer {
           const extraErr = rejectUnknownFields(
             body,
             new Set([
+              'mocksEnabled',
               'activeNetworkProfileId',
               'networkProfiles',
               'upstreamProxies',
@@ -1072,6 +1073,10 @@ export class ProxybroServer {
             ])
           );
           if (extraErr) return sendJson(res, 400, extraErr);
+
+          if ('mocksEnabled' in body && typeof body.mocksEnabled !== 'boolean') {
+            return sendJson(res, 400, { error: 'mocksEnabled must be a boolean.' });
+          }
 
           if ('failoverRelay' in body && body.failoverRelay !== undefined) {
             const relayVal = validateFailoverRelayInput(body.failoverRelay);

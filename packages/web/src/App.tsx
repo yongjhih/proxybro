@@ -238,6 +238,7 @@ export function App() {
   const [headerRules, setHeaderRules] = useState<readonly HeaderRule[]>(SAMPLE_HEADERS);
   const [streamRules, setStreamRules] = useState<readonly StreamRule[]>([]);
   const [settings, setSettings] = useState<ProxySettings>(() => ({
+    mocksEnabled: true,
     activeNetworkProfileId: null,
     networkProfiles: [...BUILTIN_NETWORK_PROFILES],
     upstreamProxies: [],
@@ -732,6 +733,20 @@ export function App() {
     [proxyServers, activeServerId, connected, extraServerStatuses]
   );
 
+  const handleToggleMocksMaster = useCallback(
+    async (enabled: boolean) => {
+      if (!connected) {
+        setSettings((prev) => ({ ...prev, mocksEnabled: enabled }));
+        return;
+      }
+      await executeWithWritePasskey('PATCH /api/settings (mocksEnabled)', async (wt) => {
+        const updated = await client.setMocksEnabled(enabled, wt);
+        setSettings(updated);
+      });
+    },
+    [connected, client, executeWithWritePasskey]
+  );
+
   const handleUpdateFailoverRelay = useCallback(
     async (nextRelay: FailoverRelayConfig) => {
       if (!connected) {
@@ -1013,9 +1028,12 @@ export function App() {
         const now = Date.now();
         // Evaluate local Mock Rules in Browse Mode so playing with Mocks + Simulate works end-to-end offline!
         const checkoutUrl = 'https://api.example.test/v1/checkout';
-        const matchedMock = mocks.find(
-          (m) => m.enabled && matchMethod(m.method, 'POST') && matchUrlPattern(m.urlPattern, checkoutUrl)
-        );
+        const matchedMock =
+          settings.mocksEnabled === false
+            ? undefined
+            : mocks.find(
+                (m) => m.enabled && matchMethod(m.method, 'POST') && matchUrlPattern(m.urlPattern, checkoutUrl)
+              );
         if (matchedMock) {
           setMocks((prev) =>
             prev.map((m) => (m.id === matchedMock.id ? { ...m, hitCount: m.hitCount + 1 } : m))
@@ -1137,7 +1155,7 @@ export function App() {
     } finally {
       setSimulating(false);
     }
-  }, [connected, client, mocks, executeWithWritePasskey]);
+  }, [connected, client, mocks, settings.mocksEnabled, executeWithWritePasskey]);
 
   const executeGlobalVimCommand = useCallback(
     (rawCmd: string) => {
@@ -2011,19 +2029,34 @@ export function App() {
                   {sidebar.streamCount}
                 </Badge>
               </div>
-              <button
-                type="button"
-                data-testid="sidebar-mocks-open-btn"
-                onClick={() => handleOpenMockDialog(null)}
-                className="flex items-center justify-between rounded-md px-2 py-1 text-left font-medium hover:bg-accent"
-              >
-                <span>{t.sectionMocks}</span>
-                <Badge variant="outline" className="h-5 font-mono text-[11px] tabular-nums">
-                  {mocks.length}
-                </Badge>
-              </button>
+              <div className="flex items-center justify-between gap-1.5 rounded-md px-2 py-1 hover:bg-accent">
+                <button
+                  type="button"
+                  data-testid="sidebar-mocks-open-btn"
+                  onClick={() => handleOpenMockDialog(null)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium"
+                >
+                  <span className="truncate">{t.sectionMocks}</span>
+                  <Badge variant="outline" className="h-5 font-mono text-[11px] tabular-nums">
+                    {mocks.length}
+                  </Badge>
+                </button>
+                <Switch
+                  size="sm"
+                  data-testid="sidebar-mocks-master-toggle"
+                  aria-label={`Toggle all ${t.sectionMocks}`}
+                  checked={settings.mocksEnabled !== false}
+                  onCheckedChange={(checked) => void handleToggleMocksMaster(checked)}
+                />
+              </div>
               {mocks.length > 0 && (
-                <div className="flex flex-col gap-0.5 pl-1.5">
+                <div
+                  data-testid="sidebar-mocks-list"
+                  className={cn(
+                    'flex flex-col gap-0.5 pl-1.5 transition-opacity',
+                    settings.mocksEnabled === false && 'opacity-45'
+                  )}
+                >
                   {mocks.slice(0, 12).map((m) => (
                     <div
                       key={m.id}

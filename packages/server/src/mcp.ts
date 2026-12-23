@@ -306,6 +306,18 @@ const ALL_TOOLS: readonly McpToolDef[] = [
     }
   },
   {
+    name: 'set_mocks_enabled',
+    description: 'Enable or disable the entire Mock / Forward list at once without losing individual mock on/off states.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean' }
+      },
+      required: ['enabled']
+    }
+  },
+  {
     name: 'configure_failover_relay',
     description: 'Configure automatic failover relay to peer proxy servers when upstream requests fail (network error or 5xx).',
     readOnly: false,
@@ -649,6 +661,12 @@ export async function handleMcpRequest(
         ...(ctx.callerClientIp ? { callerClientIp: ctx.callerClientIp } : {})
       });
       return { jsonrpc: '2.0', id, result: toolResult(resent) };
+    }
+
+    if (name === 'set_mocks_enabled') {
+      const enabled = Boolean(args.enabled);
+      const updated = ctx.store.updateSettings({ mocksEnabled: enabled });
+      return { jsonrpc: '2.0', id, result: toolResult({ mocksEnabled: updated.mocksEnabled !== false }) };
     }
 
     if (name === 'configure_failover_relay') {

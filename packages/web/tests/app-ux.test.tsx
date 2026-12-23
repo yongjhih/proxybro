@@ -250,6 +250,16 @@ describe('@proxybro/web full UX interactions', () => {
     expect(firstMockToggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(firstMockToggle);
     expect(firstMockToggle.getAttribute('aria-checked')).toBe('true');
+
+    // Global Mock List master switch disables/re-enables the entire mock list at once while preserving individual switches!
+    const masterMockToggle = screen.getByTestId('sidebar-mocks-master-toggle');
+    expect(masterMockToggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(masterMockToggle);
+    expect(masterMockToggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByTestId('sidebar-mocks-list').className).toContain('opacity-45');
+    expect(firstMockToggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(masterMockToggle);
+    expect(masterMockToggle.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByTestId('pure-mock-dialog')).toBeNull();
     expect(screen.queryByText('Rules & Security Settings')).toBeNull();
 

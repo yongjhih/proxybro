@@ -130,6 +130,23 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       expect(proxied.status).toBe(200);
       expect(JSON.parse(proxied.body)).toEqual({ items: ['proxybro'] });
 
+      // 5b. Global Mock List master switch disables all mocks via PATCH /api/settings without mutating individual rules
+      const disableMocksRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mocksEnabled: false })
+      });
+      expect(disableMocksRes.status).toBe(200);
+      const disabledCfg = (await disableMocksRes.json()) as { settings: { mocksEnabled: boolean } };
+      expect(disabledCfg.settings.mocksEnabled).toBe(false);
+
+      const reenableMocksRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mocksEnabled: true })
+      });
+      expect(reenableMocksRes.status).toBe(200);
+
       // 6. Verify /app/mcp read-only recipe & focus_app_view work
       const recipeRpc = await fetch(`${baseUrl}/app/mcp`, {
         method: 'POST',

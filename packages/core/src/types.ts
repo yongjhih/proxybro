@@ -266,6 +266,7 @@ export const DEFAULT_FAILOVER_RELAY: FailoverRelayConfig = {
 };
 
 export interface ProxySettings {
+  readonly mocksEnabled?: boolean;
   readonly activeNetworkProfileId: string | null;
   readonly networkProfiles: readonly NetworkProfile[];
   readonly upstreamProxies: readonly UpstreamProxyRule[];

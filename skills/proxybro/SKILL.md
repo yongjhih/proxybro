@@ -65,6 +65,10 @@ proxybro mock add GET "https://api.example.com/v1/items/*" \
   --status 200 --body '{"items":[]}' --delay 150 \
   --client lan:192.168.1.42
 
+# Pause / resume the entire mock list at once without losing per-rule states
+proxybro mock disable
+proxybro mock enable
+
 # Block (simulate network error)
 proxybro mock add POST "https://api.example.com/v1/checkout" --block --client lan:192.168.1.42
 
