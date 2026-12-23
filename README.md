@@ -13,7 +13,7 @@
 🌐 **Docs & Hosted App**: [https://yongjhih.github.io/proxybro/](https://yongjhih.github.io/proxybro/)  
 🤖 **MCP Page**: [https://yongjhih.github.io/proxybro/mcp.html](https://yongjhih.github.io/proxybro/mcp.html)  
 📊 **Coverage Report (`covpages`)**: [https://yongjhih.github.io/proxybro/covpages/](https://yongjhih.github.io/proxybro/covpages/)  
-📐 **Documentation**: [Goals & Requirements](docs/goals.md) · [Architecture](docs/architecture.md) · [Product Context](PRODUCT.md) · [TODO](TODO.md)
+📐 **Documentation**: [Goals & Requirements](docs/goals.md) · [Architecture](docs/architecture.md) · [Mobile Server Blueprint](docs/mobile-server.md) · [Product Context](PRODUCT.md) · [TODO](TODO.md)
 
 ---
 

@@ -12,5 +12,7 @@ Items tracked here are intentionally deferred from the initial core scope per [d
 - **HTTP/2 & HTTP/3 Toward Clients**
   - Currently HTTP/1.1 is negotiated toward clients (all modern mobile/web clients fall back cleanly).
 - **Native macOS App Wrapper (`.dmg` via GitHub Release) & OCI Container Image**
-  - Package a macOS `.app` + signed/notarized `.dmg` wrapping the single Node process (`:8888`) and opening the local App, published automatically via GitHub Release workflow (`v*` tag) once v1 stabilizes.
-  - Multi-arch OCI container image (`ghcr.io/yongjhih/proxybro`) for CI and headless deployments.
+  - Package a macOS `.app` + signed/notarized `.dmg` wrapping the single Node process (`:8888`) and opening the local App, published automatically via GitHub Release workflow (`v*` tag) once v1 stabilizes. *(Shipped in `v0.1.0` / `v0.1.1`; optional Apple Developer ID notarization hooks ready.)*
+  - Multi-arch OCI container image (`ghcr.io/yongjhih/proxybro`) and `scripts/proxybro-docker` wrapper for CI and headless deployments. *(Shipped.)*
+- **On-Device Mobile Server App (Android & iOS — Local Loopback VPN)**
+  - Architecture blueprint captured in [docs/mobile-server.md](./docs/mobile-server.md): shared Rust engine core (`libproxybro_mobile` via UniFFI, `< 20 MB` RAM to fit inside iOS's 50 MB `NEPacketTunnelProvider` limit) + Android `VpnService` (with per-app capture) / iOS `NEPacketTunnelProvider` + reused `packages/web` UI and identical `/api/*` & `/mcp` contract.
