@@ -416,7 +416,8 @@
       background: var(--surface);
       box-shadow: 0 12px 32px -18px oklch(0.15 0.03 255 / 0.28);
     }
-    .feature-figure img {
+    .feature-figure img,
+    .feature-figure video {
       display: block;
       width: 100%;
       height: auto;
@@ -500,6 +501,102 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.25rem;
+    }
+    .cmd-panel-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.75rem;
+    }
+    .cmd-card {
+      min-width: 0;
+      padding: 1.25rem 1.35rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .cmd-card h3 {
+      margin: 0;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .cmd-card p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .cmd-copy-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .cmd-copy-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.5rem 0.7rem;
+      border-radius: 0.45rem;
+      background: var(--rail);
+      border: 1px solid var(--border);
+    }
+    .cmd-copy-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .cmd-copy-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .cmd-copy-row code {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--fg);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .cmd-copy-row .copy-btn {
+      flex-shrink: 0;
+      border-color: var(--border);
+      color: var(--fg);
+      background: var(--surface);
+    }
+    .ai-demo-figure {
+      margin: 0 0 2rem;
+      border-radius: 0.8rem;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--surface);
+      box-shadow: 0 16px 40px -22px oklch(0.15 0.03 255 / 0.35);
+    }
+    .ai-demo-figure video {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: oklch(0.12 0.015 254);
+    }
+    .ai-demo-caption {
+      padding: 0.7rem 1rem;
+      border-top: 1px solid var(--border);
+      background: var(--rail);
+      font-size: 0.84rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
     .prompt-card {
       min-width: 0;
@@ -702,6 +799,7 @@
       .feature-row,
       .feature-row.reverse,
       .install-grid,
+      .cmd-panel-grid,
       .prompt-grid,
       .steps-grid {
         grid-template-columns: 1fr;
@@ -783,15 +881,19 @@
           <div class="stage-chrome">
             <div class="stage-tabs" role="tablist" aria-label="Product demo views">
               <button class="stage-tab" role="tab" data-stage="video" aria-selected="true" data-i18n="tabVideo">操作錄屏 Demo</button>
+              <button class="stage-tab" role="tab" data-stage="ai-video" aria-selected="false" data-i18n="tabAiVideo">AI / MCP 實戰錄屏</button>
               <button class="stage-tab" role="tab" data-stage="light" aria-selected="false" data-i18n="tabLight">桌面淺色檢視</button>
               <button class="stage-tab" role="tab" data-stage="dark" aria-selected="false" data-i18n="tabDark">深色 AI 對話</button>
               <button class="stage-tab" role="tab" data-stage="mobile" aria-selected="false" data-i18n="tabMobile">手機窄屏</button>
             </div>
-            <span class="stage-url">http://127.0.0.1:8888/ · CA: /ca</span>
+            <span class="stage-url">http://127.0.0.1:8888/ · CA: /ca · MCP: /mcp</span>
           </div>
           <div class="stage-viewport">
             <video id="stage-video" autoplay loop muted playsinline controls poster="media/app-desktop-light.webp">
               <source src="media/demo-walkthrough.mp4" type="video/mp4" />
+            </video>
+            <video id="stage-ai-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-ai-mcp-poster.webp">
+              <source src="media/demo-ai-mcp.mp4" type="video/mp4" />
             </video>
             <img id="stage-light" class="hidden" src="media/app-desktop-light.webp" alt="proxybro desktop light workspace showing overview timeline, traffic table with mutation badges, and timing waterfall inspector" loading="lazy" />
             <img id="stage-dark" class="hidden" src="media/app-desktop-dark-chat.webp" alt="proxybro dark mode with built-in AI Chat running failures recipe and synced traffic table" loading="lazy" />
@@ -831,7 +933,9 @@
 
           <article class="feature-row reverse">
             <figure class="feature-figure">
-              <img src="media/app-desktop-dark-chat.webp" alt="proxybro built-in AI Chat executing MCP recipes in dark theme" loading="lazy" />
+              <video autoplay loop muted playsinline controls poster="media/app-ai-mcp-poster.webp" aria-label="Live side-by-side recording of mcp add, MCP recipes, client-scoped Mock creation, and proxybro CLI syncing with the browser App">
+                <source src="media/demo-ai-mcp.mp4" type="video/mp4" />
+              </video>
             </figure>
             <div class="feature-copy">
               <h3 data-i18n="f2Title">內建 AI 對話、MCP 伺服器與 CLI 三端完全一致</h3>
@@ -927,22 +1031,44 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
           <div class="step-item">
             <h3 data-i18n="qs1Title">1. 啟動即自動開啟本機 Web App（埠佔用自動跳號）</h3>
             <p data-i18n="qs1Desc">預設僅監聽 127.0.0.1:8888（被佔用時自動遞增跳號），啟動後立即在預設瀏覽器打開管理介面；純背景／自動化可加 --no-ui 關閉 Web App。</p>
-            <pre><code>proxybro serve
-# 純代理 + API + MCP（不啟動 Web App 端點）：
-proxybro serve --no-ui</code></pre>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>proxybro serve</code></div>
+                <button class="copy-btn" type="button" data-copy-text="proxybro serve" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>proxybro serve --no-ui</code></div>
+                <button class="copy-btn" type="button" data-copy-text="proxybro serve --no-ui" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
           </div>
           <div class="step-item">
             <h3 data-i18n="qs2Title">2. 信任本機自動產生的 Root CA</h3>
             <p data-i18n="qs2Desc">點擊首頁上方 CA 按鈕或直接以手機瀏覽器開啟精簡網址下載憑證。</p>
-            <pre><code>http://127.0.0.1:8888/ca
-# 或 LAN 模式：http://&lt;your-ip&gt;:8888/ca</code></pre>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>http://127.0.0.1:8888/ca</code></div>
+                <button class="copy-btn" type="button" data-copy-text="http://127.0.0.1:8888/ca" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>curl -x http://127.0.0.1:8888 https://example.com</code></div>
+                <button class="copy-btn" type="button" data-copy-text="curl -x http://127.0.0.1:8888 https://example.com" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
           </div>
           <div class="step-item">
             <h3 data-i18n="qs3Title">3. 透過 mcp add 直接讓 AI 操作（免裝 CLI / Skills）</h3>
             <p data-i18n="qs3Desc">啟動 serve 模式後，AI 代理直接接上內建 Streamable HTTP MCP 端點即可查表、建 Mock、暫停收錄，不需另外安裝 proxybro CLI 或 Skills。</p>
-            <pre><code>claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp
-codex mcp add proxybro --url http://127.0.0.1:8888/mcp
-gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></div>
+                <button class="copy-btn" type="button" data-copy-text="claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta"><code>codex mcp add proxybro --url http://127.0.0.1:8888/mcp</code></div>
+                <button class="copy-btn" type="button" data-copy-text="codex mcp add proxybro --url http://127.0.0.1:8888/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -953,7 +1079,95 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
       <div class="wrap">
         <div class="section-head">
           <h2 data-i18n="promptsHeading">接上 MCP 或安裝 Skills 後，直接貼給 AI Agent 的 Prompt 範例</h2>
-          <p data-i18n="promptsSub">無論你透過一行 <code>mcp add</code> 連接正在運行的 <code>proxybro serve</code>，或是載入 <code>skills/proxybro</code>，以下情境都可以直接複製給 Claude Code、Codex、Gemini CLI 或 Cursor 執行。</p>
+          <p data-i18n="promptsSub">無論你透過一行 <code>mcp add</code> 連接正在運行的 <code>proxybro serve</code>，或是載入 <code>skills/proxybro</code>，以下指令與 Prompt 皆可一鍵複製，並附上即時同步效果錄屏。</p>
+        </div>
+
+        <figure class="ai-demo-figure">
+          <video autoplay loop muted playsinline controls poster="media/app-ai-mcp-poster.webp">
+            <source src="media/demo-ai-mcp.mp4" type="video/mp4" />
+          </video>
+          <figcaption class="ai-demo-caption">
+            <span data-i18n="aiDemoCaption">實機錄屏：左側執行 claude mcp add → recipe(failures) + focus_app_view → create_mock(local:curl) → curl 實測命中 → proxybro recipe mocks &amp; pause；右側瀏覽器 App 透過 SSE 即時同步過濾、顯示 Mock 1c 標籤、回傳 Body 與暫停狀態。</span>
+            <a href="#quickstart" data-i18n="aiDemoCta">立即啟動 proxybro serve ↑</a>
+          </figcaption>
+        </figure>
+
+        <div class="cmd-panel-grid">
+          <div class="cmd-card">
+            <h3>
+              <span data-i18n="cmdMcpTitle">方式 1：mcp add 直接接入（免裝 CLI / Skills）</span>
+              <span class="install-tag">Streamable HTTP MCP</span>
+            </h3>
+            <p data-i18n="cmdMcpDesc">只要 proxybro 正在執行（macOS App、serve 或 Docker），複製任一行指令即可讓 AI 直接操作 Proxy，初始化自動載入操作指引與 19 個工具。</p>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label">Claude Code</span>
+                  <code>claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label">Codex CLI</span>
+                  <code>codex mcp add proxybro --url http://127.0.0.1:8888/mcp</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="codex mcp add proxybro --url http://127.0.0.1:8888/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label">Gemini CLI</span>
+                  <code>gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="cmdReadonlyLabel">唯讀 ＋ 瀏覽器畫面聚焦 (/app/mcp)</span>
+                  <code>claude mcp add --transport http proxybro-app http://127.0.0.1:8888/app/mcp</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="claude mcp add --transport http proxybro-app http://127.0.0.1:8888/app/mcp" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cmd-card">
+            <h3>
+              <span data-i18n="cmdCliTitle">方式 2：CLI + Skills / Docker Wrapper</span>
+              <span class="install-tag">skills/proxybro</span>
+            </h3>
+            <p data-i18n="cmdCliDesc">偏好用 Shell 指令或自動化腳本搭配 Agent Skill？透過 Docker Wrapper 安裝 CLI（免裝 Node），即可直接執行全部低 Token Recipe 與控制指令。</p>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="cmdDockerInstallLabel">安裝 Docker Wrapper CLI</span>
+                  <code>curl -fsSL https://raw.githubusercontent.com/yongjhih/proxybro/main/scripts/proxybro-docker -o /usr/local/bin/proxybro &amp;&amp; chmod +x /usr/local/bin/proxybro</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="curl -fsSL https://raw.githubusercontent.com/yongjhih/proxybro/main/scripts/proxybro-docker -o /usr/local/bin/proxybro && chmod +x /usr/local/bin/proxybro" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="cmdCliRecipeLabel">低 Token 診斷 Recipes</span>
+                  <code>proxybro recipe failures &amp;&amp; proxybro recipe slowest --limit 5</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="proxybro recipe failures && proxybro recipe slowest --limit 5" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="cmdCliMockLabel">單裝置 Mock ＋ 暫停／恢復收錄</span>
+                  <code>proxybro mock add POST "https://api.example.com/v1/checkout" --status 503 --body '{"error":"maintenance"}' --client lan:192.168.1.42</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="proxybro mock add POST &quot;https://api.example.com/v1/checkout&quot; --status 503 --body '{&quot;error&quot;:&quot;maintenance&quot;}' --client lan:192.168.1.42" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="cmdAiProxyLabel">靜態文件 MCP Page（ai-proxy）</span>
+                  <code>npx ai-proxy add https://yongjhih.github.io/proxybro/mcp.html</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="npx ai-proxy add https://yongjhih.github.io/proxybro/mcp.html" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="prompt-grid">
           <article class="prompt-card">
@@ -1236,6 +1450,7 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         copyBtn: '複製',
         copiedBtn: '已複製',
         tabVideo: '操作錄屏 Demo',
+        tabAiVideo: 'AI / MCP 實戰錄屏',
         tabLight: '桌面淺色檢視',
         tabDark: '深色 AI 對話',
         tabMobile: '手機窄屏',
@@ -1276,7 +1491,18 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         qs3Title: '3. 透過 mcp add 直接讓 AI 操作（免裝 CLI / Skills）',
         qs3Desc: '啟動 serve 模式後，AI 代理直接接上內建 Streamable HTTP MCP 端點即可查表、建 Mock、暫停收錄，不需另外安裝 proxybro CLI 或 Skills。',
         promptsHeading: '接上 MCP 或安裝 Skills 後，直接貼給 AI Agent 的 Prompt 範例',
-        promptsSub: '無論你透過一行 mcp add 連接正在運行的 proxybro serve，或是載入 skills/proxybro，以下情境都可以直接複製給 Claude Code、Codex、Gemini CLI 或 Cursor 執行。',
+        promptsSub: '無論你透過一行 mcp add 連接正在運行的 proxybro serve，或是載入 skills/proxybro，以下指令與 Prompt 皆可一鍵複製，並附上即時同步效果錄屏。',
+        aiDemoCaption: '實機錄屏：左側執行 claude mcp add → recipe(failures) + focus_app_view → create_mock(local:curl) → curl 實測命中 → proxybro recipe mocks & pause；右側瀏覽器 App 透過 SSE 即時同步過濾、顯示 Mock 1c 標籤、回傳 Body 與暫停狀態。',
+        aiDemoCta: '立即啟動 proxybro serve ↑',
+        cmdMcpTitle: '方式 1：mcp add 直接接入（免裝 CLI / Skills）',
+        cmdMcpDesc: '只要 proxybro 正在執行（macOS App、serve 或 Docker），複製任一行指令即可讓 AI 直接操作 Proxy，初始化自動載入操作指引與 19 個工具。',
+        cmdReadonlyLabel: '唯讀 ＋ 瀏覽器畫面聚焦 (/app/mcp)',
+        cmdCliTitle: '方式 2：CLI + Skills / Docker Wrapper',
+        cmdCliDesc: '偏好用 Shell 指令或自動化腳本搭配 Agent Skill？透過 Docker Wrapper 安裝 CLI（免裝 Node），即可直接執行全部低 Token Recipe 與控制指令。',
+        cmdDockerInstallLabel: '安裝 Docker Wrapper CLI',
+        cmdCliRecipeLabel: '低 Token 診斷 Recipes',
+        cmdCliMockLabel: '單裝置 Mock（不影響其他裝置）',
+        cmdAiProxyLabel: '靜態文件 MCP Page（ai-proxy）',
         p1Title: '1. 排查 API 失敗與慢查詢，並同步聚焦畫面',
         p1Text: '請用 proxybro 的 failures 與 slowest recipe 檢查最近抓到的流量，列出失敗原因與最慢的 3 個端點，然後在我的瀏覽器 proxybro App 裡直接聚焦到失敗的那筆請求。',
         p1Meta: '使用工具：recipe(failures / slowest) · get_record · focus_app_view',
@@ -1326,6 +1552,7 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         copyBtn: 'Copy',
         copiedBtn: 'Copied',
         tabVideo: 'Walkthrough Demo',
+        tabAiVideo: 'AI / MCP Live Demo',
         tabLight: 'Desktop Light',
         tabDark: 'Dark AI Chat',
         tabMobile: 'Mobile View',
@@ -1365,8 +1592,19 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         qs2Desc: 'Click CA in the top bar or visit the short /ca URL directly on your phone.',
         qs3Title: '3. Connect AI via mcp add (no CLI / skill install needed)',
         qs3Desc: 'Once serve mode is running, point any MCP-capable AI agent at http://127.0.0.1:8888/mcp to inspect traffic, create mocks, or pause capture immediately.',
-        promptsHeading: 'Ready-to-Use AI Agent Prompts (MCP or Skills)',
-        promptsSub: 'Whether you connected via one `mcp add` command to a running `proxybro serve` or installed `skills/proxybro`, paste any prompt below straight into Claude Code, Codex, Gemini CLI, or Cursor.',
+        promptsHeading: 'Ready-to-Use AI Agent Commands, Live Demo & Prompts',
+        promptsSub: 'Connect via one `mcp add` command to a running `proxybro serve` or use `skills/proxybro` CLI — every command and prompt below is 1-click copyable, backed by a real live recording.',
+        aiDemoCaption: 'Live recording: left terminal runs claude mcp add → recipe(failures) + focus_app_view → create_mock(local:curl) → live curl hit → proxybro recipe mocks & pause; right browser App syncs live over SSE with 5xx filter, 1c mock badge, mocked JSON body & Paused state.',
+        aiDemoCta: 'Start proxybro serve ↑',
+        cmdMcpTitle: 'Path 1: Direct mcp add (Zero CLI / Skill Install)',
+        cmdMcpDesc: 'Whenever proxybro is running (macOS App, serve, or Docker), copy any command below to connect your AI agent directly — initialize auto-loads operating rules & 19 tools.',
+        cmdReadonlyLabel: 'Read-only + App Focus (/app/mcp)',
+        cmdCliTitle: 'Path 2: CLI + Skills / Docker Wrapper',
+        cmdCliDesc: 'Prefer shell workflows or scripts with skills/proxybro? Install the zero-Node Docker Wrapper CLI to run compact recipes, client-scoped mocks, and pause/resume.',
+        cmdDockerInstallLabel: 'Install Docker Wrapper CLI',
+        cmdCliRecipeLabel: 'Low-Token Diagnostic Recipes',
+        cmdCliMockLabel: 'Single-Device Mock (Isolated)',
+        cmdAiProxyLabel: 'Static Docs MCP Page (ai-proxy)',
         p1Title: '1. Diagnose API failures & slow endpoints and focus the App',
         p1Text: 'Use proxybro failures and slowest recipes to inspect my recent traffic, explain why requests are failing, list the 3 slowest endpoints, and focus the failing request in my open proxybro browser App.',
         p1Meta: 'Tools used: recipe(failures / slowest) · get_record · focus_app_view',
@@ -1416,6 +1654,7 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         copyBtn: 'コピー',
         copiedBtn: 'コピー済み',
         tabVideo: '操作デモ動画',
+        tabAiVideo: 'AI / MCP 実演動画',
         tabLight: 'デスクトップ (ライト)',
         tabDark: 'ダーク AI チャット',
         tabMobile: 'モバイル表示',
@@ -1455,8 +1694,19 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         qs2Desc: '上部バーの CA ボタン、または端末から /ca を直接開いてダウンロードします。',
         qs3Title: '3. mcp add で AI と即連携（CLI / Skills 不要）',
         qs3Desc: 'serve 起動後は http://127.0.0.1:8888/mcp を mcp add するだけで AI が直接プロキシを操作できます。',
-        promptsHeading: 'MCP 接続・Skills 導入後にそのまま使える AI プロンプト例',
-        promptsSub: 'proxybro serve へ mcp add で直接接続した場合でも、skills/proxybro を使う場合でも、以下のプロンプトをそのまま Claude Code / Codex / Gemini CLI に貼り付けて実行できます。',
+        promptsHeading: 'MCP 接続・CLI/Skills 連携コマンド＆実演動画・プロンプト集',
+        promptsSub: 'proxybro serve への mcp add 直結でも skills/proxybro でも、すべてのコマンドとプロンプトをワンクリックでコピーできます。',
+        aiDemoCaption: '実機録画：左側で claude mcp add → recipe(failures) + focus_app_view → create_mock(local:curl) → curl 実測 → proxybro recipe mocks & pause を実行し、右側の App がリアルタイム連動する様子。',
+        aiDemoCta: 'proxybro serve を起動 ↑',
+        cmdMcpTitle: '方法 1：mcp add 直接接続（CLI / Skills 不要）',
+        cmdMcpDesc: 'proxybro 起動中であれば下記の 1 行をコピーして実行するだけで AI エージェントから直接操作できます。',
+        cmdReadonlyLabel: '読み取り専用 ＋ 画面フォーカス (/app/mcp)',
+        cmdCliTitle: '方法 2：CLI + Skills / Docker Wrapper',
+        cmdCliDesc: 'シェルや Agent Skill から操作する場合は、Node 不要の Docker Wrapper CLI で各種レシピやモックを実行できます。',
+        cmdDockerInstallLabel: 'Docker Wrapper CLI を導入',
+        cmdCliRecipeLabel: '低トークン診断レシピ',
+        cmdCliMockLabel: '端末限定モック作成',
+        cmdAiProxyLabel: '静的 MCP Page（ai-proxy）',
         p1Title: '1. API エラーと遅延を調査し、ブラウザ App にフォーカス',
         p1Text: 'proxybro の failures と slowest レシピで直近の通信を確認し、エラー原因と最も遅い上位 3 件を説明したうえで、失敗したリクエストをブラウザの proxybro App でフォーカスして。',
         p1Meta: '使用ツール：recipe(failures / slowest) · get_record · focus_app_view',
@@ -1506,6 +1756,7 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         copyBtn: '복사',
         copiedBtn: '복사됨',
         tabVideo: '데모 영상',
+        tabAiVideo: 'AI / MCP 실전 녹화',
         tabLight: '데스크톱 라이트',
         tabDark: '다크 AI 채팅',
         tabMobile: '모바일 화면',
@@ -1545,8 +1796,19 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         qs2Desc: '상단 CA 버튼 또는 휴대폰 브라우저에서 /ca 단축 주소로 바로 다운로드하세요.',
         qs3Title: '3. mcp add로 AI 즉시 연동 (CLI / Skills 불필요)',
         qs3Desc: 'serve 실행 후 http://127.0.0.1:8888/mcp를 mcp add하면 CLI/Skills 설치 없이 AI가 프록시를 바로 제어합니다.',
-        promptsHeading: 'MCP 연결 또는 Skills 설치 후 바로 붙여넣는 AI 프롬프트 예시',
-        promptsSub: '실행 중인 proxybro serve에 mcp add로 바로 연결했거나 skills/proxybro를 설치했다면 아래 프롬프트를 Claude Code, Codex, Gemini CLI, Cursor에 그대로 입력해 보세요.',
+        promptsHeading: 'MCP 연결 · CLI/Skills 원클릭 복사 명령, 실전 녹화 및 프롬프트 예시',
+        promptsSub: '실행 중인 proxybro serve에 mcp add로 바로 연결하거나 skills/proxybro CLI를 사용할 때 아래 모든 명령과 프롬프트를 클릭 한 번으로 복사할 수 있습니다.',
+        aiDemoCaption: '실제 녹화: 왼쪽 터미널에서 claude mcp add → recipe(failures) + focus_app_view → create_mock(local:curl) → curl 적중 → proxybro recipe mocks & pause 실행 시 오른쪽 브라우저 App이 실시간 동기화되는 화면.',
+        aiDemoCta: 'proxybro serve 실행 ↑',
+        cmdMcpTitle: '방법 1: mcp add 직접 연결 (CLI / Skills 불필요)',
+        cmdMcpDesc: 'proxybro가 실행 중이면 아래 한 줄만 복사해 실행하면 AI가 즉시 프록시를 제어합니다.',
+        cmdReadonlyLabel: '읽기 전용 + 브라우저 포커스 (/app/mcp)',
+        cmdCliTitle: '방법 2: CLI + Skills / Docker Wrapper',
+        cmdCliDesc: '터미널 명령이나 Agent Skill 워크플로를 선호한다면 Node 없이 Docker Wrapper CLI로 모든 레시피와 Mock을 제어할 수 있습니다.',
+        cmdDockerInstallLabel: 'Docker Wrapper CLI 설치',
+        cmdCliRecipeLabel: '저토큰 진단 레시피',
+        cmdCliMockLabel: '단일 기기 전용 Mock 생성',
+        cmdAiProxyLabel: '정적 MCP Page (ai-proxy)',
         p1Title: '1. API 실패·지연 원인 분석 후 브라우저 App 자동 포커스',
         p1Text: 'proxybro의 failures와 slowest 레시피로 최근 트래픽을 분석해 실패 원인과 가장 느린 엔드포인트 3개를 알려주고, 실패한 요청을 내 브라우저 proxybro App에서 바로 포커스해 줘.',
         p1Meta: '사용 도구: recipe(failures / slowest) · get_record · focus_app_view',
@@ -1601,9 +1863,10 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
       btn.addEventListener('click', () => applyLang(btn.dataset.lang));
     }
 
-    // Stage switcher (Demo Video / Light Desktop / Dark AI Chat / Mobile)
+    // Stage switcher (Demo Video / AI MCP Video / Light Desktop / Dark AI Chat / Mobile)
     const stageMap = {
       video: document.getElementById('stage-video'),
+      'ai-video': document.getElementById('stage-ai-video'),
       light: document.getElementById('stage-light'),
       dark: document.getElementById('stage-dark'),
       mobile: document.getElementById('stage-mobile')
@@ -1655,6 +1918,17 @@ gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp</code></pre>
         if (!targetEl) return;
         try {
           await navigator.clipboard.writeText(targetEl.textContent);
+          btn.textContent = I18N[currentLang].copiedBtn;
+          setTimeout(() => (btn.textContent = I18N[currentLang].copyBtn), 1600);
+        } catch {}
+      });
+    }
+    for (const btn of document.querySelectorAll('[data-copy-text]')) {
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copyText;
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
           btn.textContent = I18N[currentLang].copiedBtn;
           setTimeout(() => (btn.textContent = I18N[currentLang].copyBtn), 1600);
         } catch {}
