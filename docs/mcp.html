@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>proxybro MCP Page</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    body {
+      margin: 0;
+      padding: 2rem 1.25rem;
+      max-width: 56rem;
+      margin-inline: auto;
+    }
+    header {
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+      padding-bottom: 1rem;
+    }
+    nav {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+    }
+    a {
+      color: inherit;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>proxybro MCP Page</h1>
+    <p>Static WebMCP endpoint for proxybro documentation, architecture, package boundaries, 4-language i18n (zh-TW / en / ja / ko), and CLI/MCP recipes.</p>
+    <nav aria-label="Site navigation">
+      <a href="index.html">Docs Home</a>
+      <a href="covpages/">Coverage Report (covpages)</a>
+      <a href="https://github.com/yongjhih/proxybro">GitHub Repository</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="mcp-catalog"></div>
+  </main>
+
+  <script type="module">
+    import { mountMcpPageUi } from './web/ui.mjs';
+
+    const PACKAGES = [
+      { name: '@proxybro/core', deps: [], runtime: 'browser+node', role: 'Zero-dependency domain types, i18n locales (zh-TW/en/ja/ko), URL pattern matcher, filter DSL, body decoders, recipes, validation helpers' },
+      { name: '@proxybro/proxy', deps: ['@proxybro/core'], runtime: 'node', role: 'HTTP/1.1 + HTTPS MITM proxy, WS/SSE capture, mock/forward/header/stream engines, throttling, SSRF guard' },
+      { name: '@proxybro/devices', deps: ['@proxybro/core'], runtime: 'node', role: 'USB (adb reverse) tunnel management, LAN client registry, and passkey device approval state' },
+      { name: '@proxybro/server', deps: ['@proxybro/core', '@proxybro/proxy', '@proxybro/devices'], runtime: 'node', role: 'Unified :8888 multiplexer, ~/.proxybro persistence, 50k ring store, /api/*, /mcp, /app/mcp' },
+      { name: '@proxybro/client', deps: ['@proxybro/core'], runtime: 'browser+node', role: 'Typed HTTP API & SSE client shared by CLI, Web App, and e2e tests' },
+      { name: '@proxybro/cli', deps: ['@proxybro/core', '@proxybro/client', '@proxybro/server'], runtime: 'node', role: 'proxybro CLI executable' },
+      { name: '@proxybro/web', deps: ['@proxybro/core', '@proxybro/client'], runtime: 'browser', role: 'React + Vite + Tailwind v4 + shadcn/ui (Base UI) App, zh-TW / en / ja / ko i18n' }
+    ];
+
+    const RECIPES = [
+      { id: 'failures', cli: 'proxybro recipe failures', summary: 'Non-2xx/3xx and network-error requests as a compact table' },
+      { id: 'slowest', cli: 'proxybro recipe slowest --limit 10', summary: 'Top slowest requests ranked by waiting + downloading ms' },
+      { id: 'endpoints', cli: 'proxybro recipe endpoints', summary: 'Deduplicated method/host/path summary with counts and error rates' },
+      { id: 'mocks', cli: 'proxybro recipe mocks', summary: 'Active mocks, client scopes, and persistent hit counts' },
+      { id: 'changes', cli: 'proxybro recipe changes', summary: 'Traffic records mutated by proxybro and which rule changed them' }
+    ];
+
+    const tools = [
+      {
+        name: 'get_proxybro_packages',
+        description: 'Return the 7 proxybro monorepo packages, their allowed dependency boundaries, supported i18n locales, and responsibilities.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            packageName: {
+              type: 'string',
+              description: 'Optional package name filter (e.g. core, proxy, web)'
+            }
+          },
+          additionalProperties: false
+        },
+        annotations: {
+          title: 'Get proxybro Packages',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false
+        },
+        async execute({ packageName } = {}, { signal } = {}) {
+          if (signal?.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          const needle = typeof packageName === 'string' ? packageName.trim().toLowerCase() : '';
+          const packages = needle
+            ? PACKAGES.filter((p) => p.name.toLowerCase().includes(needle))
+            : PACKAGES;
+          return {
+            port: 8888,
+            defaultBindHost: '127.0.0.1',
+            locales: ['zh-TW', 'en', 'ja', 'ko'],
+            packages
+          };
+        }
+      },
+      {
+        name: 'list_proxybro_recipes',
+        description: 'List low-token proxybro CLI and MCP recipes for inspecting failures, latency, endpoints, mocks, and traffic mutations.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: {
+              type: 'string',
+              description: 'Optional keyword filter'
+            }
+          },
+          additionalProperties: false
+        },
+        annotations: {
+          title: 'List proxybro Recipes',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false
+        },
+        async execute({ query } = {}, { signal } = {}) {
+          if (signal?.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          const needle = typeof query === 'string' ? query.trim().toLowerCase() : '';
+          const recipes = needle
+            ? RECIPES.filter(
+                (r) =>
+                  r.id.includes(needle) ||
+                  r.summary.toLowerCase().includes(needle) ||
+                  r.cli.toLowerCase().includes(needle)
+              )
+            : RECIPES;
+          return {
+            mcpEndpoints: {
+              full: 'http://127.0.0.1:8888/mcp',
+              readOnlyApp: 'http://127.0.0.1:8888/app/mcp'
+            },
+            recipes
+          };
+        }
+      },
+      {
+        name: 'read_proxybro_doc',
+        description: 'Fetch a markdown documentation file from this proxybro site (goals.md or architecture.md).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            doc: {
+              type: 'string',
+              enum: ['goals', 'architecture'],
+              description: 'Documentation topic to retrieve'
+            }
+          },
+          required: ['doc'],
+          additionalProperties: false
+        },
+        annotations: {
+          title: 'Read proxybro Documentation',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false
+        },
+        async execute({ doc }, { signal } = {}) {
+          const file = doc === 'goals' ? './goals.md' : './architecture.md';
+          const res = await fetch(file, { signal });
+          if (!res.ok) {
+            return { doc, ok: false, status: res.status };
+          }
+          const markdown = await res.text();
+          return { doc, ok: true, length: markdown.length, markdown };
+        }
+      }
+    ];
+
+    mountMcpPageUi({
+      container: document.getElementById('mcp-catalog'),
+      title: 'proxybro WebMCP Tools',
+      tools
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+name: CI, Coverage & Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Build all 7 packages
+        run: |
+          npm run build
+          npm run typecheck
+
+      - name: Verify package import boundaries & unit tests + coverage
+        run: npm run test:coverage
+
+      - name: Generate covpages report
+        run: npm run covpages
+
+  security-and-supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Verify lockfile packages are fetchable from configured registry
+        run: node scripts/check-lockfile-registry.mjs
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: OSV-Scanner vulnerability check
+        uses: google/osv-scanner-action/osv-scanner-action@v2.0.1
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json
+
+      - name: Semgrep static analysis
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/default

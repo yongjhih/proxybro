@@ -1,0 +1,88 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ProxybroServer, createDefaultServerConfig } from '@proxybro/server';
+import { runCli } from '../src/index.js';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'proxybro-cli-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+describe('@proxybro/cli end-to-end commands', () => {
+  it('runs status, mock add, recipe mocks, and header add against a live server', async () => {
+    const server = new ProxybroServer({
+      ...createDefaultServerConfig(makeTempDir()),
+      port: 0
+    });
+    const { port } = await server.start();
+    const env = { PROXYBRO_URL: `http://127.0.0.1:${port}`, PROXYBRO_KEY: server.apiKey };
+
+    const capture = async (argv: string[]) => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await runCli(argv, {
+        stdout: (s) => out.push(s),
+        stderr: (s) => err.push(s),
+        env
+      });
+      return { code, stdout: out.join('\n'), stderr: err.join('\n') };
+    };
+
+    try {
+      const help = await capture(['help']);
+      expect(help.code).toBe(0);
+      expect(help.stdout).toContain('proxybro start');
+
+      const st = await capture(['status', '--json']);
+      expect(st.code).toBe(0);
+      expect(JSON.parse(st.stdout).ok).toBe(true);
+
+      const addMock = await capture([
+        'mock',
+        'add',
+        'GET',
+        'https://api.example.com/v1/*',
+        '--status',
+        '503',
+        '--body',
+        '{"err":"maintenance"}',
+        '--client',
+        'lan:10.0.0.5'
+      ]);
+      expect(addMock.code).toBe(0);
+      expect(JSON.parse(addMock.stdout).clientScope).toEqual({
+        mode: 'selected',
+        clients: ['lan:10.0.0.5']
+      });
+
+      const addHeader = await capture([
+        'header',
+        'add',
+        'https://api.example.com/**',
+        '--put',
+        'x-env: content-qa',
+        '--client',
+        'lan:10.0.0.5'
+      ]);
+      expect(addHeader.code).toBe(0);
+      expect(JSON.parse(addHeader.stdout).headerName).toBe('x-env');
+
+      const recMocks = await capture(['recipe', 'mocks']);
+      expect(recMocks.code).toBe(0);
+      expect(recMocks.stdout).toContain('https://api.example.com/v1/*');
+    } finally {
+      await server.stop();
+    }
+  });
+});

@@ -1,0 +1,31 @@
+{
+  "name": "proxybro-monorepo",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "HTTP/HTTPS, WebSocket, and SSE debugging proxy with App (zh-TW/en/ja/ko), CLI/API, and MCP server",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "build:docs-app": "npm --workspace=@proxybro/web run build && node -e \"const fs=require('node:fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('packages/web/dist','docs/app',{recursive:true});\"",
+    "typecheck": "tsc -b packages/core packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/web run typecheck",
+    "test": "vitest run",
+    "test:boundaries": "vitest run tests/boundaries.test.ts",
+    "test:coverage": "vitest run --coverage",
+    "covpages": "npx --yes github:yongjhih/covpages generate --input coverage/lcov.info --output docs/covpages --title \"proxybro Coverage\" --repo yongjhih/proxybro --base-url /proxybro/covpages/",
+    "mcp:doctor": "ai-proxy doctor --dir docs",
+    "dev:web": "npm --workspace=@proxybro/web run dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.12"
+  }
+}

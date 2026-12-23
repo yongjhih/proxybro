@@ -1,0 +1,967 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { extname, join, resolve } from 'node:path';
+import {
+  DEFAULT_BIND_HOST,
+  DEFAULT_MAX_RECORDS,
+  DEFAULT_PORT,
+  decodeViewParams,
+  matchesViewFilter,
+  runRecipe,
+  summarizeSidebar,
+  validateHeaderRuleInput,
+  validateMockRuleInput,
+  validateStreamRuleInput,
+  type Locale,
+  type PasskeyProof,
+  type ProxySettings,
+  type RecipeName,
+  type SecurityPolicy,
+  type StreamCloseMode,
+  type ViewState
+} from '@proxybro/core';
+import { DeviceRegistry, type ConnectedDevice } from '@proxybro/devices';
+import { ProxyEngine, isLoopbackIp, normalizeIp, type ProxyEngineOptions } from '@proxybro/proxy';
+import { PasskeyAuthManager } from './auth.js';
+import { handleMcpRequest, type JsonRpcRequest } from './mcp.js';
+import { ProxybroStore, type ServerEvent } from './store.js';
+
+export interface ServerConfig {
+  readonly bindHost: string;
+  readonly port: number;
+  readonly dataDir: string;
+  readonly maxRecords: number;
+  readonly requirePasskeyApproval: boolean;
+  readonly defaultLocale: Locale;
+  readonly webDistDir?: string;
+}
+
+export function createDefaultServerConfig(dataDir: string): ServerConfig {
+  return {
+    bindHost: DEFAULT_BIND_HOST,
+    port: DEFAULT_PORT,
+    dataDir,
+    maxRecords: DEFAULT_MAX_RECORDS,
+    requirePasskeyApproval: true,
+    defaultLocale: 'en'
+  };
+}
+
+export function toProxyEngineOptions(config: ServerConfig): ProxyEngineOptions {
+  return {
+    bindHost: config.bindHost,
+    port: config.port,
+    dataDir: config.dataDir,
+    blockRemoteLocalhost: true
+  };
+}
+
+export interface ServerRuntimeState {
+  readonly config: ServerConfig;
+  readonly devices: readonly ConnectedDevice[];
+}
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2'
+};
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  if (!text) return {};
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': String(Buffer.byteLength(body))
+  });
+  res.end(body);
+}
+
+function getHeaderStr(req: IncomingMessage, name: string): string | undefined {
+  const v = req.headers[name];
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+}
+
+export class ProxybroServer {
+  readonly config: ServerConfig;
+  readonly store: ProxybroStore;
+  readonly auth: PasskeyAuthManager;
+  readonly devices: DeviceRegistry;
+  readonly engine: ProxyEngine;
+  private readonly httpServer: http.Server;
+  private readonly sseClients = new Set<{ res: ServerResponse; loopback: boolean }>();
+  private actualPort: number;
+
+  constructor(config: ServerConfig) {
+    this.config = config;
+    this.actualPort = config.port;
+    this.store = new ProxybroStore(config.dataDir, config.maxRecords);
+    this.auth = new PasskeyAuthManager();
+    this.devices = new DeviceRegistry();
+
+    this.engine = new ProxyEngine(toProxyEngineOptions(config), {
+      getMocks: () => this.store.listMocks(),
+      getHeaderRules: () => this.store.listHeaderRules(),
+      getStreamRules: () => this.store.listStreamRules(),
+      getActiveNetworkProfile: () => this.store.getActiveNetworkProfile(),
+      getUpstreamProxies: () => this.store.getSettings().upstreamProxies,
+      onMockHit: (id) => this.store.incrementMockHit(id),
+      onHeaderRuleHit: (id) => this.store.incrementHeaderHit(id),
+      onStreamRuleHit: (id) => this.store.incrementStreamHit(id),
+      onRecordCreated: (rec) => {
+        if (rec.client.kind === 'lan') {
+          const ip = rec.client.id.replace(/^lan:/, '');
+          this.devices.recordLanClient(ip, this.store.getSettings().security.requireRemoteAuth);
+          this.store.emit({ type: 'devices_updated' });
+        }
+        this.store.upsertRecord(rec);
+      },
+      onRecordUpdated: (rec) => this.store.upsertRecord(rec),
+      resolveClientAlias: (ip) => this.devices.getByIp(ip)?.alias
+    });
+
+    this.store.subscribe((ev) => this.broadcastSse(ev));
+
+    this.httpServer = http.createServer((req, res) => {
+      void this.handleHttpRequest(req, res);
+    });
+
+    this.httpServer.on('connect', (req, sock, head) => {
+      void this.engine.handleConnect(req, sock as Socket, head);
+    });
+
+    this.httpServer.on('upgrade', (req, sock, head) => {
+      void this.engine.handleWebSocketUpgrade(req, sock as Socket, head, { scheme: 'ws' });
+    });
+  }
+
+  get port(): number {
+    return this.actualPort;
+  }
+
+  get apiKey(): string {
+    return this.store.apiKey;
+  }
+
+  async start(): Promise<{ host: string; port: number }> {
+    await new Promise<void>((resolveStart, rejectStart) => {
+      this.httpServer.once('error', rejectStart);
+      this.httpServer.listen(this.config.port, this.config.bindHost, () => {
+        this.httpServer.off('error', rejectStart);
+        const addr = this.httpServer.address() as AddressInfo;
+        this.actualPort = addr.port;
+        resolveStart();
+      });
+    });
+    return { host: this.config.bindHost, port: this.actualPort };
+  }
+
+  async stop(): Promise<void> {
+    this.store.flush();
+    for (const client of this.sseClients) {
+      client.res.end();
+    }
+    this.sseClients.clear();
+    await new Promise<void>((resolveStop) => this.httpServer.close(() => resolveStop()));
+  }
+
+  private broadcastSse(event: ServerEvent): void {
+    if (this.sseClients.size === 0) return;
+    const payload = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+    for (const client of this.sseClients) {
+      // Only send host pairing & security-change prompts to loopback host clients
+      if ((event.type === 'pair_request' || event.type === 'security_change_request') && !client.loopback) continue;
+      if (!client.res.destroyed) {
+        client.res.write(payload);
+      } else {
+        this.sseClients.delete(client);
+      }
+    }
+  }
+
+  private setCors(req: IncomingMessage, res: ServerResponse): void {
+    const origin = req.headers.origin;
+    if (origin) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'Origin');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+      res.setHeader(
+        'access-control-allow-headers',
+        'content-type, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, authorization'
+      );
+    }
+  }
+
+  /**
+   * Determines whether the request originates directly from the local loopback host
+   * (loopback TCP socket AND either no Origin header or a localhost Origin).
+   * Cross-origin hosted pages and non-loopback LAN devices are treated as remote clients.
+   */
+  private isLoopbackHostRequest(req: IncomingMessage): boolean {
+    if (!isLoopbackIp(req.socket.remoteAddress)) return false;
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin);
+  }
+
+  private extractSessionToken(req: IncomingMessage): string | undefined {
+    return getHeaderStr(req, 'x-proxybro-session');
+  }
+
+  private extractApiKey(req: IncomingMessage): string | undefined {
+    const direct = getHeaderStr(req, 'x-proxybro-key');
+    if (direct) return direct;
+    const auth = getHeaderStr(req, 'authorization');
+    if (auth && auth.startsWith('Bearer ')) return auth.slice(7).trim();
+    return undefined;
+  }
+
+  private checkReadAuth(req: IncomingMessage): {
+    readonly authorized: boolean;
+    readonly isLoopback: boolean;
+    readonly sessionToken?: string;
+    readonly authMode: 'loopback' | 'passkey-session' | 'api-key' | 'open' | 'none';
+  } {
+    const isLoopback = this.isLoopbackHostRequest(req);
+    if (isLoopback) {
+      return { authorized: true, isLoopback: true, authMode: 'loopback' };
+    }
+
+    const policy = this.store.getSettings().security;
+    const sessionToken = this.extractSessionToken(req);
+    if (sessionToken && this.auth.validateSession(sessionToken)) {
+      return { authorized: true, isLoopback: false, sessionToken, authMode: 'passkey-session' };
+    }
+
+    const providedKey = this.extractApiKey(req);
+    if (providedKey === this.store.apiKey) {
+      return { authorized: true, isLoopback: false, authMode: 'api-key' };
+    }
+
+    if (!policy.requireRemoteAuth) {
+      return { authorized: true, isLoopback: false, authMode: 'open' };
+    }
+
+    return { authorized: false, isLoopback: false, authMode: 'none' };
+  }
+
+  /**
+   * Enforces per-write passkey re-verification for non-loopback clients when
+   * `security.requireWritePasskey` is active.
+   */
+  private checkWriteAuth(req: IncomingMessage, res: ServerResponse): boolean {
+    const authState = this.checkReadAuth(req);
+    if (!authState.authorized) {
+      sendJson(res, 401, {
+        error: 'REMOTE_AUTH_REQUIRED',
+        reason: 'Remote clients must complete mutual passkey pairing or present a valid API key.'
+      });
+      return false;
+    }
+    if (authState.isLoopback) return true;
+
+    const policy = this.store.getSettings().security;
+    if (!policy.requireWritePasskey) return true;
+
+    const writeToken = getHeaderStr(req, 'x-proxybro-write-token');
+    const ok = this.auth.consumeWriteAuthorization({
+      ...(authState.sessionToken ? { sessionToken: authState.sessionToken } : {}),
+      ...(writeToken ? { writeToken } : {}),
+      policy
+    });
+    if (!ok) {
+      sendJson(res, 403, {
+        error: 'WRITE_PASSKEY_REQUIRED',
+        challengeRequired: true,
+        reason: 'Write operations from non-loopback clients require a fresh passkey verification.'
+      });
+      return false;
+    }
+    return true;
+  }
+
+  private isProxyRequest(req: IncomingMessage): boolean {
+    const rawUrl = req.url ?? '/';
+    return /^https?:\/\//i.test(rawUrl);
+  }
+
+  private async handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (this.isProxyRequest(req)) {
+      await this.engine.handleProxyRequest(req, res, { scheme: 'http' });
+      return;
+    }
+
+    this.setCors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const parsedUrl = new URL(req.url ?? '/', `http://127.0.0.1:${this.actualPort}`);
+    const pathname = parsedUrl.pathname;
+
+    // Public CA certificate download
+    if (req.method === 'GET' && pathname === '/api/ca.pem') {
+      const pem = this.engine.ca.getRootCertPem();
+      res.writeHead(200, {
+        'content-type': 'application/x-pem-file',
+        'content-disposition': 'attachment; filename="proxybro-ca.pem"'
+      });
+      res.end(pem);
+      return;
+    }
+
+    // MCP Endpoints
+    if (pathname === '/mcp' || pathname === '/app/mcp') {
+      const authState = this.checkReadAuth(req);
+      if (!authState.authorized) {
+        sendJson(res, 401, { error: 'Unauthorized: remote authentication required' });
+        return;
+      }
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { error: 'MCP endpoint expects JSON-RPC POST' });
+        return;
+      }
+      try {
+        const rpcReq = (await readJsonBody(req)) as unknown as JsonRpcRequest;
+        const toolName =
+          rpcReq.method === 'tools/call' && rpcReq.params && typeof rpcReq.params.name === 'string'
+            ? rpcReq.params.name
+            : '';
+        const isWriteTool = [
+          'create_mock',
+          'delete_mock',
+          'create_header_rule',
+          'create_stream_rule',
+          'close_stream',
+          'resend_record'
+        ].includes(toolName);
+
+        if (isWriteTool && !this.checkWriteAuth(req, res)) {
+          return;
+        }
+
+        const rpcRes = await handleMcpRequest(rpcReq, {
+          store: this.store,
+          engine: this.engine,
+          readOnly: pathname === '/app/mcp'
+        });
+        sendJson(res, 200, rpcRes);
+      } catch (err) {
+        sendJson(res, 400, {
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: err instanceof Error ? err.message : 'Parse error' }
+        });
+      }
+      return;
+    }
+
+    // Management HTTP API
+    if (pathname.startsWith('/api/')) {
+      await this.handleApiRoute(req, res, parsedUrl);
+      return;
+    }
+
+    // Static Web App hosting
+    this.serveStaticApp(pathname, res);
+  }
+
+  private async handleApiRoute(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    const pathname = url.pathname;
+    const method = (req.method ?? 'GET').toUpperCase();
+    const isLoopback = this.isLoopbackHostRequest(req);
+    const clientIp = normalizeIp(req.socket.remoteAddress) || 'unknown';
+
+    try {
+      // Public health & auth status probe
+      if (method === 'GET' && pathname === '/api/health') {
+        const authState = this.checkReadAuth(req);
+        const policy = this.store.getSettings().security;
+        sendJson(res, 200, {
+          ok: true,
+          version: '0.1.0',
+          host: this.config.bindHost,
+          port: this.actualPort,
+          isLoopback,
+          authorized: authState.authorized,
+          authMode: authState.authMode,
+          security: policy,
+          recordCount: this.store.listRecords().length,
+          activeStreams: this.engine.listActiveStreamIds().length,
+          ...(isLoopback ? { apiKey: this.store.apiKey } : {})
+        });
+        return;
+      }
+
+      // === Mutual Passkey Pairing Endpoints ===
+      if (method === 'POST' && pathname === '/api/auth/pair/start') {
+        const body = await readJsonBody(req);
+        const label = typeof body.clientLabel === 'string' ? body.clientLabel : `Device (${clientIp})`;
+        const pairing = this.auth.startPairing(label, clientIp);
+        this.store.emit({ type: 'pair_request', pairing });
+        return sendJson(res, 201, { pairing });
+      }
+
+      if (method === 'GET' && pathname === '/api/auth/pair/pending') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Pending pairing requests are strictly accessible from the loopback host App.'
+          });
+        }
+        return sendJson(res, 200, { pairings: this.auth.listPendingPairings() });
+      }
+
+      const pairMatch = /^\/api\/auth\/pair\/([^/]+)\/(status|host-approve|client-verify)$/.exec(pathname);
+      if (pairMatch) {
+        const pairId = decodeURIComponent(pairMatch[1]!);
+        const action = pairMatch[2]!;
+
+        if (method === 'GET' && action === 'status') {
+          const st = this.auth.getPairingStatus(pairId);
+          if (!st) return sendJson(res, 404, { error: 'Pairing not found' });
+          return sendJson(res, 200, st);
+        }
+
+        if (method === 'POST' && action === 'host-approve') {
+          if (!isLoopback) {
+            return sendJson(res, 403, {
+              error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+              reason: 'Host passkey approval is strictly allowed only on the loopback proxy server.'
+            });
+          }
+          const body = await readJsonBody(req);
+          const result = this.auth.hostDecidePairing({
+            pairId,
+            approve: body.approve !== false,
+            ...(body.proof ? { proof: body.proof as PasskeyProof } : {}),
+            policy: this.store.getSettings().security
+          });
+          if (!result.ok) return sendJson(res, 400, result);
+          this.store.emit({ type: 'pair_updated', pairing: result.pairing });
+          return sendJson(res, 200, { pairing: result.pairing });
+        }
+
+        if (method === 'POST' && action === 'client-verify') {
+          const body = await readJsonBody(req);
+          const result = this.auth.clientVerifyPairing({
+            pairId,
+            proof: body.proof as PasskeyProof,
+            policy: this.store.getSettings().security
+          });
+          if (!result.ok) return sendJson(res, 400, result);
+          this.store.emit({ type: 'pair_updated', pairing: result.pairing });
+          return sendJson(res, 200, {
+            pairing: result.pairing,
+            ...(result.sessionToken ? { sessionToken: result.sessionToken } : {})
+          });
+        }
+      }
+
+      // === All remaining /api/* routes require authentication ===
+      const authState = this.checkReadAuth(req);
+      if (!authState.authorized) {
+        return sendJson(res, 401, {
+          error: 'REMOTE_AUTH_REQUIRED',
+          reason: 'Remote client must complete mutual passkey pairing or present a valid API key.'
+        });
+      }
+
+      // === Remote Write Passkey Challenge & Verification ===
+      if (method === 'POST' && pathname === '/api/auth/write-challenge') {
+        if (!authState.sessionToken) {
+          return sendJson(res, 400, { error: 'Paired passkey session required for write challenge.' });
+        }
+        const body = await readJsonBody(req);
+        const action = typeof body.action === 'string' ? body.action : 'write';
+        const resCh = this.auth.createWriteChallenge(authState.sessionToken, action);
+        if (!resCh.ok) return sendJson(res, 401, resCh);
+        return sendJson(res, 200, resCh);
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/write-verify') {
+        if (!authState.sessionToken) {
+          return sendJson(res, 401, { error: 'Paired passkey session required.' });
+        }
+        const body = await readJsonBody(req);
+        const resVer = this.auth.verifyWriteChallenge({
+          sessionToken: authState.sessionToken,
+          challengeId: String(body.challengeId ?? ''),
+          proof: body.proof as PasskeyProof,
+          policy: this.store.getSettings().security
+        });
+        if (!resVer.ok) return sendJson(res, 403, resVer);
+        return sendJson(res, 200, resVer);
+      }
+
+      // === Loopback Host Passkey Challenge & Verification (for Security Writes) ===
+      if (method === 'POST' && pathname === '/api/auth/host-challenge') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_HOST_APPROVAL',
+            reason: 'Host passkey challenges are strictly issued on loopback.'
+          });
+        }
+        const body = await readJsonBody(req);
+        const action = typeof body.action === 'string' ? body.action : 'security_write';
+        return sendJson(res, 200, { ok: true, ...this.auth.createHostChallenge(action) });
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/host-verify') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_HOST_APPROVAL',
+            reason: 'Host passkey verification is strictly allowed on loopback.'
+          });
+        }
+        const body = await readJsonBody(req);
+        const resVer = this.auth.verifyHostChallenge({
+          challengeId: String(body.challengeId ?? ''),
+          proof: body.proof as PasskeyProof
+        });
+        if (!resVer.ok) return sendJson(res, 403, resVer);
+        return sendJson(res, 200, resVer);
+      }
+
+      // === Remote Mutual Passkey Security Change Requests ===
+      if (method === 'POST' && pathname === '/api/auth/security-change/start') {
+        const policy = this.store.getSettings().security;
+        if (!policy.allowRemoteSecurityViaMutualPasskey) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Remote security changes are disabled by host policy.'
+          });
+        }
+        if (!authState.sessionToken) {
+          return sendJson(res, 401, { error: 'Paired remote passkey session required.' });
+        }
+        const body = await readJsonBody(req);
+        const patch = (body.patch && typeof body.patch === 'object' ? body.patch : {}) as Partial<SecurityPolicy>;
+        const action = typeof body.action === 'string' ? body.action : 'update_security_policy';
+        const started = this.auth.startSecurityChange({
+          sessionToken: authState.sessionToken,
+          action,
+          patch
+        });
+        if (!started.ok) return sendJson(res, 400, started);
+        this.store.emit({ type: 'security_change_request', change: started.change });
+        return sendJson(res, 201, { change: started.change });
+      }
+
+      if (method === 'GET' && pathname === '/api/auth/security-change/pending') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_HOST_APPROVAL',
+            reason: 'Pending security change requests are strictly accessible from loopback.'
+          });
+        }
+        return sendJson(res, 200, { changes: this.auth.listPendingSecurityChanges() });
+      }
+
+      const secChangeMatch = /^\/api\/auth\/security-change\/([^/]+)\/(status|client-verify|host-approve)$/.exec(pathname);
+      if (secChangeMatch) {
+        const changeId = decodeURIComponent(secChangeMatch[1]!);
+        const sub = secChangeMatch[2]!;
+        if (method === 'GET' && sub === 'status') {
+          const ch = this.auth.getSecurityChange(changeId);
+          if (!ch) return sendJson(res, 404, { error: 'Security change request not found' });
+          return sendJson(res, 200, { change: ch });
+        }
+        if (method === 'POST' && sub === 'client-verify') {
+          if (!authState.sessionToken) {
+            return sendJson(res, 401, { error: 'Paired remote passkey session required.' });
+          }
+          const body = await readJsonBody(req);
+          const result = this.auth.clientVerifySecurityChange({
+            changeId,
+            sessionToken: authState.sessionToken,
+            proof: body.proof as PasskeyProof
+          });
+          if (!result.ok) return sendJson(res, 400, result);
+          if (result.readyToApply) {
+            const cur = this.store.getSettings();
+            this.store.updateSettings({
+              security: { ...cur.security, ...result.change.patch }
+            });
+          }
+          this.store.emit({ type: 'security_change_updated', change: result.change });
+          return sendJson(res, 200, { change: result.change, applied: result.readyToApply });
+        }
+        if (method === 'POST' && sub === 'host-approve') {
+          if (!isLoopback) {
+            return sendJson(res, 403, {
+              error: 'LOOPBACK_ONLY_HOST_APPROVAL',
+              reason: 'Host passkey approval for security changes is strictly allowed only on loopback.'
+            });
+          }
+          const body = await readJsonBody(req);
+          const result = this.auth.hostDecideSecurityChange({
+            changeId,
+            approve: body.approve !== false,
+            ...(body.proof ? { proof: body.proof as PasskeyProof } : {})
+          });
+          if (!result.ok) return sendJson(res, 400, result);
+          if (result.readyToApply) {
+            const cur = this.store.getSettings();
+            this.store.updateSettings({
+              security: { ...cur.security, ...result.change.patch }
+            });
+          }
+          this.store.emit({ type: 'security_change_updated', change: result.change });
+          return sendJson(res, 200, { change: result.change, applied: result.readyToApply });
+        }
+      }
+
+      // === Session Management (revocation strictly loopback + host passkey) ===
+      if (pathname === '/api/auth/sessions' && method === 'GET') {
+        return sendJson(res, 200, { sessions: this.auth.listSessions() });
+      }
+      const sessMatch = /^\/api\/auth\/sessions\/([^/]+)$/.exec(pathname);
+      if (sessMatch && method === 'DELETE') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Revoking paired sessions is strictly allowed only from loopback.'
+          });
+        }
+        const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
+        if (!this.auth.consumeHostWriteToken(hostToken, this.store.getSettings().security)) {
+          return sendJson(res, 403, {
+            error: 'HOST_PASSKEY_REQUIRED',
+            challengeRequired: true,
+            reason: 'Loopback security management writes require Host Passkey verification.'
+          });
+        }
+        const ok = this.auth.revokeSession(decodeURIComponent(sessMatch[1]!));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+
+      // === SSE Live Events ===
+      if (method === 'GET' && pathname === '/api/events') {
+        res.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache',
+          connection: 'keep-alive'
+        });
+        res.write(': connected\n\n');
+        const entry = { res, loopback: isLoopback };
+        this.sseClients.add(entry);
+        req.on('close', () => this.sseClients.delete(entry));
+        return;
+      }
+
+      // === Traffic Records ===
+      if (method === 'GET' && pathname === '/api/records') {
+        const view = decodeViewParams(url.searchParams);
+        const all = this.store.listRecords();
+        const filtered = all.filter((r) => matchesViewFilter(r, view));
+        const limit = Number(url.searchParams.get('limit') ?? 500);
+        const sliced = filtered.slice(-Math.min(5000, Math.max(1, limit))).reverse();
+        const sidebar = summarizeSidebar(all, {
+          selectedClients: view.clients,
+          ...(view.timeRange ? { timeRange: view.timeRange } : {}),
+          includeArchived: view.includeArchived
+        });
+        sendJson(res, 200, { total: filtered.length, records: sliced, sidebar });
+        return;
+      }
+
+      const recMatch = /^\/api\/records\/([^/]+)(?:\/(archive|resend))?$/.exec(pathname);
+      if (recMatch) {
+        const id = decodeURIComponent(recMatch[1]!);
+        const sub = recMatch[2];
+        if (method === 'GET' && !sub) {
+          const rec = this.store.getRecord(id);
+          if (!rec) return sendJson(res, 404, { error: 'Record not found' });
+          return sendJson(res, 200, { record: rec });
+        }
+        if (method === 'DELETE' && !sub) {
+          if (!this.checkWriteAuth(req, res)) return;
+          const ok = this.store.deleteRecord(id);
+          return sendJson(res, ok ? 200 : 404, { ok });
+        }
+        if (method === 'POST' && sub === 'archive') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const updated = this.store.setRecordArchived(id, body.archived !== false);
+          if (!updated) return sendJson(res, 404, { error: 'Record not found' });
+          return sendJson(res, 200, { record: updated });
+        }
+        if (method === 'POST' && sub === 'resend') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const orig = this.store.getRecord(id);
+          if (!orig) return sendJson(res, 404, { error: 'Record not found' });
+          const body = await readJsonBody(req);
+          const resent = await this.engine.resendRequest(orig, {
+            ...(typeof body.method === 'string' ? { method: body.method } : {}),
+            ...(typeof body.url === 'string' ? { url: body.url } : {}),
+            ...(typeof body.body === 'string' ? { body: body.body } : {}),
+            ...(body.headers && typeof body.headers === 'object'
+              ? { headers: body.headers as Record<string, string | string[]> }
+              : {})
+          });
+          return sendJson(res, 200, { record: resent });
+        }
+      }
+
+      // === Mocks ===
+      if (pathname === '/api/mocks') {
+        if (method === 'GET') return sendJson(res, 200, { mocks: this.store.listMocks() });
+        if (method === 'POST') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const validated = validateMockRuleInput(body);
+          if (!validated.ok) return sendJson(res, 400, validated);
+          return sendJson(res, 201, { mock: this.store.addMock(validated.value) });
+        }
+      }
+      const mockMatch = /^\/api\/mocks\/([^/]+)$/.exec(pathname);
+      if (mockMatch) {
+        const id = decodeURIComponent(mockMatch[1]!);
+        if (method === 'PATCH') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const existing = this.store.listMocks().find((m) => m.id === id);
+          if (!existing) return sendJson(res, 404, { error: 'Mock not found' });
+          const merged = { ...existing, ...body };
+          const validated = validateMockRuleInput(merged);
+          if (!validated.ok) return sendJson(res, 400, validated);
+          const updated = this.store.updateMock(id, validated.value);
+          return sendJson(res, 200, { mock: updated });
+        }
+        if (method === 'DELETE') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const ok = this.store.deleteMock(id);
+          return sendJson(res, ok ? 200 : 404, { ok });
+        }
+      }
+
+      // === Header rules ===
+      if (pathname === '/api/headers') {
+        if (method === 'GET') return sendJson(res, 200, { headers: this.store.listHeaderRules() });
+        if (method === 'POST') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const validated = validateHeaderRuleInput(body);
+          if (!validated.ok) return sendJson(res, 400, validated);
+          return sendJson(res, 201, { header: this.store.addHeaderRule(validated.value) });
+        }
+      }
+      const hdrMatch = /^\/api\/headers\/([^/]+)$/.exec(pathname);
+      if (hdrMatch) {
+        const id = decodeURIComponent(hdrMatch[1]!);
+        if (method === 'PATCH') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const existing = this.store.listHeaderRules().find((h) => h.id === id);
+          if (!existing) return sendJson(res, 404, { error: 'Header rule not found' });
+          const validated = validateHeaderRuleInput({ ...existing, ...body });
+          if (!validated.ok) return sendJson(res, 400, validated);
+          return sendJson(res, 200, { header: this.store.updateHeaderRule(id, validated.value) });
+        }
+        if (method === 'DELETE') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const ok = this.store.deleteHeaderRule(id);
+          return sendJson(res, ok ? 200 : 404, { ok });
+        }
+      }
+
+      // === Stream rules, inject, close ===
+      if (pathname === '/api/streams/rules') {
+        if (method === 'GET') return sendJson(res, 200, { rules: this.store.listStreamRules() });
+        if (method === 'POST') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const validated = validateStreamRuleInput(body);
+          if (!validated.ok) return sendJson(res, 400, validated);
+          return sendJson(res, 201, { rule: this.store.addStreamRule(validated.value) });
+        }
+      }
+      const streamRuleMatch = /^\/api\/streams\/rules\/([^/]+)$/.exec(pathname);
+      if (streamRuleMatch && method === 'DELETE') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const ok = this.store.deleteStreamRule(decodeURIComponent(streamRuleMatch[1]!));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+      const streamSendMatch = /^\/api\/streams\/([^/]+)\/send$/.exec(pathname);
+      if (streamSendMatch && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const id = decodeURIComponent(streamSendMatch[1]!);
+        const body = await readJsonBody(req);
+        const direction = body.direction === 'out' ? 'out' : 'in';
+        const data = typeof body.data === 'string' ? body.data : '';
+        const ok = this.engine.sendStreamMessage(id, direction, data);
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+      if (pathname === '/api/streams/close' && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const mode = (body.mode === 'ws_close' ? 'ws_close' : 'tcp_reset') as StreamCloseMode;
+        const closeReq = {
+          mode,
+          ...(typeof body.code === 'number' ? { code: body.code } : {}),
+          ...(typeof body.reason === 'string' ? { reason: body.reason } : {})
+        };
+        const closedIds: string[] = [];
+        if (typeof body.id === 'string') {
+          if (this.engine.closeStream(body.id, closeReq)) closedIds.push(body.id);
+        } else {
+          const query = typeof body.query === 'string' ? body.query : '';
+          for (const sid of this.engine.listActiveStreamIds()) {
+            const rec = this.store.getRecord(sid);
+            if (rec && (!query || matchesViewFilter(rec, { query }))) {
+              if (this.engine.closeStream(sid, closeReq)) closedIds.push(sid);
+            }
+          }
+        }
+        return sendJson(res, 200, { closedIds });
+      }
+
+      // === Devices & Loopback-Only Approval ===
+      if (pathname === '/api/devices' && method === 'GET') {
+        return sendJson(res, 200, { devices: this.devices.list() });
+      }
+      if (pathname === '/api/devices/usb-reverse' && method === 'POST') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'USB setup is strictly allowed only from loopback.'
+          });
+        }
+        const body = await readJsonBody(req);
+        const devicePort = typeof body.port === 'number' ? body.port : this.actualPort;
+        const result = await this.devices.setupAdbReverse({ devicePort, hostPort: this.actualPort });
+        this.store.emit({ type: 'devices_updated' });
+        return sendJson(res, result.ok ? 200 : 500, result);
+      }
+      const devApproveMatch = /^\/api\/devices\/([^/]+)\/approve$/.exec(pathname);
+      if (devApproveMatch && method === 'POST') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Device approval is strictly allowed only from the loopback host App.'
+          });
+        }
+        const id = decodeURIComponent(devApproveMatch[1]!);
+        const body = await readJsonBody(req);
+        const approval =
+          body.approval === 'revoked' ? 'revoked' : body.approval === 'pending' ? 'pending' : 'approved';
+        const alias = typeof body.alias === 'string' ? body.alias.trim() : undefined;
+        const updated = this.devices.setApproval(id, approval, alias);
+        if (!updated) return sendJson(res, 404, { error: 'Device not found' });
+        this.store.emit({ type: 'devices_updated' });
+        return sendJson(res, 200, { device: updated });
+      }
+
+      // === Settings & Security Policy (Loopback requires Host Passkey; Remote requires Mutual Passkey flow) ===
+      if (pathname === '/api/settings') {
+        if (method === 'GET') return sendJson(res, 200, { settings: this.store.getSettings() });
+        if (method === 'PATCH') {
+          const body = (await readJsonBody(req)) as Partial<ProxySettings>;
+          const touchesSecurity = 'security' in body || 'requirePasskeyApproval' in body;
+          const current = this.store.getSettings();
+
+          if (touchesSecurity) {
+            if (!isLoopback) {
+              return sendJson(res, 403, {
+                error: current.security.allowRemoteSecurityViaMutualPasskey
+                  ? 'MUTUAL_PASSKEY_SECURITY_CHANGE_REQUIRED'
+                  : 'LOOPBACK_ONLY_SECURITY_CHANGE',
+                mutualPasskeyEndpoint: '/api/auth/security-change/start',
+                reason: current.security.allowRemoteSecurityViaMutualPasskey
+                  ? 'Remote security writes must go through Mutual Passkey approval (/api/auth/security-change/start).'
+                  : 'Security and passkey policies can only be modified from the loopback host App.'
+              });
+            }
+            const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
+            if (!this.auth.consumeHostWriteToken(hostToken, current.security)) {
+              return sendJson(res, 403, {
+                error: 'HOST_PASSKEY_REQUIRED',
+                challengeRequired: true,
+                reason: 'Loopback security settings writes require fresh Host Passkey verification.'
+              });
+            }
+          } else if (!this.checkWriteAuth(req, res)) {
+            return;
+          }
+
+          const nextSecurity: SecurityPolicy | undefined = body.security
+            ? {
+                ...current.security,
+                ...body.security
+              }
+            : undefined;
+          const updated = this.store.updateSettings({
+            ...body,
+            ...(nextSecurity ? { security: nextSecurity } : {})
+          });
+          return sendJson(res, 200, { settings: updated });
+        }
+      }
+
+      // === Recipes ===
+      const recipeMatch = /^\/api\/recipes\/(failures|slowest|endpoints|mocks|changes)$/.exec(pathname);
+      if (recipeMatch && method === 'GET') {
+        const name = recipeMatch[1] as RecipeName;
+        const limit = Number(url.searchParams.get('limit') ?? 20);
+        const result = runRecipe(name, this.store.listRecords(), this.store.listMocks(), limit);
+        return sendJson(res, 200, result);
+      }
+
+      // === Focus App View ===
+      if (pathname === '/api/app/focus' && method === 'POST') {
+        const view = (await readJsonBody(req)) as Partial<ViewState>;
+        this.store.emit({ type: 'app_focus_view', view });
+        return sendJson(res, 200, { ok: true, focused: view });
+      }
+
+      sendJson(res, 404, { error: `Unknown API route: ${method} ${pathname}` });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : 'Bad request' });
+    }
+  }
+
+  private serveStaticApp(pathname: string, res: ServerResponse): void {
+    const distDir = this.config.webDistDir;
+    if (!distDir || !existsSync(distDir)) {
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>proxybro</title></head><body><h1>proxybro server running on :${this.actualPort}</h1><p>API: <code>/api/health</code> · MCP: <code>/mcp</code> &amp; <code>/app/mcp</code> · CA: <a href="/api/ca.pem">/api/ca.pem</a></p></body></html>`;
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(html);
+      return;
+    }
+
+    const safePath = pathname === '/' ? '/index.html' : pathname;
+    const candidate = resolve(distDir, `.${safePath}`);
+    let filePath = candidate;
+    if (!candidate.startsWith(resolve(distDir)) || !existsSync(candidate) || statSync(candidate).isDirectory()) {
+      filePath = join(distDir, 'index.html');
+    }
+
+    const ext = extname(filePath);
+    const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+    res.writeHead(200, { 'content-type': mime });
+    res.end(readFileSync(filePath));
+  }
+}
+
+export function getClientIp(req: IncomingMessage): string {
+  return normalizeIp(req.socket.remoteAddress);
+}

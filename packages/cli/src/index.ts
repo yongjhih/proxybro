@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DEFAULT_BIND_HOST,
+  DEFAULT_PORT,
+  type ClientScope,
+  type RecipeName,
+  type StreamCloseMode
+} from '@proxybro/core';
+import { ProxybroClient } from '@proxybro/client';
+import { ProxybroServer, createDefaultServerConfig } from '@proxybro/server';
+
+export interface CliInfo {
+  readonly name: 'proxybro';
+  readonly defaultHost: string;
+  readonly defaultPort: number;
+}
+
+export function getCliInfo(): CliInfo {
+  return {
+    name: 'proxybro',
+    defaultHost: DEFAULT_BIND_HOST,
+    defaultPort: DEFAULT_PORT
+  };
+}
+
+export function createClientFromEnv(env: NodeJS.ProcessEnv = process.env): ProxybroClient {
+  return new ProxybroClient({
+    ...(env.PROXYBRO_URL ? { baseUrl: env.PROXYBRO_URL } : {}),
+    ...(env.PROXYBRO_KEY ? { apiKey: env.PROXYBRO_KEY } : {})
+  });
+}
+
+export function formatHelp(dataDir = '~/.proxybro'): string {
+  const cfg = createDefaultServerConfig(dataDir);
+  return [
+    'proxybro — HTTP/HTTPS, WebSocket, and SSE debugging proxy',
+    '',
+    `Default listener: http://${cfg.bindHost}:${cfg.port} (state in ${cfg.dataDir})`,
+    '',
+    'Commands:',
+    '  proxybro start [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro]',
+    '  proxybro status [--json]',
+    '  proxybro list [query] [--client <id>] [--archived] [--limit 50] [--json]',
+    '  proxybro get <record-id> [--json]',
+    '  proxybro archive <record-id> [--undo]',
+    '  proxybro delete <record-id>',
+    '  proxybro resend <record-id> [--method M] [--url U] [--body B]',
+    '  proxybro mock list|add|delete ...',
+    '  proxybro header list|add|delete ...',
+    '  proxybro stream rules|add-rule|send|close ...',
+    '  proxybro device list|approve ...',
+    '  proxybro recipe <failures|slowest|endpoints|mocks|changes> [--limit 20] [--json]',
+    '  proxybro focus [query] [--id <record-id>]'
+  ].join('\n');
+}
+
+interface ParsedArgs {
+  positional: string[];
+  flags: Map<string, string[]>;
+}
+
+function parseArgv(argv: readonly string[]): ParsedArgs {
+  const positional: string[] = [];
+  const flags = new Map<string, string[]>();
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg.startsWith('--')) {
+      const key = arg.slice(2);
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith('--')) {
+        const list = flags.get(key) ?? [];
+        list.push(next);
+        flags.set(key, list);
+        i += 1;
+      } else {
+        const list = flags.get(key) ?? [];
+        list.push('true');
+        flags.set(key, list);
+      }
+    } else {
+      positional.push(arg);
+    }
+  }
+  return { positional, flags };
+}
+
+function flagOne(flags: Map<string, string[]>, key: string): string | undefined {
+  return flags.get(key)?.[0];
+}
+
+function parseClientScopeFlags(flags: Map<string, string[]>): ClientScope {
+  const clients = flags.get('client');
+  if (!clients) return { mode: 'all' };
+  const flat = clients.flatMap((c) => c.split(','));
+  return { mode: 'selected', clients: flat };
+}
+
+export async function runCli(
+  argv: readonly string[],
+  io: { stdout: (s: string) => void; stderr: (s: string) => void; env?: NodeJS.ProcessEnv } = {
+    stdout: (s) => process.stdout.write(`${s}\n`),
+    stderr: (s) => process.stderr.write(`${s}\n`)
+  }
+): Promise<number> {
+  const { positional, flags } = parseArgv(argv);
+  const cmd = positional[0];
+  const asJson = flags.has('json');
+
+  if (!cmd || cmd === 'help' || flags.has('help')) {
+    io.stdout(formatHelp());
+    return 0;
+  }
+
+  if (cmd === 'start') {
+    const bindHost = flagOne(flags, 'host') ?? DEFAULT_BIND_HOST;
+    const port = Number(flagOne(flags, 'port') ?? DEFAULT_PORT);
+    const dataDir = flagOne(flags, 'data-dir') ?? join(homedir(), '.proxybro');
+    const here = dirname(fileURLToPath(import.meta.url));
+    const webDistDir = resolve(here, '../../web/dist');
+    const server = new ProxybroServer({
+      ...createDefaultServerConfig(dataDir),
+      bindHost,
+      port,
+      webDistDir
+    });
+    const started = await server.start();
+    io.stdout(
+      `proxybro listening on http://${started.host}:${started.port}\n` +
+        `  App:     http://${started.host}:${started.port}/\n` +
+        `  CA Cert: http://${started.host}:${started.port}/api/ca.pem\n` +
+        `  MCP:     http://${started.host}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
+        `  API Key: ${server.apiKey}`
+    );
+    await new Promise<void>((resolveWait) => {
+      process.once('SIGINT', () => void server.stop().then(resolveWait));
+      process.once('SIGTERM', () => void server.stop().then(resolveWait));
+    });
+    return 0;
+  }
+
+  const client = createClientFromEnv(io.env ?? process.env);
+
+  try {
+    if (cmd === 'status') {
+      const health = await client.health();
+      io.stdout(asJson ? JSON.stringify(health, null, 2) : `proxybro v${health.version} (${health.host}:${health.port}) — ${health.recordCount} records, ${health.activeStreams} active streams`);
+      return 0;
+    }
+
+    if (cmd === 'recipe') {
+      const name = positional[1] as RecipeName | undefined;
+      if (!name || !['failures', 'slowest', 'endpoints', 'mocks', 'changes'].includes(name)) {
+        io.stderr('Usage: proxybro recipe <failures|slowest|endpoints|mocks|changes>');
+        return 1;
+      }
+      const limit = Number(flagOne(flags, 'limit') ?? 20);
+      const res = await client.recipe(name, limit);
+      io.stdout(asJson ? JSON.stringify(res, null, 2) : `${res.summary}\n\n${res.table}`);
+      return 0;
+    }
+
+    if (cmd === 'list') {
+      const query = positional[1] ?? '';
+      const clients = flags.get('client');
+      const limit = Number(flagOne(flags, 'limit') ?? 50);
+      const res = await client.listRecords(
+        {
+          query,
+          ...(clients ? { clients } : {}),
+          includeArchived: flags.has('archived')
+        },
+        limit
+      );
+      if (asJson) {
+        io.stdout(JSON.stringify(res, null, 2));
+      } else {
+        const lines = res.records.map(
+          (r) => `${r.id.slice(0, 8)}  ${r.client.id}  ${r.method.padEnd(6)}  ${String(r.status ?? 'ERR').padEnd(4)}  ${r.timing.totalMs}ms  ${r.url}`
+        );
+        io.stdout(lines.length > 0 ? lines.join('\n') : 'No matching records.');
+      }
+      return 0;
+    }
+
+    if (cmd === 'get') {
+      const id = positional[1];
+      if (!id) {
+        io.stderr('Usage: proxybro get <record-id>');
+        return 1;
+      }
+      const rec = await client.getRecord(id);
+      io.stdout(JSON.stringify(rec, null, 2));
+      return 0;
+    }
+
+    if (cmd === 'archive') {
+      const id = positional[1];
+      if (!id) return 1;
+      const rec = await client.archiveRecord(id, !flags.has('undo'));
+      io.stdout(asJson ? JSON.stringify(rec) : `${rec.id} archived=${rec.archived}`);
+      return 0;
+    }
+
+    if (cmd === 'delete') {
+      const id = positional[1];
+      if (!id) return 1;
+      const res = await client.deleteRecord(id);
+      io.stdout(JSON.stringify(res));
+      return 0;
+    }
+
+    if (cmd === 'resend') {
+      const id = positional[1];
+      if (!id) return 1;
+      const method = flagOne(flags, 'method');
+      const url = flagOne(flags, 'url');
+      const body = flagOne(flags, 'body');
+      const rec = await client.resendRecord(id, {
+        ...(method ? { method } : {}),
+        ...(url ? { url } : {}),
+        ...(body ? { body } : {})
+      });
+      io.stdout(asJson ? JSON.stringify(rec, null, 2) : `Resent -> ${rec.id} (${rec.status ?? 'ERR'})`);
+      return 0;
+    }
+
+    if (cmd === 'mock') {
+      const sub = positional[1];
+      if (sub === 'list') {
+        const mocks = await client.listMocks();
+        io.stdout(JSON.stringify(mocks, null, 2));
+        return 0;
+      }
+      if (sub === 'add') {
+        const method = positional[2] ?? 'ALL';
+        const urlPattern = positional[3] ?? '';
+        const forwardTo = flagOne(flags, 'forward-to');
+        const action = flags.has('block') ? 'block' : forwardTo ? 'forward' : 'respond';
+        const statusStr = flagOne(flags, 'status');
+        const bodyStr = flagOne(flags, 'body');
+        const delayStr = flagOne(flags, 'delay');
+        const bwStr = flagOne(flags, 'bandwidth');
+        const created = await client.createMock({
+          method,
+          urlPattern,
+          action,
+          clientScope: parseClientScopeFlags(flags),
+          ...(statusStr ? { status: Number(statusStr) } : {}),
+          ...(bodyStr !== undefined ? { body: bodyStr } : {}),
+          ...(delayStr ? { delayMs: Number(delayStr) } : {}),
+          ...(bwStr ? { bandwidthBps: Number(bwStr) } : {}),
+          ...(forwardTo ? { forwardTo } : {})
+        });
+        io.stdout(JSON.stringify(created, null, 2));
+        return 0;
+      }
+      if (sub === 'delete' && positional[2]) {
+        io.stdout(JSON.stringify(await client.deleteMock(positional[2])));
+        return 0;
+      }
+    }
+
+    if (cmd === 'header') {
+      const sub = positional[1];
+      if (sub === 'list') {
+        io.stdout(JSON.stringify(await client.listHeaderRules(), null, 2));
+        return 0;
+      }
+      if (sub === 'add') {
+        const urlPattern = positional[2] ?? '';
+        const putVal = flagOne(flags, 'put');
+        const removeVal = flagOne(flags, 'remove');
+        if (putVal) {
+          const sep = putVal.indexOf(':');
+          const headerName = sep >= 0 ? putVal.slice(0, sep).trim() : putVal.trim();
+          const headerValue = sep >= 0 ? putVal.slice(sep + 1).trim() : '';
+          const created = await client.createHeaderRule({
+            urlPattern,
+            operation: 'put',
+            headerName,
+            headerValue,
+            clientScope: parseClientScopeFlags(flags)
+          });
+          io.stdout(JSON.stringify(created, null, 2));
+          return 0;
+        }
+        if (removeVal) {
+          const created = await client.createHeaderRule({
+            urlPattern,
+            operation: 'remove',
+            headerName: removeVal.trim(),
+            clientScope: parseClientScopeFlags(flags)
+          });
+          io.stdout(JSON.stringify(created, null, 2));
+          return 0;
+        }
+      }
+      if (sub === 'delete' && positional[2]) {
+        io.stdout(JSON.stringify(await client.deleteHeaderRule(positional[2])));
+        return 0;
+      }
+    }
+
+    if (cmd === 'stream') {
+      const sub = positional[1];
+      if (sub === 'rules') {
+        io.stdout(JSON.stringify(await client.listStreamRules(), null, 2));
+        return 0;
+      }
+      if (sub === 'close') {
+        const mode = (flagOne(flags, 'mode') === 'ws-close' ? 'ws_close' : 'tcp_reset') as StreamCloseMode;
+        const id = positional[2];
+        const query = flagOne(flags, 'query');
+        const code = flagOne(flags, 'code');
+        const reason = flagOne(flags, 'reason');
+        const res = await client.closeStream({
+          mode,
+          ...(id ? { id } : {}),
+          ...(query ? { query } : {}),
+          ...(code ? { code: Number(code) } : {}),
+          ...(reason ? { reason } : {})
+        });
+        io.stdout(JSON.stringify(res, null, 2));
+        return 0;
+      }
+      if (sub === 'send' && positional[2]) {
+        const dir = flagOne(flags, 'direction') === 'out' ? 'out' : 'in';
+        const data = flagOne(flags, 'data') ?? '';
+        io.stdout(JSON.stringify(await client.sendStreamMessage(positional[2], dir, data)));
+        return 0;
+      }
+    }
+
+    if (cmd === 'device') {
+      const sub = positional[1];
+      if (sub === 'list') {
+        io.stdout(JSON.stringify(await client.listDevices(), null, 2));
+        return 0;
+      }
+      if (sub === 'approve' && positional[2]) {
+        const alias = flagOne(flags, 'alias');
+        io.stdout(JSON.stringify(await client.approveDevice(positional[2], 'approved', alias), null, 2));
+        return 0;
+      }
+    }
+
+    if (cmd === 'focus') {
+      const query = positional[1];
+      const selectedRecordId = flagOne(flags, 'id');
+      io.stdout(
+        JSON.stringify(
+          await client.focusAppView({
+            ...(query ? { query } : {}),
+            ...(selectedRecordId ? { selectedRecordId } : {})
+          })
+        )
+      );
+      return 0;
+    }
+
+    io.stderr(`Unknown command: ${cmd}. Run "proxybro help".`);
+    return 1;
+  } catch (err) {
+    io.stderr(err instanceof Error ? err.message : String(err));
+    return 1;
+  }
+}
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  void runCli(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}

@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_BIND_HOST,
+  DEFAULT_MAX_BODY_BYTES,
+  DEFAULT_MAX_RECORDS,
+  DEFAULT_PORT,
+  SUPPORTED_LOCALES,
+  buildViewLink,
+  createEmptyViewState,
+  decodeProtobufSchemaless,
+  decodeViewParams,
+  isSensitiveFieldName,
+  isSensitiveHeader,
+  maskSecretValue,
+  matchUrlPattern,
+  matchesViewFilter,
+  parseHostedHash,
+  resolveForwardUrl,
+  resolveLocale,
+  runRecipe,
+  summarizeSidebar,
+  tryDecodeBase64Text,
+  validateClientScope,
+  validateHeaderRuleInput,
+  validateMockRuleInput,
+  validateStreamRuleInput,
+  type MockRule,
+  type TrafficRecord
+} from '../src/index.js';
+
+function makeRecord(overrides: Partial<TrafficRecord> = {}): TrafficRecord {
+  return {
+    id: 'rec-1',
+    kind: 'https',
+    method: 'GET',
+    url: 'https://api.example.com/v1/users/42?lang=zh',
+    scheme: 'https',
+    host: 'api.example.com',
+    path: '/v1/users/42',
+    query: 'lang=zh',
+    status: 200,
+    contentType: 'application/json',
+    requestHeaders: { host: 'api.example.com' },
+    responseHeaders: { 'content-type': 'application/json' },
+    responseBody: {
+      encoding: 'utf8',
+      content: '{"name":"alice","ok":true}',
+      byteLength: 26,
+      truncated: false
+    },
+    client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
+    timing: { startedAt: 1_700_000_000_000, waitingMs: 40, downloadingMs: 10, totalMs: 50 },
+    archived: false,
+    mutations: [],
+    ...overrides
+  };
+}
+
+describe('@proxybro/core defaults & i18n', () => {
+  it('uses safe defaults and 4 locales', () => {
+    expect(DEFAULT_BIND_HOST).toBe('127.0.0.1');
+    expect(DEFAULT_PORT).toBe(8888);
+    expect(DEFAULT_MAX_RECORDS).toBe(50_000);
+    expect(DEFAULT_MAX_BODY_BYTES).toBe(10 * 1024 * 1024);
+    expect(SUPPORTED_LOCALES).toEqual(['zh-TW', 'en', 'ja', 'ko']);
+  });
+
+  it('resolves zh-TW, en, ja, ko locales cleanly', () => {
+    expect(resolveLocale('zh-Hant-TW')).toBe('zh-TW');
+    expect(resolveLocale('ja-JP')).toBe('ja');
+    expect(resolveLocale('ko_KR')).toBe('ko');
+    expect(resolveLocale(['fr-FR', 'ja'])).toBe('ja');
+    expect(resolveLocale('de-DE')).toBe('en');
+    expect(resolveLocale()).toBe('en');
+  });
+});
+
+describe('no-silent-widening validation', () => {
+  it('accepts valid client scopes and deduplicates trimmed IDs', () => {
+    expect(validateClientScope({ mode: 'all' })).toEqual({ ok: true, value: { mode: 'all' } });
+    expect(
+      validateClientScope({ mode: 'selected', clients: [' local:Chrome ', 'lan:192.168.1.42', 'local:Chrome'] })
+    ).toEqual({
+      ok: true,
+      value: { mode: 'selected', clients: ['local:Chrome', 'lan:192.168.1.42'] }
+    });
+  });
+
+  it('refuses empty selected client list and blank identifiers', () => {
+    const empty = validateClientScope({ mode: 'selected', clients: [] });
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) expect(empty.code).toBe('EMPTY_CLIENT_SCOPE');
+
+    const blank = validateClientScope({ mode: 'selected', clients: ['   '] });
+    expect(blank.ok).toBe(false);
+    if (!blank.ok) expect(blank.code).toBe('INVALID_CLIENT_ID');
+  });
+
+  it('refuses unknown fields on mock, header, and stream rules', () => {
+    const mockRes = validateMockRuleInput({
+      urlPattern: 'https://api.example.com/v1/*',
+      unknownFutureField: true
+    });
+    expect(mockRes.ok).toBe(false);
+    if (!mockRes.ok) expect(mockRes.code).toBe('UNKNOWN_FIELDS');
+
+    const headerRes = validateHeaderRuleInput({
+      urlPattern: 'https://api.example.com/**',
+      operation: 'put',
+      headerName: 'x-env',
+      headerValue: 'qa',
+      bogus: 1
+    });
+    expect(headerRes.ok).toBe(false);
+
+    const streamRes = validateStreamRuleInput({
+      urlPattern: 'wss://stream.example.com/**',
+      action: 'drop',
+      clientScope: { mode: 'selected', clients: [] }
+    });
+    expect(streamRes.ok).toBe(false);
+  });
+});
+
+describe('URL pattern matching & forwardTo resolution', () => {
+  it('supports * single segment and ** multi-segment', () => {
+    expect(matchUrlPattern('https://api.example.com/v1/users/*', 'https://api.example.com/v1/users/42')).toBe(true);
+    expect(matchUrlPattern('https://api.example.com/v1/users/*', 'https://api.example.com/v1/users/42/posts')).toBe(false);
+    expect(matchUrlPattern('https://api.example.com/v1/**', 'https://api.example.com/v1/users/42/posts')).toBe(true);
+  });
+
+  it('enforces strict scheme on full URLs (https rule never matches plain http)', () => {
+    expect(matchUrlPattern('https://api.example.com/v1/**', 'https://api.example.com/v1/feed')).toBe(true);
+    expect(matchUrlPattern('https://api.example.com/v1/**', 'http://api.example.com/v1/feed')).toBe(false);
+  });
+
+  it('supports any host (path-only) and exact query match', () => {
+    expect(matchUrlPattern('/v1/items?page=2', 'https://any.host.test/v1/items?page=2')).toBe(true);
+    expect(matchUrlPattern('/v1/items?page=2', 'https://any.host.test/v1/items?page=3')).toBe(false);
+  });
+
+  it('resolves forwardTo preserving query string and wildcard suffix', () => {
+    expect(
+      resolveForwardUrl(
+        'https://api.example.com/v2/orders/99?expand=items',
+        'https://staging.example.com/v2/',
+        'https://api.example.com/v2/**'
+      )
+    ).toBe('https://staging.example.com/v2/orders/99?expand=items');
+  });
+});
+
+describe('filter query, sidebar narrowing, and view links', () => {
+  it('filters by terms, wildcard, exclusion, body:, chips, and time range', () => {
+    const rec = makeRecord();
+    expect(matchesViewFilter(rec, { query: 'api.* -health body:alice' })).toBe(true);
+    expect(matchesViewFilter(rec, { query: '-users' })).toBe(false);
+    expect(matchesViewFilter(rec, { query: 'body:missing' })).toBe(false);
+    expect(matchesViewFilter(rec, { statusClasses: ['2xx'], methods: ['GET'], types: ['json'] })).toBe(true);
+    expect(matchesViewFilter(rec, { statusClasses: ['5xx'] })).toBe(false);
+    expect(matchesViewFilter(makeRecord({ archived: true }), { includeArchived: false })).toBe(false);
+    expect(matchesViewFilter(makeRecord({ archived: true }), { includeArchived: true })).toBe(true);
+  });
+
+  it('narrows sidebar hosts and stream counts by picked clients and timeline range', () => {
+    const records = [
+      makeRecord({ id: '1', host: 'a.test', client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' } }),
+      makeRecord({
+        id: '2',
+        host: 'b.test',
+        kind: 'ws',
+        client: { id: 'lan:10.0.0.5', kind: 'lan', label: 'lan:10.0.0.5' }
+      })
+    ];
+    const summary = summarizeSidebar(records, { selectedClients: ['lan:10.0.0.5'] });
+    expect(summary.clients).toHaveLength(2);
+    expect(summary.hosts).toEqual([{ id: 'b.test', label: 'b.test', count: 1 }]);
+    expect(summary.streamCount).toBe(1);
+  });
+
+  it('encodes local ?q= and hosted #view= links and strips #key= without storage leaks', () => {
+    const view = {
+      ...createEmptyViewState(),
+      query: 'api body:err',
+      clients: ['lan:10.0.0.5'],
+      selectedRecordId: 'rec-9'
+    };
+    const localLink = buildViewLink(view, false);
+    expect(localLink.startsWith('?')).toBe(true);
+    expect(decodeViewParams(new URLSearchParams(localLink.slice(1)))).toEqual(view);
+
+    const hostedHash = `${buildViewLink(view, true)}&key=secret-demo-token&proxy=http%3A%2F%2F127.0.0.1%3A8888`;
+    const extracted = parseHostedHash(hostedHash);
+    expect(extracted.apiKey).toBe('secret-demo-token');
+    expect(extracted.proxyUrl).toBe('http://127.0.0.1:8888');
+    expect(extracted.view).toEqual(view);
+    expect(extracted.cleanedHash).not.toContain('secret-demo-token');
+  });
+});
+
+describe('decoders, secrets, and recipes', () => {
+  it('decodes schema-less protobuf wire data and base64 text', () => {
+    // field 1 (varint) = 150 -> 0x08 0x96 0x01; field 2 (string) = "hello" -> 0x12 0x05 "hello"
+    const payload = new Uint8Array([0x08, 0x96, 0x01, 0x12, 0x05, 0x68, 0x65, 0x6c, 0x6c, 0x6f]);
+    expect(decodeProtobufSchemaless(payload)).toEqual([
+      { fieldNumber: 1, wireType: 0, value: 150 },
+      { fieldNumber: 2, wireType: 2, value: 'hello' }
+    ]);
+
+    expect(tryDecodeBase64Text('eyJ1c2VyIjoicHJveHlicm8ifQ==')).toBe('{"user":"proxybro"}');
+  });
+
+  it('detects and masks sensitive headers and fields', () => {
+    expect(isSensitiveHeader('Authorization')).toBe(true);
+    expect(isSensitiveHeader('Cookie')).toBe(true);
+    expect(isSensitiveHeader('Content-Type')).toBe(false);
+    expect(isSensitiveFieldName('access_token')).toBe(true);
+    expect(maskSecretValue('Bearer super-secret-value')).toBe('Bea••••••ue');
+  });
+
+  it('produces compact markdown tables for all 5 recipes', () => {
+    const records = [
+      makeRecord({ id: 'ok-1', timing: { startedAt: 1, waitingMs: 10, downloadingMs: 5, totalMs: 15 } }),
+      makeRecord({
+        id: 'fail-1',
+        status: 502,
+        timing: { startedAt: 2, waitingMs: 300, downloadingMs: 20, totalMs: 320 },
+        mutations: [{ ruleId: 'm-1', kind: 'mock', summary: 'Mock 502' }]
+      })
+    ];
+    const mocks: MockRule[] = [
+      {
+        id: 'm-1',
+        name: 'Force 502',
+        enabled: true,
+        method: 'GET',
+        urlPattern: 'https://api.example.com/v1/*',
+        clientScope: { mode: 'all' },
+        action: 'respond',
+        status: 502,
+        hitCount: 3,
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ];
+
+    expect(runRecipe('failures', records).rowCount).toBe(1);
+    expect(runRecipe('slowest', records).table).toContain('320ms');
+    expect(runRecipe('endpoints', records).table).toContain('api.example.com/v1/users/:id');
+    expect(runRecipe('mocks', records, mocks).table).toContain('| 3 |');
+    expect(runRecipe('changes', records).table).toContain('[mock:m-1] Mock 502');
+  });
+});

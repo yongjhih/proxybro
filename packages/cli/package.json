@@ -1,0 +1,23 @@
+{
+  "name": "@proxybro/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "proxybro": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@proxybro/client": "*",
+    "@proxybro/core": "*",
+    "@proxybro/server": "*"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

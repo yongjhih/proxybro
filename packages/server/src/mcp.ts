@@ -1,0 +1,391 @@
+import {
+  matchesViewFilter,
+  runRecipe,
+  validateHeaderRuleInput,
+  validateMockRuleInput,
+  validateStreamRuleInput,
+  type RecipeName,
+  type StreamCloseMode,
+  type ViewState
+} from '@proxybro/core';
+import type { ProxyEngine } from '@proxybro/proxy';
+import type { ProxybroStore } from './store.js';
+
+export interface JsonRpcRequest {
+  jsonrpc: '2.0';
+  id?: string | number | null;
+  method: string;
+  params?: Record<string, unknown>;
+}
+
+export interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id: string | number | null;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
+
+interface McpToolDef {
+  readonly name: string;
+  readonly description: string;
+  readonly readOnly: boolean;
+  readonly inputSchema: Record<string, unknown>;
+}
+
+const ALL_TOOLS: readonly McpToolDef[] = [
+  {
+    name: 'recipe',
+    description: 'Run a low-token recipe (failures, slowest, endpoints, mocks, changes) returning a compact markdown table.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', enum: ['failures', 'slowest', 'endpoints', 'mocks', 'changes'] },
+        limit: { type: 'number' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'list_records',
+    description: 'Search captured traffic records using proxybro query syntax (terms, *, -exclusion, body:) and filters.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        client: { type: 'string' },
+        includeArchived: { type: 'boolean' },
+        limit: { type: 'number' }
+      }
+    }
+  },
+  {
+    name: 'get_record',
+    description: 'Get full headers, decoded bodies, timing, stream frames, and mutations for a single traffic record.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
+    }
+  },
+  {
+    name: 'list_rules',
+    description: 'List configured mocks, forwardTo rules, header rules, and stream rules with hit counts.',
+    readOnly: true,
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'focus_app_view',
+    description: 'Show a specific filtered view or select a record inside the open proxybro App.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        selectedRecordId: { type: 'string' },
+        clients: { type: 'array', items: { type: 'string' } }
+      }
+    }
+  },
+  {
+    name: 'create_mock',
+    description: 'Create a mock, block, or forwardTo rule scoped to all or specific clients.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        method: { type: 'string' },
+        urlPattern: { type: 'string' },
+        action: { type: 'string', enum: ['respond', 'block', 'forward'] },
+        status: { type: 'number' },
+        headers: { type: 'object' },
+        body: { type: 'string' },
+        delayMs: { type: 'number' },
+        bandwidthBps: { type: 'number' },
+        forwardTo: { type: 'string' },
+        clientScope: { type: 'object' }
+      },
+      required: ['urlPattern']
+    }
+  },
+  {
+    name: 'delete_mock',
+    description: 'Delete a mock or forwardTo rule by ID.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
+    }
+  },
+  {
+    name: 'create_header_rule',
+    description: 'Create a scheme-aware request header put/remove rule.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        urlPattern: { type: 'string' },
+        operation: { type: 'string', enum: ['put', 'remove'] },
+        headerName: { type: 'string' },
+        headerValue: { type: 'string' },
+        order: { type: 'number' },
+        clientScope: { type: 'object' }
+      },
+      required: ['urlPattern', 'operation', 'headerName']
+    }
+  },
+  {
+    name: 'create_stream_rule',
+    description: 'Create a WebSocket/SSE stream rule (replace, drop, delay, reply).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        urlPattern: { type: 'string' },
+        action: { type: 'string', enum: ['replace', 'drop', 'delay', 'reply'] },
+        direction: { type: 'string', enum: ['in', 'out', 'both'] },
+        match: { type: 'string' },
+        replacement: { type: 'string' },
+        replyPayload: { type: 'string' },
+        delayMs: { type: 'number' },
+        clientScope: { type: 'object' }
+      },
+      required: ['urlPattern', 'action']
+    }
+  },
+  {
+    name: 'close_stream',
+    description: 'Close an active stream by ID or query via tcp_reset or ws_close (code + reason).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        query: { type: 'string' },
+        mode: { type: 'string', enum: ['tcp_reset', 'ws_close'] },
+        code: { type: 'number' },
+        reason: { type: 'string' }
+      },
+      required: ['mode']
+    }
+  },
+  {
+    name: 'resend_record',
+    description: 'Resend a captured request (as-is or edited), keeping original client attribution.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        method: { type: 'string' },
+        url: { type: 'string' },
+        body: { type: 'string' }
+      },
+      required: ['id']
+    }
+  }
+];
+
+function toolResult(payload: unknown, isError = false) {
+  return {
+    content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2) }],
+    isError
+  };
+}
+
+export async function handleMcpRequest(
+  req: JsonRpcRequest,
+  ctx: {
+    readonly store: ProxybroStore;
+    readonly engine: ProxyEngine;
+    readonly readOnly: boolean;
+  }
+): Promise<JsonRpcResponse> {
+  const id = req.id ?? null;
+  const availableTools = ctx.readOnly ? ALL_TOOLS.filter((t) => t.readOnly) : ALL_TOOLS;
+
+  if (req.method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2025-03-26',
+        serverInfo: {
+          name: ctx.readOnly ? 'proxybro-app-mcp' : 'proxybro-mcp',
+          version: '0.1.0'
+        },
+        capabilities: {
+          tools: {}
+        }
+      }
+    };
+  }
+
+  if (req.method === 'tools/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        tools: availableTools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          annotations: { readOnlyHint: t.readOnly }
+        }))
+      }
+    };
+  }
+
+  if (req.method === 'tools/call') {
+    const params = req.params ?? {};
+    const name = typeof params.name === 'string' ? params.name : '';
+    const args = (params.arguments && typeof params.arguments === 'object' ? params.arguments : {}) as Record<
+      string,
+      unknown
+    >;
+
+    const def = availableTools.find((t) => t.name === name);
+    if (!def) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: {
+          code: -32601,
+          message: ctx.readOnly
+            ? `Tool "${name}" is not available on read-only /app/mcp endpoint.`
+            : `Unknown MCP tool "${name}".`
+        }
+      };
+    }
+
+    if (name === 'recipe') {
+      const recipeName = args.name as RecipeName;
+      const limit = typeof args.limit === 'number' ? args.limit : 20;
+      const res = runRecipe(recipeName, ctx.store.listRecords(), ctx.store.listMocks(), limit);
+      return { jsonrpc: '2.0', id, result: toolResult(`${res.summary}\n\n${res.table}`) };
+    }
+
+    if (name === 'list_records') {
+      const limit = typeof args.limit === 'number' ? Math.min(200, Math.max(1, args.limit)) : 50;
+      const view: Partial<ViewState> = {
+        ...(typeof args.query === 'string' ? { query: args.query } : {}),
+        ...(typeof args.client === 'string' ? { clients: [args.client] } : {}),
+        includeArchived: args.includeArchived === true
+      };
+      const matched = ctx.store
+        .listRecords()
+        .filter((r) => matchesViewFilter(r, view))
+        .slice(-limit)
+        .reverse()
+        .map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          method: r.method,
+          status: r.status ?? 'ERR',
+          client: r.client.id,
+          totalMs: r.timing.totalMs,
+          url: r.url,
+          mutations: r.mutations.map((m) => `${m.kind}:${m.ruleId}`)
+        }));
+      return { jsonrpc: '2.0', id, result: toolResult({ count: matched.length, records: matched }) };
+    }
+
+    if (name === 'get_record') {
+      const rec = ctx.store.getRecord(String(args.id ?? ''));
+      if (!rec) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
+      return { jsonrpc: '2.0', id, result: toolResult(rec) };
+    }
+
+    if (name === 'list_rules') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: toolResult({
+          mocks: ctx.store.listMocks(),
+          headers: ctx.store.listHeaderRules(),
+          streams: ctx.store.listStreamRules()
+        })
+      };
+    }
+
+    if (name === 'focus_app_view') {
+      const view: Partial<ViewState> = {
+        ...(typeof args.query === 'string' ? { query: args.query } : {}),
+        ...(typeof args.selectedRecordId === 'string' ? { selectedRecordId: args.selectedRecordId } : {}),
+        ...(Array.isArray(args.clients) ? { clients: args.clients.map(String) } : {})
+      };
+      ctx.store.emit({ type: 'app_focus_view', view });
+      return { jsonrpc: '2.0', id, result: toolResult({ ok: true, focused: view }) };
+    }
+
+    if (name === 'create_mock') {
+      const validated = validateMockRuleInput(args);
+      if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
+      const created = ctx.store.addMock(validated.value);
+      return { jsonrpc: '2.0', id, result: toolResult(created) };
+    }
+
+    if (name === 'delete_mock') {
+      const ok = ctx.store.deleteMock(String(args.id ?? ''));
+      return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
+    }
+
+    if (name === 'create_header_rule') {
+      const validated = validateHeaderRuleInput(args);
+      if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
+      const created = ctx.store.addHeaderRule(validated.value);
+      return { jsonrpc: '2.0', id, result: toolResult(created) };
+    }
+
+    if (name === 'create_stream_rule') {
+      const validated = validateStreamRuleInput(args);
+      if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
+      const created = ctx.store.addStreamRule(validated.value);
+      return { jsonrpc: '2.0', id, result: toolResult(created) };
+    }
+
+    if (name === 'close_stream') {
+      const mode = (args.mode === 'ws_close' ? 'ws_close' : 'tcp_reset') as StreamCloseMode;
+      const closeReq = {
+        mode,
+        ...(typeof args.code === 'number' ? { code: args.code } : {}),
+        ...(typeof args.reason === 'string' ? { reason: args.reason } : {})
+      };
+      const closedIds: string[] = [];
+      if (typeof args.id === 'string') {
+        if (ctx.engine.closeStream(args.id, closeReq)) closedIds.push(args.id);
+      } else {
+        const query = typeof args.query === 'string' ? args.query : '';
+        for (const sid of ctx.engine.listActiveStreamIds()) {
+          const rec = ctx.store.getRecord(sid);
+          if (rec && (!query || matchesViewFilter(rec, { query }))) {
+            if (ctx.engine.closeStream(sid, closeReq)) closedIds.push(sid);
+          }
+        }
+      }
+      return { jsonrpc: '2.0', id, result: toolResult({ closedIds }) };
+    }
+
+    if (name === 'resend_record') {
+      const orig = ctx.store.getRecord(String(args.id ?? ''));
+      if (!orig) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
+      const resent = await ctx.engine.resendRequest(orig, {
+        ...(typeof args.method === 'string' ? { method: args.method } : {}),
+        ...(typeof args.url === 'string' ? { url: args.url } : {}),
+        ...(typeof args.body === 'string' ? { body: args.body } : {})
+      });
+      return { jsonrpc: '2.0', id, result: toolResult(resent) };
+    }
+  }
+
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code: -32601, message: `Method not found: ${req.method}` }
+  };
+}

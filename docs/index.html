@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>proxybro — HTTP/HTTPS, WebSocket &amp; SSE Debugging Proxy</title>
+  <style>
+    :root {
+      --bg: oklch(0.985 0.004 250);
+      --surface: oklch(1 0 0);
+      --rail: oklch(0.955 0.008 250);
+      --fg: oklch(0.19 0.02 252);
+      --muted: oklch(0.46 0.02 252);
+      --accent: oklch(0.49 0.19 258);
+      --accent-fg: oklch(0.985 0.004 250);
+      --border: oklch(0.885 0.012 250);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: oklch(0.155 0.014 254);
+        --surface: oklch(0.185 0.015 254);
+        --rail: oklch(0.128 0.014 254);
+        --fg: oklch(0.94 0.008 250);
+        --muted: oklch(0.69 0.018 252);
+        --accent: oklch(0.66 0.17 254);
+        --accent-fg: oklch(0.14 0.016 254);
+        --border: oklch(0.27 0.018 254);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      text-underline-offset: 3px;
+    }
+    ::selection {
+      background: color-mix(in oklch, var(--accent) 24%, transparent);
+    }
+    header {
+      background: var(--rail);
+      border-bottom: 1px solid var(--border);
+    }
+    .wrap {
+      max-width: 58rem;
+      margin-inline: auto;
+      padding: 1.25rem;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      font-weight: 600;
+      font-size: 1rem;
+      text-decoration: none;
+      color: var(--fg);
+    }
+    .lang-row {
+      display: flex;
+      gap: 0.375rem;
+      flex-wrap: wrap;
+    }
+    .lang-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      border-radius: 0.375rem;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .lang-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    main.wrap {
+      padding-block: 2.25rem 3.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2.25rem;
+    }
+    h1 {
+      margin: 0 0 0.75rem;
+      font-size: 2rem;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+    p.lead {
+      margin: 0 0 1.25rem;
+      max-width: 66ch;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1rem;
+      border-radius: 0.45rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.15rem;
+      letter-spacing: -0.015em;
+    }
+    .links-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      overflow: hidden;
+    }
+    .links-table th,
+    .links-table td {
+      padding: 0.65rem 0.9rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .links-table tr:last-child td {
+      border-bottom: 0;
+    }
+    .links-table th {
+      background: var(--rail);
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .links-table a {
+      color: var(--accent);
+      font-weight: 500;
+    }
+    pre {
+      margin: 0;
+      padding: 0.85rem 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      overflow-x: auto;
+      font-size: 0.85rem;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1.25rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <a class="brand" href="./">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="16" height="16" rx="4" stroke="currentColor" stroke-width="1.75" />
+          <path d="M5.5 7.5h5.5l-1.8-1.8M14.5 12.5H9l1.8 1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>proxybro</span>
+      </a>
+      <div class="lang-row" role="group" aria-label="Language">
+        <button class="lang-btn" data-lang="zh-TW" aria-pressed="false">繁體中文</button>
+        <button class="lang-btn" data-lang="en" aria-pressed="true">English</button>
+        <button class="lang-btn" data-lang="ja" aria-pressed="false">日本語</button>
+        <button class="lang-btn" data-lang="ko" aria-pressed="false">한국어</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <h1 id="t-title">proxybro</h1>
+      <p class="lead" id="t-lead">
+        HTTP/HTTPS, WebSocket, and SSE debugging proxy for mobile &amp; web developers, QA, scripts, and AI agents — one Node.js process on port 8888 with a browser App, CLI/HTTP API, and MCP server.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="app/" id="t-open-app">Open Hosted proxybro App</a>
+        <a class="btn" href="mcp.html" id="t-mcp-page">MCP Page (WebMCP)</a>
+        <a class="btn" href="covpages/" id="t-covpages">Coverage Report (covpages)</a>
+        <a class="btn" href="https://github.com/yongjhih/proxybro">GitHub</a>
+      </div>
+    </section>
+
+    <section>
+      <h2 id="t-surfaces">Documentation &amp; Endpoints</h2>
+      <table class="links-table">
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th>Path</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><a href="app/">Hosted proxybro App</a></td>
+            <td><code>./app/</code></td>
+            <td>Connects to local <code>127.0.0.1:8888</code> via fragment-only <code>#view=</code> and <code>#key=</code> (never stored in origin storage)</td>
+          </tr>
+          <tr>
+            <td><a href="mcp.html">MCP Page</a></td>
+            <td><code>./mcp.html</code></td>
+            <td>Static WebMCP catalog verified with <code>ai-proxy doctor</code></td>
+          </tr>
+          <tr>
+            <td><a href="covpages/">Coverage Report</a></td>
+            <td><code>./covpages/</code></td>
+            <td><code>covpages</code> LCOV unit &amp; boundary test coverage report</td>
+          </tr>
+          <tr>
+            <td><a href="goals.md">Goals &amp; Requirements</a></td>
+            <td><code>./goals.md</code></td>
+            <td>Authoritative product goals, security &amp; honesty contract</td>
+          </tr>
+          <tr>
+            <td><a href="architecture.md">Architecture</a></td>
+            <td><code>./architecture.md</code></td>
+            <td>7-package boundaries, MITM/WS/SSE proxy, MCP &amp; i18n design</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2 id="t-connect-mcp">Connect via ai-proxy (MCP Pages)</h2>
+      <pre><code>npx ai-proxy add https://yongjhih.github.io/proxybro/mcp.html</code></pre>
+    </section>
+
+    <footer>
+      proxybro · MIT License · Localhost-only by default (<code>127.0.0.1:8888</code>) · Supports zh-TW, en, ja, ko
+    </footer>
+  </main>
+
+  <script>
+    const COPY = {
+      'zh-TW': {
+        title: 'proxybro 除錯代理',
+        lead: '專為行動與網頁開發者、QA、自動化腳本與 AI Agent 打造的 HTTP/HTTPS、WebSocket 與 SSE 除錯代理 — 單一 Node.js 程序（埠號 8888），同步提供瀏覽器 App、CLI/HTTP API 與 MCP 伺服器。',
+        openApp: '開啟託管版 proxybro App',
+        mcpPage: 'MCP Page (WebMCP)',
+        covpages: '測試覆蓋率報告 (covpages)',
+        surfaces: '文件與靜態端點',
+        connectMcp: '透過 ai-proxy 連線 (MCP Pages)'
+      },
+      en: {
+        title: 'proxybro',
+        lead: 'HTTP/HTTPS, WebSocket, and SSE debugging proxy for mobile & web developers, QA, scripts, and AI agents — one Node.js process on port 8888 with a browser App, CLI/HTTP API, and MCP server.',
+        openApp: 'Open Hosted proxybro App',
+        mcpPage: 'MCP Page (WebMCP)',
+        covpages: 'Coverage Report (covpages)',
+        surfaces: 'Documentation & Endpoints',
+        connectMcp: 'Connect via ai-proxy (MCP Pages)'
+      },
+      ja: {
+        title: 'proxybro デバッグプロキシ',
+        lead: 'モバイル・Web 開発者、QA、スクリプト、AI エージェント向けの HTTP/HTTPS・WebSocket・SSE デバッグプロキシ。ポート 8888 の単一 Node.js プロセスでブラウザ App・CLI/API・MCP を提供します。',
+        openApp: 'ホスト版 proxybro App を開く',
+        mcpPage: 'MCP Page (WebMCP)',
+        covpages: 'カバレッジレポート (covpages)',
+        surfaces: 'ドキュメントとエンドポイント',
+        connectMcp: 'ai-proxy で接続 (MCP Pages)'
+      },
+      ko: {
+        title: 'proxybro 디버깅 프록시',
+        lead: '모바일·웹 개발자, QA, 자동화 스크립트 및 AI 에이전트를 위한 HTTP/HTTPS, WebSocket, SSE 디버깅 프록시 — 포트 8888 단일 Node.js 프로세스로 브라우저 App, CLI/HTTP API, MCP 서버를 제공합니다.',
+        openApp: '호스팅 proxybro App 열기',
+        mcpPage: 'MCP Page (WebMCP)',
+        covpages: '커버리지 리포트 (covpages)',
+        surfaces: '문서 및 엔드포인트',
+        connectMcp: 'ai-proxy로 연결 (MCP Pages)'
+      }
+    };
+
+    function applyLang(lang) {
+      const c = COPY[lang] || COPY.en;
+      document.documentElement.lang = lang;
+      document.getElementById('t-title').textContent = c.title;
+      document.getElementById('t-lead').textContent = c.lead;
+      document.getElementById('t-open-app').textContent = c.openApp;
+      document.getElementById('t-mcp-page').textContent = c.mcpPage;
+      document.getElementById('t-covpages').textContent = c.covpages;
+      document.getElementById('t-surfaces').textContent = c.surfaces;
+      document.getElementById('t-connect-mcp').textContent = c.connectMcp;
+      for (const btn of document.querySelectorAll('.lang-btn')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+      }
+    }
+
+    for (const btn of document.querySelectorAll('.lang-btn')) {
+      btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+    }
+
+    const navLang = (navigator.language || 'en').toLowerCase();
+    if (navLang.startsWith('zh')) applyLang('zh-TW');
+    else if (navLang.startsWith('ja')) applyLang('ja');
+    else if (navLang.startsWith('ko')) applyLang('ko');
+  </script>
+</body>
+</html>

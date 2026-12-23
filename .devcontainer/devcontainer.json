@@ -1,0 +1,35 @@
+{
+  "name": "proxybro Dev Container",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [8888, 5173],
+  "portsAttributes": {
+    "8888": {
+      "label": "proxybro Proxy / API / MCP / App",
+      "onAutoForward": "notify"
+    },
+    "5173": {
+      "label": "proxybro Web App (Vite Dev)",
+      "onAutoForward": "silent"
+    }
+  },
+  "postCreateCommand": "npm install && npm run build",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "vitest.explorer"
+      ],
+      "settings": {
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "editor.formatOnSave": true
+      }
+    }
+  },
+  "remoteUser": "node"
+}
