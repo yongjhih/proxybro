@@ -4,8 +4,17 @@
   "repoUrl": "https://github.com/yongjhih/proxybro",
   "baseUrl": "/proxybro/covpages/",
   "defaultBranch": "main",
-  "generatedAt": "2026-12-23T09:31:25.685Z",
+  "generatedAt": "2026-12-23T09:33:44.032Z",
   "currentCommit": {
+    "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+    "shortSha": "85539b8",
+    "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+    "author": "Yongjhih Chen",
+    "date": "2026-12-23T09:31:49.000Z",
+    "branch": "main",
+    "tag": "v0.1.0"
+  },
+  "previousCommit": {
     "sha": "b3c3297455ee62a611666fbdaa20f7901a4510de",
     "shortSha": "b3c3297",
     "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
@@ -13,37 +22,29 @@
     "date": "2026-12-23T09:26:31.000Z",
     "branch": "main"
   },
-  "previousCommit": {
-    "sha": "a4deb4c09ea5fe5bdeb23ed802940c6fc856aac6",
-    "shortSha": "a4deb4c",
-    "message": "feat(core,web): add theme presets, syntax styles, resizable/dockable panes, configurable group keys & column sorting",
-    "author": "Yongjhih Chen",
-    "date": "2026-12-23T09:21:24.000Z",
-    "branch": "main"
-  },
   "delta": {
     "linesPct": 0.05,
-    "functionsPct": 0.27,
-    "branchesPct": 0.06
+    "functionsPct": 0.01,
+    "branchesPct": 0.04
   },
   "summary": {
     "lines": {
-      "total": 6743,
-      "covered": 4249,
-      "skipped": 2494,
-      "pct": 63.01
+      "total": 6741,
+      "covered": 4251,
+      "skipped": 2490,
+      "pct": 63.06
     },
     "functions": {
-      "total": 1293,
-      "covered": 775,
-      "skipped": 518,
-      "pct": 59.94
+      "total": 1296,
+      "covered": 777,
+      "skipped": 519,
+      "pct": 59.95
     },
     "branches": {
-      "total": 6598,
-      "covered": 3392,
+      "total": 6603,
+      "covered": 3397,
       "skipped": 3206,
-      "pct": 51.41
+      "pct": 51.45
     }
   },
   "folders": {
@@ -51,22 +52,22 @@
       "path": "",
       "name": "root",
       "lines": {
-        "total": 6743,
-        "covered": 4249,
-        "skipped": 2494,
-        "pct": 63.01
+        "total": 6741,
+        "covered": 4251,
+        "skipped": 2490,
+        "pct": 63.06
       },
       "functions": {
-        "total": 1293,
-        "covered": 775,
-        "skipped": 518,
-        "pct": 59.94
+        "total": 1296,
+        "covered": 777,
+        "skipped": 519,
+        "pct": 59.95
       },
       "branches": {
-        "total": 6598,
-        "covered": 3392,
+        "total": 6603,
+        "covered": 3397,
         "skipped": 3206,
-        "pct": 51.41
+        "pct": 51.45
       },
       "filesCount": 44,
       "foldersCount": 1
@@ -75,22 +76,22 @@
       "path": "packages",
       "name": "packages",
       "lines": {
-        "total": 6743,
-        "covered": 4249,
-        "skipped": 2494,
-        "pct": 63.01
+        "total": 6741,
+        "covered": 4251,
+        "skipped": 2490,
+        "pct": 63.06
       },
       "functions": {
-        "total": 1293,
-        "covered": 775,
-        "skipped": 518,
-        "pct": 59.94
+        "total": 1296,
+        "covered": 777,
+        "skipped": 519,
+        "pct": 59.95
       },
       "branches": {
-        "total": 6598,
-        "covered": 3392,
+        "total": 6603,
+        "covered": 3397,
         "skipped": 3206,
-        "pct": 51.41
+        "pct": 51.45
       },
       "filesCount": 44,
       "foldersCount": 7
@@ -387,22 +388,22 @@
       "path": "packages/web",
       "name": "web",
       "lines": {
-        "total": 3282,
-        "covered": 2049,
-        "skipped": 1233,
-        "pct": 62.43
+        "total": 3280,
+        "covered": 2051,
+        "skipped": 1229,
+        "pct": 62.53
       },
       "functions": {
-        "total": 833,
-        "covered": 483,
-        "skipped": 350,
-        "pct": 57.98
+        "total": 836,
+        "covered": 485,
+        "skipped": 351,
+        "pct": 58.01
       },
       "branches": {
-        "total": 3247,
-        "covered": 1822,
+        "total": 3252,
+        "covered": 1827,
         "skipped": 1425,
-        "pct": 56.11
+        "pct": 56.18
       },
       "filesCount": 20,
       "foldersCount": 1
@@ -411,22 +412,22 @@
       "path": "packages/web/src",
       "name": "src",
       "lines": {
-        "total": 3282,
-        "covered": 2049,
-        "skipped": 1233,
-        "pct": 62.43
+        "total": 3280,
+        "covered": 2051,
+        "skipped": 1229,
+        "pct": 62.53
       },
       "functions": {
-        "total": 833,
-        "covered": 483,
-        "skipped": 350,
-        "pct": 57.98
+        "total": 836,
+        "covered": 485,
+        "skipped": 351,
+        "pct": 58.01
       },
       "branches": {
-        "total": 3247,
-        "covered": 1822,
+        "total": 3252,
+        "covered": 1827,
         "skipped": 1425,
-        "pct": 56.11
+        "pct": 56.18
       },
       "filesCount": 20,
       "foldersCount": 4
@@ -435,22 +436,22 @@
       "path": "packages/web/src/components",
       "name": "components",
       "lines": {
-        "total": 1542,
-        "covered": 1178,
-        "skipped": 364,
-        "pct": 76.39
+        "total": 1540,
+        "covered": 1180,
+        "skipped": 360,
+        "pct": 76.62
       },
       "functions": {
-        "total": 429,
-        "covered": 273,
-        "skipped": 156,
-        "pct": 63.64
+        "total": 432,
+        "covered": 275,
+        "skipped": 157,
+        "pct": 63.66
       },
       "branches": {
-        "total": 1727,
-        "covered": 1189,
+        "total": 1732,
+        "covered": 1194,
         "skipped": 538,
-        "pct": 68.85
+        "pct": 68.94
       },
       "filesCount": 8,
       "foldersCount": 0
@@ -19958,16 +19959,16 @@
           "hits": 1
         },
         "129": {
-          "hits": 168
+          "hits": 167
         },
         "158": {
-          "hits": 172
+          "hits": 171
         },
         "159": {
-          "hits": 172
+          "hits": 171
         },
         "160": {
-          "hits": 172
+          "hits": 171
         },
         "161": {
           "hits": 12,
@@ -19977,17 +19978,17 @@
           }
         },
         "163": {
-          "hits": 172
+          "hits": 171
         },
         "164": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "165": {
-          "hits": 172
+          "hits": 171
         },
         "168": {
           "hits": 0,
@@ -20004,10 +20005,10 @@
           }
         },
         "173": {
-          "hits": 172
+          "hits": 171
         },
         "174": {
-          "hits": 172
+          "hits": 171
         },
         "175": {
           "hits": 0,
@@ -20017,28 +20018,28 @@
           }
         },
         "177": {
-          "hits": 172
+          "hits": 171
         },
         "178": {
-          "hits": 172
+          "hits": 171
         },
         "179": {
-          "hits": 172
+          "hits": 171
         },
         "180": {
-          "hits": 172
+          "hits": 171
         },
         "181": {
-          "hits": 172
+          "hits": 171
         },
         "182": {
-          "hits": 172
+          "hits": 171
         },
         "183": {
-          "hits": 172
+          "hits": 171
         },
         "185": {
-          "hits": 172
+          "hits": 171
         },
         "187": {
           "hits": 12,
@@ -20055,7 +20056,7 @@
           }
         },
         "190": {
-          "hits": 172
+          "hits": 171
         },
         "192": {
           "hits": 12,
@@ -20065,49 +20066,49 @@
           }
         },
         "195": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "196": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "197": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "198": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "199": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "200": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "201": {
-          "hits": 172
+          "hits": 171
         },
         "202": {
           "hits": 12,
@@ -20117,7 +20118,7 @@
           }
         },
         "204": {
-          "hits": 172
+          "hits": 171
         },
         "205": {
           "hits": 12,
@@ -20127,7 +20128,7 @@
           }
         },
         "207": {
-          "hits": 172
+          "hits": 171
         },
         "208": {
           "hits": 12,
@@ -20137,7 +20138,7 @@
           }
         },
         "210": {
-          "hits": 172
+          "hits": 171
         },
         "211": {
           "hits": 12,
@@ -20147,7 +20148,7 @@
           }
         },
         "213": {
-          "hits": 172
+          "hits": 171
         },
         "214": {
           "hits": 12,
@@ -20157,7 +20158,7 @@
           }
         },
         "216": {
-          "hits": 172
+          "hits": 171
         },
         "217": {
           "hits": 12,
@@ -20167,13 +20168,13 @@
           }
         },
         "219": {
-          "hits": 172
+          "hits": 171
         },
         "220": {
-          "hits": 172
+          "hits": 171
         },
         "222": {
-          "hits": 172
+          "hits": 171
         },
         "224": {
           "hits": 0,
@@ -20190,116 +20191,116 @@
           }
         },
         "231": {
-          "hits": 172
+          "hits": 171
         },
         "232": {
-          "hits": 172
+          "hits": 171
         },
         "233": {
-          "hits": 172
+          "hits": 171
         },
         "234": {
-          "hits": 172
+          "hits": 171
         },
         "235": {
-          "hits": 172
+          "hits": 171
         },
         "236": {
-          "hits": 172
+          "hits": 171
         },
         "237": {
-          "hits": 172
+          "hits": 171
         },
         "238": {
-          "hits": 172
+          "hits": 171
         },
         "239": {
-          "hits": 172
+          "hits": 171
         },
         "240": {
-          "hits": 172
+          "hits": 171
         },
         "249": {
-          "hits": 172
+          "hits": 171
         },
         "252": {
-          "hits": 172
+          "hits": 171
         },
         "253": {
-          "hits": 172
+          "hits": 171
         },
         "254": {
-          "hits": 172
+          "hits": 171
         },
         "257": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "258": {
-          "hits": 172
+          "hits": 171
         },
         "259": {
-          "hits": 172
+          "hits": 171
         },
         "260": {
-          "hits": 172
+          "hits": 171
         },
         "261": {
-          "hits": 172
+          "hits": 171
         },
         "263": {
-          "hits": 172
+          "hits": 171
         },
         "264": {
-          "hits": 172
+          "hits": 171
         },
         "265": {
-          "hits": 172
+          "hits": 171
         },
         "266": {
-          "hits": 172
+          "hits": 171
         },
         "267": {
-          "hits": 172
+          "hits": 171
         },
         "268": {
-          "hits": 172
+          "hits": 171
         },
         "271": {
-          "hits": 172
+          "hits": 171
         },
         "272": {
-          "hits": 172
+          "hits": 171
         },
         "273": {
-          "hits": 172
+          "hits": 171
         },
         "274": {
-          "hits": 172
+          "hits": 171
         },
         "275": {
-          "hits": 172
+          "hits": 171
         },
         "276": {
-          "hits": 172
+          "hits": 171
         },
         "277": {
-          "hits": 172
+          "hits": 171
         },
         "278": {
-          "hits": 172
+          "hits": 171
         },
         "280": {
-          "hits": 172
+          "hits": 171
         },
         "281": {
-          "hits": 172
+          "hits": 171
         },
         "283": {
-          "hits": 172
+          "hits": 171
         },
         "285": {
           "hits": 14
@@ -20326,13 +20327,13 @@
           }
         },
         "294": {
-          "hits": 172
+          "hits": 171
         },
         "295": {
           "hits": 14
         },
         "298": {
-          "hits": 172
+          "hits": 171
         },
         "299": {
           "hits": 14
@@ -20341,19 +20342,19 @@
           "hits": 14
         },
         "303": {
-          "hits": 172
+          "hits": 171
         },
         "304": {
           "hits": 31
         },
         "345": {
-          "hits": 172
+          "hits": 171
         },
         "346": {
           "hits": 43
         },
         "349": {
-          "hits": 172
+          "hits": 171
         },
         "350": {
           "hits": 14
@@ -20452,13 +20453,13 @@
           "hits": 12
         },
         "395": {
-          "hits": 172
+          "hits": 171
         },
         "396": {
           "hits": 14
         },
         "400": {
-          "hits": 172
+          "hits": 171
         },
         "401": {
           "hits": 15,
@@ -20829,7 +20830,7 @@
           }
         },
         "523": {
-          "hits": 172
+          "hits": 171
         },
         "524": {
           "hits": 14,
@@ -20873,7 +20874,7 @@
           "hits": 0
         },
         "542": {
-          "hits": 172
+          "hits": 171
         },
         "544": {
           "hits": 1
@@ -20927,7 +20928,7 @@
           "hits": 1
         },
         "567": {
-          "hits": 172
+          "hits": 171
         },
         "569": {
           "hits": 0,
@@ -20952,7 +20953,7 @@
           "hits": 0
         },
         "588": {
-          "hits": 172
+          "hits": 171
         },
         "590": {
           "hits": 2
@@ -21038,7 +21039,7 @@
           "hits": 0
         },
         "633": {
-          "hits": 172
+          "hits": 171
         },
         "635": {
           "hits": 5,
@@ -21076,7 +21077,7 @@
           "hits": 2
         },
         "657": {
-          "hits": 172
+          "hits": 171
         },
         "658": {
           "hits": 15,
@@ -21189,7 +21190,7 @@
           "hits": 1
         },
         "710": {
-          "hits": 172
+          "hits": 171
         },
         "711": {
           "hits": 38
@@ -21205,7 +21206,7 @@
           "hits": 0
         },
         "716": {
-          "hits": 172
+          "hits": 171
         },
         "717": {
           "hits": 28,
@@ -21231,7 +21232,7 @@
           "hits": 28
         },
         "726": {
-          "hits": 172
+          "hits": 171
         },
         "728": {
           "hits": 29
@@ -21244,7 +21245,7 @@
           }
         },
         "735": {
-          "hits": 172
+          "hits": 171
         },
         "737": {
           "hits": 3,
@@ -21269,19 +21270,19 @@
           "hits": 0
         },
         "749": {
-          "hits": 172
+          "hits": 171
         },
         "750": {
           "hits": 149
         },
         "754": {
-          "hits": 172
+          "hits": 171
         },
         "755": {
-          "hits": 172
+          "hits": 171
         },
         "757": {
-          "hits": 172
+          "hits": 171
         },
         "758": {
           "hits": 51
@@ -21303,7 +21304,7 @@
           "hits": 51
         },
         "767": {
-          "hits": 172
+          "hits": 171
         },
         "768": {
           "hits": 51
@@ -21316,7 +21317,7 @@
           }
         },
         "777": {
-          "hits": 172
+          "hits": 171
         },
         "778": {
           "hits": 54,
@@ -21464,7 +21465,7 @@
           "hits": 54
         },
         "829": {
-          "hits": 172
+          "hits": 171
         },
         "832": {
           "hits": 3,
@@ -21504,7 +21505,7 @@
           "hits": 1
         },
         "847": {
-          "hits": 172
+          "hits": 171
         },
         "848": {
           "hits": 15
@@ -21513,13 +21514,13 @@
           "hits": 28
         },
         "859": {
-          "hits": 172
+          "hits": 171
         },
         "860": {
           "hits": 59
         },
         "869": {
-          "hits": 172
+          "hits": 171
         },
         "870": {
           "hits": 2
@@ -21541,35 +21542,35 @@
           "hits": 2
         },
         "878": {
-          "hits": 172
+          "hits": 171
         },
         "879": {
           "hits": 120
         },
         "883": {
-          "hits": 172
+          "hits": 171
         },
         "884": {
           "hits": 123
         },
         "888": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "890": {
-          "hits": 172
+          "hits": 171
         },
         "891": {
           "hits": 71
         },
         "894": {
-          "hits": 172
+          "hits": 171
         },
         "896": {
-          "hits": 172
+          "hits": 171
         },
         "897": {
           "hits": 5,
@@ -21639,7 +21640,7 @@
           "hits": 0
         },
         "924": {
-          "hits": 172
+          "hits": 171
         },
         "925": {
           "hits": 4,
@@ -21685,7 +21686,7 @@
           }
         },
         "938": {
-          "hits": 172
+          "hits": 171
         },
         "939": {
           "hits": 1,
@@ -21717,7 +21718,7 @@
           "hits": 0
         },
         "950": {
-          "hits": 172
+          "hits": 171
         },
         "951": {
           "hits": 32
@@ -21730,7 +21731,7 @@
           }
         },
         "960": {
-          "hits": 172
+          "hits": 171
         },
         "962": {
           "hits": 107,
@@ -21743,7 +21744,7 @@
           "hits": 109
         },
         "967": {
-          "hits": 172
+          "hits": 171
         },
         "968": {
           "hits": 1,
@@ -21849,7 +21850,7 @@
           "hits": 1
         },
         "1009": {
-          "hits": 172
+          "hits": 171
         },
         "1010": {
           "hits": 1
@@ -21995,7 +21996,7 @@
           "hits": 1
         },
         "1142": {
-          "hits": 172
+          "hits": 171
         },
         "1144": {
           "hits": 4
@@ -22235,7 +22236,7 @@
           "hits": 0
         },
         "1255": {
-          "hits": 172
+          "hits": 171
         },
         "1256": {
           "hits": 76
@@ -22684,7 +22685,7 @@
           "hits": 76
         },
         "1400": {
-          "hits": 172
+          "hits": 171
         },
         "1401": {
           "hits": 0
@@ -22702,7 +22703,7 @@
           "hits": 0
         },
         "1411": {
-          "hits": 172
+          "hits": 171
         },
         "1412": {
           "hits": 1,
@@ -22715,7 +22716,7 @@
           "hits": 1
         },
         "1416": {
-          "hits": 172
+          "hits": 171
         },
         "1418": {
           "hits": 2,
@@ -22744,7 +22745,7 @@
           "hits": 0
         },
         "1430": {
-          "hits": 172
+          "hits": 171
         },
         "1431": {
           "hits": 1
@@ -22777,7 +22778,7 @@
           "hits": 1
         },
         "1445": {
-          "hits": 172
+          "hits": 171
         },
         "1446": {
           "hits": 0
@@ -22839,7 +22840,7 @@
           "hits": 0
         },
         "1469": {
-          "hits": 172
+          "hits": 171
         },
         "1470": {
           "hits": 1,
@@ -22856,7 +22857,7 @@
           }
         },
         "1474": {
-          "hits": 172
+          "hits": 171
         },
         "1475": {
           "hits": 1
@@ -22872,7 +22873,7 @@
           "hits": 0
         },
         "1483": {
-          "hits": 172
+          "hits": 171
         },
         "1484": {
           "hits": 0
@@ -22885,7 +22886,7 @@
           }
         },
         "1490": {
-          "hits": 172
+          "hits": 171
         },
         "1491": {
           "hits": 0
@@ -22979,7 +22980,7 @@
           }
         },
         "1575": {
-          "hits": 1009
+          "hits": 1008
         },
         "1587": {
           "hits": 1
@@ -23094,7 +23095,7 @@
           }
         },
         "1681": {
-          "hits": 688
+          "hits": 684
         },
         "1694": {
           "hits": 2
@@ -23110,19 +23111,19 @@
           "hits": 2
         },
         "1711": {
-          "hits": 860
+          "hits": 855
         },
         "1724": {
           "hits": 0
         },
         "1727": {
-          "hits": 860
+          "hits": 855
         },
         "1740": {
           "hits": 2
         },
         "1743": {
-          "hits": 688
+          "hits": 684
         },
         "1753": {
           "hits": 0,
@@ -23911,13 +23912,13 @@
           }
         },
         "2460": {
-          "hits": 688
+          "hits": 684
         },
         "2461": {
-          "hits": 688
+          "hits": 684
         },
         "2462": {
-          "hits": 688
+          "hits": 684
         },
         "2467": {
           "hits": 2
@@ -24666,12 +24667,12 @@
         {
           "name": "BrandMark",
           "line": 128,
-          "hits": 168
+          "hits": 167
         },
         {
           "name": "App",
           "line": 157,
-          "hits": 172
+          "hits": 171
         },
         {
           "name": "(anonymous_2)",
@@ -25591,7 +25592,7 @@
         {
           "name": "(anonymous_185)",
           "line": 1574,
-          "hits": 1009
+          "hits": 1008
         },
         {
           "name": "(anonymous_186)",
@@ -25641,7 +25642,7 @@
         {
           "name": "(anonymous_195)",
           "line": 1680,
-          "hits": 688
+          "hits": 684
         },
         {
           "name": "(anonymous_196)",
@@ -25666,7 +25667,7 @@
         {
           "name": "(anonymous_200)",
           "line": 1710,
-          "hits": 860
+          "hits": 855
         },
         {
           "name": "(anonymous_201)",
@@ -25681,7 +25682,7 @@
         {
           "name": "(anonymous_203)",
           "line": 1726,
-          "hits": 860
+          "hits": 855
         },
         {
           "name": "(anonymous_204)",
@@ -25696,7 +25697,7 @@
         {
           "name": "(anonymous_206)",
           "line": 1742,
-          "hits": 688
+          "hits": 684
         },
         {
           "name": "(anonymous_207)",
@@ -26041,7 +26042,7 @@
         {
           "name": "(anonymous_275)",
           "line": 2459,
-          "hits": 688
+          "hits": 684
         },
         {
           "name": "(anonymous_276)",
@@ -30432,29 +30433,36 @@
     "packages/web/src/components/MockDialog.tsx": {
       "path": "packages/web/src/components/MockDialog.tsx",
       "lines": {
-        "total": 64,
-        "covered": 26,
-        "skipped": 38,
-        "pct": 40.63
+        "total": 62,
+        "covered": 28,
+        "skipped": 34,
+        "pct": 45.16
       },
       "functions": {
-        "total": 32,
-        "covered": 9,
-        "skipped": 23,
-        "pct": 28.13
+        "total": 35,
+        "covered": 11,
+        "skipped": 24,
+        "pct": 31.43
       },
       "branches": {
-        "total": 72,
-        "covered": 38,
+        "total": 77,
+        "covered": 43,
         "skipped": 34,
-        "pct": 52.78
+        "pct": 55.84
       },
       "lineDetails": {
-        "46": {
+        "45": {
           "hits": 1
         },
-        "59": {
+        "58": {
           "hits": 1
+        },
+        "63": {
+          "hits": 0,
+          "branches": {
+            "total": 2,
+            "taken": 1
+          }
         },
         "64": {
           "hits": 0,
@@ -30467,7 +30475,7 @@
           "hits": 0,
           "branches": {
             "total": 2,
-            "taken": 1
+            "taken": 2
           }
         },
         "66": {
@@ -30481,84 +30489,80 @@
           "hits": 0,
           "branches": {
             "total": 2,
-            "taken": 2
-          }
-        },
-        "68": {
-          "hits": 0,
-          "branches": {
-            "total": 2,
             "taken": 1
           }
         },
-        "73": {
+        "72": {
           "hits": 0
         },
-        "74": {
+        "73": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 0
           }
         },
-        "75": {
+        "74": {
           "hits": 0
         },
-        "77": {
+        "76": {
           "hits": 0
         },
-        "79": {
+        "78": {
           "hits": 0
+        },
+        "100": {
+          "hits": 169,
+          "branches": {
+            "total": 2,
+            "taken": 2
+          }
         },
         "101": {
-          "hits": 170,
+          "hits": 169,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "102": {
-          "hits": 170,
-          "branches": {
-            "total": 2,
-            "taken": 2
-          }
+          "hits": 169
         },
         "103": {
-          "hits": 170
+          "hits": 169
         },
-        "104": {
-          "hits": 170
+        "105": {
+          "hits": 169
         },
         "106": {
-          "hits": 170
-        },
-        "107": {
           "hits": 14,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
-        "108": {
+        "107": {
           "hits": 1
+        },
+        "108": {
+          "hits": 1,
+          "branches": {
+            "total": 2,
+            "taken": 1
+          }
         },
         "109": {
-          "hits": 1,
-          "branches": {
-            "total": 2,
-            "taken": 1
-          }
-        },
-        "110": {
           "hits": 1
         },
-        "111": {
+        "110": {
           "hits": 1,
           "branches": {
             "total": 2,
             "taken": 1
           }
+        },
+        "111": {
+          "hits": 1
         },
         "112": {
           "hits": 1
@@ -30569,40 +30573,40 @@
         "114": {
           "hits": 1
         },
-        "115": {
-          "hits": 1
-        },
-        "118": {
+        "117": {
           "hits": 0
         },
-        "119": {
+        "118": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 0
           }
         },
-        "120": {
+        "119": {
           "hits": 14
         },
-        "123": {
-          "hits": 170
+        "122": {
+          "hits": 169
         },
-        "124": {
+        "123": {
           "hits": 13
         },
-        "136": {
-          "hits": 170
+        "135": {
+          "hits": 169
         },
-        "137": {
+        "136": {
           "hits": 1,
           "branches": {
             "total": 2,
             "taken": 1
           }
         },
+        "139": {
+          "hits": 169
+        },
         "140": {
-          "hits": 170
+          "hits": 0
         },
         "141": {
           "hits": 0
@@ -30610,26 +30614,30 @@
         "142": {
           "hits": 0
         },
-        "143": {
-          "hits": 0
-        },
-        "145": {
+        "144": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 0
           }
         },
+        "148": {
+          "hits": 169
+        },
         "149": {
-          "hits": 170
+          "hits": 0
         },
         "150": {
           "hits": 0
         },
         "151": {
-          "hits": 0
+          "hits": 0,
+          "branches": {
+            "total": 2,
+            "taken": 0
+          }
         },
-        "152": {
+        "156": {
           "hits": 0,
           "branches": {
             "total": 2,
@@ -30643,7 +30651,7 @@
             "taken": 0
           }
         },
-        "158": {
+        "159": {
           "hits": 0,
           "branches": {
             "total": 2,
@@ -30657,7 +30665,7 @@
             "taken": 0
           }
         },
-        "161": {
+        "162": {
           "hits": 0,
           "branches": {
             "total": 2,
@@ -30665,13 +30673,9 @@
           }
         },
         "163": {
-          "hits": 0,
-          "branches": {
-            "total": 2,
-            "taken": 0
-          }
+          "hits": 0
         },
-        "164": {
+        "165": {
           "hits": 0
         },
         "166": {
@@ -30680,40 +30684,51 @@
         "167": {
           "hits": 0
         },
-        "168": {
-          "hits": 0
+        "172": {
+          "hits": 169
         },
-        "173": {
-          "hits": 170
-        },
-        "184": {
+        "183": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 1
           }
         },
-        "196": {
+        "195": {
           "hits": 0,
           "branches": {
             "total": 4,
             "taken": 3
           }
         },
-        "198": {
+        "197": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
-        "203": {
-          "hits": 0
+        "198": {
+          "hits": 31
         },
-        "204": {
-          "hits": 0
+        "199": {
+          "hits": 31,
+          "branches": {
+            "total": 2,
+            "taken": 1
+          }
+        },
+        "200": {
+          "hits": 31
         },
         "205": {
+          "hits": 0,
+          "branches": {
+            "total": 2,
+            "taken": 1
+          }
+        },
+        "207": {
           "hits": 0
         },
         "218": {
@@ -30772,245 +30787,254 @@
         "298": {
           "hits": 0
         },
-        "305": {
+        "304": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
-        "306": {
+        "310": {
+          "hits": 0
+        },
+        "311": {
+          "hits": 0
+        },
+        "312": {
+          "hits": 0
+        },
+        "323": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
-        "314": {
-          "hits": 365
-        },
-        "315": {
-          "hits": 365
-        },
-        "321": {
+        "324": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
-        "327": {
+        "330": {
+          "hits": 0,
+          "branches": {
+            "total": 3,
+            "taken": 3
+          }
+        },
+        "333": {
+          "hits": 272
+        },
+        "341": {
           "hits": 0
         },
-        "328": {
+        "342": {
           "hits": 0
         },
-        "329": {
+        "343": {
           "hits": 0
         },
-        "335": {
+        "349": {
           "hits": 0,
           "branches": {
             "total": 4,
             "taken": 3
           }
         },
-        "340": {
+        "354": {
           "hits": 0,
           "branches": {
             "total": 2,
             "taken": 1
           }
         },
-        "345": {
+        "359": {
           "hits": 0
         },
-        "350": {
-          "hits": 0
-        },
-        "351": {
-          "hits": 0
-        },
-        "352": {
-          "hits": 0,
-          "branches": {
-            "total": 2,
-            "taken": 0
-          }
-        },
-        "353": {
-          "hits": 0
-        },
-        "354": {
-          "hits": 0
-        },
-        "355": {
+        "363": {
           "hits": 0
         }
       },
       "functionDetails": [
         {
           "name": "mockToDraft",
-          "line": 58,
+          "line": 57,
           "hits": 1
         },
         {
           "name": "buildScope",
-          "line": 72,
+          "line": 71,
           "hits": 0
         },
         {
           "name": "(anonymous_2)",
-          "line": 77,
+          "line": 76,
           "hits": 0
         },
         {
           "name": "MockDialog",
-          "line": 87,
-          "hits": 170
+          "line": 86,
+          "hits": 169
         },
         {
           "name": "(anonymous_4)",
-          "line": 106,
+          "line": 105,
           "hits": 14
         },
         {
           "name": "(anonymous_5)",
-          "line": 110,
+          "line": 109,
           "hits": 1
         },
         {
           "name": "(anonymous_6)",
-          "line": 114,
+          "line": 113,
           "hits": 1
         },
         {
           "name": "(anonymous_7)",
-          "line": 120,
+          "line": 119,
           "hits": 0
         },
         {
           "name": "(anonymous_8)",
-          "line": 124,
+          "line": 123,
           "hits": 13
         },
         {
           "name": "(anonymous_9)",
-          "line": 136,
+          "line": 135,
           "hits": 1
         },
         {
           "name": "(anonymous_10)",
-          "line": 137,
+          "line": 136,
           "hits": 1
         },
         {
           "name": "(anonymous_11)",
-          "line": 140,
+          "line": 139,
           "hits": 0
         },
         {
           "name": "(anonymous_12)",
-          "line": 149,
+          "line": 148,
           "hits": 0
         },
         {
           "name": "(anonymous_13)",
-          "line": 150,
+          "line": 149,
           "hits": 0
         },
         {
           "name": "(anonymous_14)",
-          "line": 168,
+          "line": 167,
           "hits": 0
         },
         {
           "name": "(anonymous_15)",
-          "line": 202,
-          "hits": 0
+          "line": 197,
+          "hits": 31
         },
         {
           "name": "(anonymous_16)",
-          "line": 205,
-          "hits": 0
+          "line": 198,
+          "hits": 31
         },
         {
           "name": "(anonymous_17)",
-          "line": 218,
+          "line": 207,
           "hits": 0
         },
         {
           "name": "(anonymous_18)",
-          "line": 226,
+          "line": 207,
           "hits": 0
         },
         {
           "name": "(anonymous_19)",
-          "line": 244,
+          "line": 218,
           "hits": 0
         },
         {
           "name": "(anonymous_20)",
-          "line": 255,
+          "line": 226,
           "hits": 0
         },
         {
           "name": "(anonymous_21)",
-          "line": 263,
+          "line": 244,
           "hits": 0
         },
         {
           "name": "(anonymous_22)",
-          "line": 288,
+          "line": 255,
           "hits": 0
         },
         {
           "name": "(anonymous_23)",
-          "line": 298,
+          "line": 263,
           "hits": 0
         },
         {
           "name": "(anonymous_24)",
-          "line": 313,
-          "hits": 365
+          "line": 288,
+          "hits": 0
         },
         {
           "name": "(anonymous_25)",
-          "line": 326,
+          "line": 298,
           "hits": 0
         },
         {
           "name": "(anonymous_26)",
-          "line": 329,
+          "line": 309,
           "hits": 0
         },
         {
           "name": "(anonymous_27)",
-          "line": 345,
+          "line": 310,
           "hits": 0
         },
         {
           "name": "(anonymous_28)",
-          "line": 345,
-          "hits": 0
+          "line": 332,
+          "hits": 272
         },
         {
           "name": "(anonymous_29)",
-          "line": 349,
+          "line": 340,
           "hits": 0
         },
         {
           "name": "(anonymous_30)",
-          "line": 350,
+          "line": 343,
           "hits": 0
         },
         {
           "name": "(anonymous_31)",
-          "line": 355,
+          "line": 359,
+          "hits": 0
+        },
+        {
+          "name": "(anonymous_32)",
+          "line": 359,
+          "hits": 0
+        },
+        {
+          "name": "(anonymous_33)",
+          "line": 363,
+          "hits": 0
+        },
+        {
+          "name": "(anonymous_34)",
+          "line": 363,
           "hits": 0
         }
       ],
-      "sourceCode": "import { useCallback, useEffect, useMemo, useState } from 'react';\nimport type { BodySnapshot, MockRule } from '@proxybro/core';\nimport { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';\nimport { BodyViewerEditor } from '@/components/BodyViewerEditor';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport {\n  Dialog,\n  DialogContent,\n  DialogDescription,\n  DialogHeader,\n  DialogTitle\n} from '@/components/ui/dialog';\nimport { Input } from '@/components/ui/input';\nimport { Switch } from '@/components/ui/switch';\nimport type { AppMessages } from '@/i18n/messages';\nimport { cn } from '@/lib/utils';\n\nexport interface MockDraft {\n  name: string;\n  method: string;\n  urlPattern: string;\n  action: 'respond' | 'block' | 'forward';\n  status: string;\n  body: string;\n  delayMs: string;\n  forwardTo: string;\n  clients: string;\n}\n\ninterface MockDialogProps {\n  readonly open: boolean;\n  readonly onOpenChange: (open: boolean) => void;\n  readonly editingMockId?: string | null;\n  readonly initialDraft?: MockDraft | null;\n  readonly vimMode?: boolean;\n  readonly onToggleVimMode?: () => void;\n  readonly mocks: readonly MockRule[];\n  readonly messages: AppMessages;\n  readonly onCreateMock: (payload: Record<string, unknown>) => Promise<void>;\n  readonly onUpdateMock: (id: string, patch: Record<string, unknown>) => Promise<void>;\n  readonly onToggleMock: (mock: MockRule) => Promise<void>;\n  readonly onDeleteMock: (id: string) => Promise<void>;\n}\n\nconst EMPTY_MOCK: MockDraft = {\n  name: '',\n  method: 'GET',\n  urlPattern: 'https://api.example.com/v1/*',\n  action: 'respond',\n  status: '200',\n  body: '{\\n  \"ok\": true\\n}',\n  delayMs: '0',\n  forwardTo: '',\n  clients: ''\n};\n\nfunction mockToDraft(mock: MockRule): MockDraft {\n  return {\n    name: mock.name,\n    method: mock.method,\n    urlPattern: mock.urlPattern,\n    action: mock.action,\n    status: String(mock.status ?? 200),\n    body: mock.body ?? '',\n    delayMs: String(mock.delayMs ?? 0),\n    forwardTo: mock.forwardTo ?? '',\n    clients: mock.clientScope.mode === 'selected' ? mock.clientScope.clients.join(', ') : ''\n  };\n}\n\nfunction buildScope(clientsCsv: string) {\n  const trimmed = clientsCsv.trim();\n  if (!trimmed) return { mode: 'all' };\n  const clients = trimmed\n    .split(',')\n    .map((c) => c.trim())\n    .filter(Boolean);\n  return { mode: 'selected', clients };\n}\n\n/**\n * Pure Mock / Rewrite (forwardTo) / Block dialog — intentionally contains ONLY\n * mock rules (no Settings, Security, Headers, or Stream tabs) and embeds the\n * full BodyViewerEditor (Tree / Pretty / Raw / Edit + Beauty + Vim + ReJSON).\n */\nexport function MockDialog({\n  open,\n  onOpenChange,\n  editingMockId,\n  initialDraft,\n  vimMode,\n  onToggleVimMode,\n  mocks,\n  messages,\n  onCreateMock,\n  onUpdateMock,\n  onToggleMock,\n  onDeleteMock\n}: MockDialogProps) {\n  const [selectedMockId, setSelectedMockId] = useState<string | null>(editingMockId ?? null);\n  const [draft, setDraft] = useState<MockDraft>(initialDraft ?? EMPTY_MOCK);\n  const [editorSessionKey, setEditorSessionKey] = useState(0);\n  const [errorMsg, setErrorMsg] = useState<string | null>(null);\n\n  useEffect(() => {\n    if (!open) return;\n    setErrorMsg(null);\n    if (editingMockId) {\n      const target = mocks.find((m) => m.id === editingMockId);\n      if (target) {\n        setSelectedMockId(target.id);\n        setDraft(mockToDraft(target));\n        setEditorSessionKey((k) => k + 1);\n        return;\n      }\n    }\n    setSelectedMockId(null);\n    setDraft(initialDraft ?? EMPTY_MOCK);\n    setEditorSessionKey((k) => k + 1);\n  }, [open, editingMockId, initialDraft]);\n\n  const editorBodySnapshot = useMemo<BodySnapshot>(\n    () => ({\n      encoding: 'utf8',\n      content: draft.body,\n      byteLength: draft.body.length,\n      truncated: false,\n      contentType: 'application/json'\n    }),\n    // Only recreate snapshot when switching between mocks / creating new mock\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n    [editorSessionKey]\n  );\n\n  const handleEditorDraftChange = useCallback((params: { readonly body: string; readonly status: number }) => {\n    setDraft((prev) => (prev.body === params.body ? prev : { ...prev, body: params.body }));\n  }, []);\n\n  const runGuarded = async (fn: () => Promise<void>) => {\n    setErrorMsg(null);\n    try {\n      await fn();\n    } catch (err) {\n      setErrorMsg(err instanceof Error ? err.message : String(err));\n    }\n  };\n\n  const handleSave = () => {\n    void runGuarded(async () => {\n      const payload: Record<string, unknown> = {\n        name: draft.name.trim() || `${draft.method} ${draft.urlPattern}`,\n        method: draft.method,\n        urlPattern: draft.urlPattern,\n        action: draft.action,\n        clientScope: buildScope(draft.clients),\n        ...(draft.action === 'respond'\n          ? { status: Number(draft.status || 200), body: draft.body }\n          : {}),\n        ...(Number(draft.delayMs) > 0 ? { delayMs: Number(draft.delayMs) } : { delayMs: 0 }),\n        ...(draft.action === 'forward' ? { forwardTo: draft.forwardTo } : {})\n      };\n      if (selectedMockId) {\n        await onUpdateMock(selectedMockId, payload);\n      } else {\n        await onCreateMock(payload);\n        setDraft(EMPTY_MOCK);\n        setEditorSessionKey((k) => k + 1);\n      }\n    });\n  };\n\n  return (\n    <Dialog open={open} onOpenChange={onOpenChange}>\n      <DialogContent\n        data-testid=\"pure-mock-dialog\"\n        className=\"max-h-[88dvh] overflow-y-auto sm:max-w-3xl\"\n      >\n        <DialogHeader>\n          <DialogTitle>{messages.dialogMockTitle}</DialogTitle>\n          <DialogDescription>{messages.dialogMockDesc}</DialogDescription>\n        </DialogHeader>\n\n        {errorMsg && (\n          <div className=\"rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive\">\n            {messages.validationErrorPrefix}\n            {errorMsg}\n          </div>\n        )}\n\n        <div className=\"flex flex-col gap-4\">\n          {/* Mock Editor Form (New or Editing Selected Mock) */}\n          <div className=\"grid grid-cols-2 gap-2.5 rounded-md border bg-muted/30 p-3\">\n            <div className=\"col-span-2 flex items-center justify-between gap-2\">\n              <span className=\"text-xs font-semibold text-foreground\">\n                {selectedMockId ? `${messages.editMock}: ${draft.name || selectedMockId}` : messages.newMock}\n              </span>\n              {selectedMockId && (\n                <Button\n                  size=\"xs\"\n                  variant=\"ghost\"\n                  onClick={() => {\n                    setSelectedMockId(null);\n                    setDraft(EMPTY_MOCK);\n                    setEditorSessionKey((k) => k + 1);\n                  }}\n                >\n                  <PlusIcon data-icon=\"inline-start\" />\n                  {messages.newMock}\n                </Button>\n              )}\n            </div>\n\n            <label className=\"flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldMethod}</span>\n              <Input\n                value={draft.method}\n                onChange={(e) => setDraft({ ...draft, method: e.target.value })}\n              />\n            </label>\n            <label className=\"flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldAction}</span>\n              <select\n                aria-label={messages.fieldAction}\n                value={draft.action}\n                onChange={(e) =>\n                  setDraft({\n                    ...draft,\n                    action: e.target.value as 'respond' | 'block' | 'forward'\n                  })\n                }\n                className=\"h-8 rounded-lg border border-input bg-background px-2 text-sm\"\n              >\n                <option value=\"respond\">respond (mock)</option>\n                <option value=\"forward\">forward (rewrite / forwardTo)</option>\n                <option value=\"block\">block (network error)</option>\n              </select>\n            </label>\n\n            <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldPattern}</span>\n              <Input\n                value={draft.urlPattern}\n                onChange={(e) => setDraft({ ...draft, urlPattern: e.target.value })}\n              />\n            </label>\n\n            {draft.action === 'respond' && (\n              <>\n                <label className=\"flex flex-col gap-1 text-xs\">\n                  <span>{messages.fieldStatus}</span>\n                  <Input\n                    type=\"number\"\n                    value={draft.status}\n                    onChange={(e) => setDraft({ ...draft, status: e.target.value })}\n                  />\n                </label>\n                <label className=\"flex flex-col gap-1 text-xs\">\n                  <span>{messages.fieldDelay}</span>\n                  <Input\n                    type=\"number\"\n                    value={draft.delayMs}\n                    onChange={(e) => setDraft({ ...draft, delayMs: e.target.value })}\n                  />\n                </label>\n                <div className=\"col-span-2 rounded-md border bg-card p-2.5\" data-testid=\"mock-dialog-body-editor\">\n                  <BodyViewerEditor\n                    key={`mock-editor-${editorSessionKey}`}\n                    title={messages.fieldBody}\n                    body={editorBodySnapshot}\n                    editable={true}\n                    hideInlineMockBar={true}\n                    {...(vimMode !== undefined ? { vimMode } : {})}\n                    {...(onToggleVimMode ? { onToggleVimMode } : {})}\n                    defaultStatus={Number(draft.status) || 200}\n                    messages={messages}\n                    onDraftChange={handleEditorDraftChange}\n                  />\n                </div>\n              </>\n            )}\n\n            {draft.action === 'forward' && (\n              <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n                <span>{messages.fieldForwardTo}</span>\n                <Input\n                  value={draft.forwardTo}\n                  onChange={(e) => setDraft({ ...draft, forwardTo: e.target.value })}\n                  placeholder=\"https://staging.example.com/v2/\"\n                />\n              </label>\n            )}\n\n            <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldClients}</span>\n              <Input\n                value={draft.clients}\n                onChange={(e) => setDraft({ ...draft, clients: e.target.value })}\n                placeholder=\"lan:192.168.1.42, local:Chrome\"\n              />\n            </label>\n\n            <div className=\"col-span-2 flex justify-end gap-2\">\n              <Button size=\"sm\" data-testid=\"mock-dialog-save-btn\" onClick={handleSave}>\n                {selectedMockId ? <PencilIcon data-icon=\"inline-start\" /> : <PlusIcon data-icon=\"inline-start\" />}\n                {selectedMockId ? messages.updateMock : messages.addMock}\n              </Button>\n            </div>\n          </div>\n\n          {/* Configured Mocks List — click any mock item to edit it */}\n          <div className=\"flex flex-col gap-1.5\">\n            {mocks.map((m) => {\n              const active = m.id === selectedMockId;\n              return (\n                <div\n                  key={m.id}\n                  data-testid=\"mock-dialog-item\"\n                  className={cn(\n                    'flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs transition-colors',\n                    active ? 'border-primary bg-primary/5' : 'bg-card hover:bg-muted/50'\n                  )}\n                >\n                  <button\n                    type=\"button\"\n                    onClick={() => {\n                      setSelectedMockId(m.id);\n                      setDraft(mockToDraft(m));\n                      setEditorSessionKey((k) => k + 1);\n                    }}\n                    className=\"flex min-w-0 flex-1 flex-col gap-0.5 text-left\"\n                  >\n                    <div className=\"flex items-center gap-1.5\">\n                      <Badge variant=\"secondary\" className=\"font-mono text-[11px]\">\n                        {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLOCK' : m.status}\n                      </Badge>\n                      <span className=\"truncate font-mono font-medium\">{m.urlPattern}</span>\n                    </div>\n                    <span className=\"text-muted-foreground tabular-nums\">\n                      {m.clientScope.mode === 'all' ? messages.allClients : m.clientScope.clients.join(', ')} ·{' '}\n                      {m.hitCount} {messages.hits}\n                    </span>\n                  </button>\n                  <div className=\"flex items-center gap-2\">\n                    <Switch checked={m.enabled} onCheckedChange={() => void runGuarded(() => onToggleMock(m))} />\n                    <Button\n                      size=\"icon-xs\"\n                      variant=\"ghost\"\n                      onClick={() =>\n                        void runGuarded(async () => {\n                          await onDeleteMock(m.id);\n                          if (selectedMockId === m.id) {\n                            setSelectedMockId(null);\n                            setDraft(EMPTY_MOCK);\n                            setEditorSessionKey((k) => k + 1);\n                          }\n                        })\n                      }\n                    >\n                      <Trash2Icon />\n                    </Button>\n                  </div>\n                </div>\n              );\n            })}\n          </div>\n        </div>\n      </DialogContent>\n    </Dialog>\n  );\n}\n"
+      "sourceCode": "import { useCallback, useEffect, useMemo, useState } from 'react';\nimport type { BodySnapshot, MockRule } from '@proxybro/core';\nimport { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';\nimport { BodyViewerEditor } from '@/components/BodyViewerEditor';\nimport { Badge } from '@/components/ui/badge';\nimport { Button } from '@/components/ui/button';\nimport {\n  Dialog,\n  DialogContent,\n  DialogDescription,\n  DialogHeader,\n  DialogTitle\n} from '@/components/ui/dialog';\nimport { Input } from '@/components/ui/input';\nimport { Switch } from '@/components/ui/switch';\nimport type { AppMessages } from '@/i18n/messages';\n\nexport interface MockDraft {\n  name: string;\n  method: string;\n  urlPattern: string;\n  action: 'respond' | 'block' | 'forward';\n  status: string;\n  body: string;\n  delayMs: string;\n  forwardTo: string;\n  clients: string;\n}\n\ninterface MockDialogProps {\n  readonly open: boolean;\n  readonly onOpenChange: (open: boolean) => void;\n  readonly editingMockId?: string | null;\n  readonly initialDraft?: MockDraft | null;\n  readonly vimMode?: boolean;\n  readonly onToggleVimMode?: () => void;\n  readonly mocks: readonly MockRule[];\n  readonly messages: AppMessages;\n  readonly onCreateMock: (payload: Record<string, unknown>) => Promise<void>;\n  readonly onUpdateMock: (id: string, patch: Record<string, unknown>) => Promise<void>;\n  readonly onToggleMock: (mock: MockRule) => Promise<void>;\n  readonly onDeleteMock: (id: string) => Promise<void>;\n}\n\nconst EMPTY_MOCK: MockDraft = {\n  name: '',\n  method: 'GET',\n  urlPattern: 'https://api.example.com/v1/*',\n  action: 'respond',\n  status: '200',\n  body: '{\\n  \"ok\": true\\n}',\n  delayMs: '0',\n  forwardTo: '',\n  clients: ''\n};\n\nfunction mockToDraft(mock: MockRule): MockDraft {\n  return {\n    name: mock.name,\n    method: mock.method,\n    urlPattern: mock.urlPattern,\n    action: mock.action,\n    status: String(mock.status ?? 200),\n    body: mock.body ?? '',\n    delayMs: String(mock.delayMs ?? 0),\n    forwardTo: mock.forwardTo ?? '',\n    clients: mock.clientScope.mode === 'selected' ? mock.clientScope.clients.join(', ') : ''\n  };\n}\n\nfunction buildScope(clientsCsv: string) {\n  const trimmed = clientsCsv.trim();\n  if (!trimmed) return { mode: 'all' };\n  const clients = trimmed\n    .split(',')\n    .map((c) => c.trim())\n    .filter(Boolean);\n  return { mode: 'selected', clients };\n}\n\n/**\n * Pure Mock / Rewrite (forwardTo) / Block dialog — intentionally contains ONLY\n * mock rules (no Settings, Security, Headers, or Stream tabs) and embeds the\n * full BodyViewerEditor (Tree / Pretty / Raw / Edit + Beauty + Vim + ReJSON).\n */\nexport function MockDialog({\n  open,\n  onOpenChange,\n  editingMockId,\n  initialDraft,\n  vimMode,\n  onToggleVimMode,\n  mocks,\n  messages,\n  onCreateMock,\n  onUpdateMock,\n  onToggleMock,\n  onDeleteMock\n}: MockDialogProps) {\n  const [selectedMockId, setSelectedMockId] = useState<string | null>(editingMockId ?? null);\n  const [draft, setDraft] = useState<MockDraft>(initialDraft ?? EMPTY_MOCK);\n  const [editorSessionKey, setEditorSessionKey] = useState(0);\n  const [errorMsg, setErrorMsg] = useState<string | null>(null);\n\n  useEffect(() => {\n    if (!open) return;\n    setErrorMsg(null);\n    if (editingMockId) {\n      const target = mocks.find((m) => m.id === editingMockId);\n      if (target) {\n        setSelectedMockId(target.id);\n        setDraft(mockToDraft(target));\n        setEditorSessionKey((k) => k + 1);\n        return;\n      }\n    }\n    setSelectedMockId(null);\n    setDraft(initialDraft ?? EMPTY_MOCK);\n    setEditorSessionKey((k) => k + 1);\n  }, [open, editingMockId, initialDraft]);\n\n  const editorBodySnapshot = useMemo<BodySnapshot>(\n    () => ({\n      encoding: 'utf8',\n      content: draft.body,\n      byteLength: draft.body.length,\n      truncated: false,\n      contentType: 'application/json'\n    }),\n    // Only recreate snapshot when switching between mocks / creating new mock\n    // eslint-disable-next-line react-hooks/exhaustive-deps\n    [editorSessionKey]\n  );\n\n  const handleEditorDraftChange = useCallback((params: { readonly body: string; readonly status: number }) => {\n    setDraft((prev) => (prev.body === params.body ? prev : { ...prev, body: params.body }));\n  }, []);\n\n  const runGuarded = async (fn: () => Promise<void>) => {\n    setErrorMsg(null);\n    try {\n      await fn();\n    } catch (err) {\n      setErrorMsg(err instanceof Error ? err.message : String(err));\n    }\n  };\n\n  const handleSave = () => {\n    void runGuarded(async () => {\n      const payload: Record<string, unknown> = {\n        name: draft.name.trim() || `${draft.method} ${draft.urlPattern}`,\n        method: draft.method,\n        urlPattern: draft.urlPattern,\n        action: draft.action,\n        clientScope: buildScope(draft.clients),\n        ...(draft.action === 'respond'\n          ? { status: Number(draft.status || 200), body: draft.body }\n          : {}),\n        ...(Number(draft.delayMs) > 0 ? { delayMs: Number(draft.delayMs) } : { delayMs: 0 }),\n        ...(draft.action === 'forward' ? { forwardTo: draft.forwardTo } : {})\n      };\n      if (selectedMockId) {\n        await onUpdateMock(selectedMockId, payload);\n      } else {\n        await onCreateMock(payload);\n        setDraft(EMPTY_MOCK);\n        setEditorSessionKey((k) => k + 1);\n      }\n    });\n  };\n\n  return (\n    <Dialog open={open} onOpenChange={onOpenChange}>\n      <DialogContent\n        data-testid=\"pure-mock-dialog\"\n        className=\"max-h-[88dvh] overflow-y-auto sm:max-w-3xl\"\n      >\n        <DialogHeader>\n          <DialogTitle>{messages.dialogMockTitle}</DialogTitle>\n          <DialogDescription>{messages.dialogMockDesc}</DialogDescription>\n        </DialogHeader>\n\n        {errorMsg && (\n          <div className=\"rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive\">\n            {messages.validationErrorPrefix}\n            {errorMsg}\n          </div>\n        )}\n\n        <div className=\"flex flex-col gap-4\">\n          {/* Focused Mock Editor Form (Single primary action at bottom: Update Mock when editing, Add Mock when creating) */}\n          <div className=\"grid grid-cols-2 gap-2.5 rounded-md border bg-muted/30 p-3\">\n            <div className=\"col-span-2 flex items-center justify-between gap-2\">\n              <span className=\"truncate text-xs font-semibold text-foreground\">\n                {selectedMockId ? `${messages.editMock}: ${draft.name || selectedMockId}` : messages.newMock}\n              </span>\n              {selectedMockId && (() => {\n                const currentMock = mocks.find((m) => m.id === selectedMockId);\n                if (!currentMock) return null;\n                return (\n                  <div className=\"flex items-center gap-2\">\n                    <Switch\n                      size=\"sm\"\n                      data-testid=\"mock-dialog-active-toggle\"\n                      aria-label={`Toggle ${currentMock.name || currentMock.urlPattern}`}\n                      checked={currentMock.enabled}\n                      onCheckedChange={() => void runGuarded(() => onToggleMock(currentMock))}\n                    />\n                  </div>\n                );\n              })()}\n            </div>\n\n            <label className=\"flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldMethod}</span>\n              <Input\n                value={draft.method}\n                onChange={(e) => setDraft({ ...draft, method: e.target.value })}\n              />\n            </label>\n            <label className=\"flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldAction}</span>\n              <select\n                aria-label={messages.fieldAction}\n                value={draft.action}\n                onChange={(e) =>\n                  setDraft({\n                    ...draft,\n                    action: e.target.value as 'respond' | 'block' | 'forward'\n                  })\n                }\n                className=\"h-8 rounded-lg border border-input bg-background px-2 text-sm\"\n              >\n                <option value=\"respond\">respond (mock)</option>\n                <option value=\"forward\">forward (rewrite / forwardTo)</option>\n                <option value=\"block\">block (network error)</option>\n              </select>\n            </label>\n\n            <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldPattern}</span>\n              <Input\n                value={draft.urlPattern}\n                onChange={(e) => setDraft({ ...draft, urlPattern: e.target.value })}\n              />\n            </label>\n\n            {draft.action === 'respond' && (\n              <>\n                <label className=\"flex flex-col gap-1 text-xs\">\n                  <span>{messages.fieldStatus}</span>\n                  <Input\n                    type=\"number\"\n                    value={draft.status}\n                    onChange={(e) => setDraft({ ...draft, status: e.target.value })}\n                  />\n                </label>\n                <label className=\"flex flex-col gap-1 text-xs\">\n                  <span>{messages.fieldDelay}</span>\n                  <Input\n                    type=\"number\"\n                    value={draft.delayMs}\n                    onChange={(e) => setDraft({ ...draft, delayMs: e.target.value })}\n                  />\n                </label>\n                <div className=\"col-span-2 rounded-md border bg-card p-2.5\" data-testid=\"mock-dialog-body-editor\">\n                  <BodyViewerEditor\n                    key={`mock-editor-${editorSessionKey}`}\n                    title={messages.fieldBody}\n                    body={editorBodySnapshot}\n                    editable={true}\n                    hideInlineMockBar={true}\n                    {...(vimMode !== undefined ? { vimMode } : {})}\n                    {...(onToggleVimMode ? { onToggleVimMode } : {})}\n                    defaultStatus={Number(draft.status) || 200}\n                    messages={messages}\n                    onDraftChange={handleEditorDraftChange}\n                  />\n                </div>\n              </>\n            )}\n\n            {draft.action === 'forward' && (\n              <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n                <span>{messages.fieldForwardTo}</span>\n                <Input\n                  value={draft.forwardTo}\n                  onChange={(e) => setDraft({ ...draft, forwardTo: e.target.value })}\n                  placeholder=\"https://staging.example.com/v2/\"\n                />\n              </label>\n            )}\n\n            <label className=\"col-span-2 flex flex-col gap-1 text-xs\">\n              <span>{messages.fieldClients}</span>\n              <Input\n                value={draft.clients}\n                onChange={(e) => setDraft({ ...draft, clients: e.target.value })}\n                placeholder=\"lan:192.168.1.42, local:Chrome\"\n              />\n            </label>\n\n            <div className=\"col-span-2 flex items-center justify-between gap-2 pt-1\">\n              {selectedMockId ? (\n                <Button\n                  size=\"sm\"\n                  variant=\"destructive\"\n                  data-testid=\"mock-dialog-delete-btn\"\n                  onClick={() =>\n                    void runGuarded(async () => {\n                      await onDeleteMock(selectedMockId);\n                      onOpenChange(false);\n                    })\n                  }\n                >\n                  <Trash2Icon data-icon=\"inline-start\" />\n                  {messages.actionDelete}\n                </Button>\n              ) : (\n                <span />\n              )}\n              <Button size=\"sm\" data-testid=\"mock-dialog-save-btn\" onClick={handleSave}>\n                {selectedMockId ? <PencilIcon data-icon=\"inline-start\" /> : <PlusIcon data-icon=\"inline-start\" />}\n                {selectedMockId ? messages.updateMock : messages.addMock}\n              </Button>\n            </div>\n          </div>\n\n          {/* Configured Mocks List — only shown when opened from the Mocks overview (not cluttering single-item Detail view) */}\n          {!selectedMockId && mocks.length > 0 && (\n            <div className=\"flex flex-col gap-1.5\">\n              {mocks.map((m) => (\n                <div\n                  key={m.id}\n                  data-testid=\"mock-dialog-item\"\n                  className=\"flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted/50\"\n                >\n                  <button\n                    type=\"button\"\n                    onClick={() => {\n                      setSelectedMockId(m.id);\n                      setDraft(mockToDraft(m));\n                      setEditorSessionKey((k) => k + 1);\n                    }}\n                    className=\"flex min-w-0 flex-1 flex-col gap-0.5 text-left\"\n                  >\n                    <div className=\"flex items-center gap-1.5\">\n                      <Badge variant=\"secondary\" className=\"font-mono text-[11px]\">\n                        {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLOCK' : m.status}\n                      </Badge>\n                      <span className=\"truncate font-mono font-medium\">{m.urlPattern}</span>\n                    </div>\n                    <span className=\"text-muted-foreground tabular-nums\">\n                      {m.clientScope.mode === 'all' ? messages.allClients : m.clientScope.clients.join(', ')} ·{' '}\n                      {m.hitCount} {messages.hits}\n                    </span>\n                  </button>\n                  <div className=\"flex items-center gap-2\">\n                    <Switch checked={m.enabled} onCheckedChange={() => void runGuarded(() => onToggleMock(m))} />\n                    <Button\n                      size=\"icon-xs\"\n                      variant=\"ghost\"\n                      onClick={() => void runGuarded(() => onDeleteMock(m.id))}\n                    >\n                      <Trash2Icon />\n                    </Button>\n                  </div>\n                </div>\n              ))}\n            </div>\n          )}\n        </div>\n      </DialogContent>\n    </Dialog>\n  );\n}\n"
     },
     "packages/web/src/components/PasskeyDialogs.tsx": {
       "path": "packages/web/src/components/PasskeyDialogs.tsx",
@@ -31034,13 +31058,13 @@
       },
       "lineDetails": {
         "32": {
-          "hits": 171
+          "hits": 170
         },
         "33": {
-          "hits": 171
+          "hits": 170
         },
         "35": {
-          "hits": 171,
+          "hits": 170,
           "branches": {
             "total": 2,
             "taken": 2
@@ -31123,16 +31147,16 @@
           }
         },
         "126": {
-          "hits": 172
+          "hits": 171
         },
         "127": {
-          "hits": 172
+          "hits": 171
         },
         "128": {
-          "hits": 172
+          "hits": 171
         },
         "130": {
-          "hits": 172
+          "hits": 171
         },
         "141": {
           "hits": 0,
@@ -31295,44 +31319,44 @@
           }
         },
         "279": {
-          "hits": 171
+          "hits": 170
         },
         "280": {
-          "hits": 171
+          "hits": 170
         },
         "282": {
-          "hits": 171,
+          "hits": 170,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "284": {
-          "hits": 171
+          "hits": 170
         },
         "285": {
-          "hits": 171,
+          "hits": 170,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "286": {
-          "hits": 171,
+          "hits": 170,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "287": {
-          "hits": 171,
+          "hits": 170,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "289": {
-          "hits": 171
+          "hits": 170
         },
         "290": {
           "hits": 0,
@@ -31375,7 +31399,7 @@
         {
           "name": "HostPasskeyApprovalDialog",
           "line": 25,
-          "hits": 171
+          "hits": 170
         },
         {
           "name": "(anonymous_1)",
@@ -31400,7 +31424,7 @@
         {
           "name": "RemotePairingDialog",
           "line": 116,
-          "hits": 172
+          "hits": 171
         },
         {
           "name": "(anonymous_6)",
@@ -31425,7 +31449,7 @@
         {
           "name": "WritePasskeyPromptDialog",
           "line": 270,
-          "hits": 171
+          "hits": 170
         },
         {
           "name": "(anonymous_11)",
@@ -31532,33 +31556,33 @@
           }
         },
         "116": {
-          "hits": 172
+          "hits": 171
         },
         "117": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "118": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "119": {
-          "hits": 172
+          "hits": 171
         },
         "120": {
-          "hits": 172
+          "hits": 171
         },
         "121": {
-          "hits": 172
+          "hits": 171
         },
         "123": {
-          "hits": 172
+          "hits": 171
         },
         "124": {
           "hits": 21,
@@ -31595,13 +31619,13 @@
           }
         },
         "133": {
-          "hits": 172
+          "hits": 171
         },
         "134": {
           "hits": 13
         },
         "137": {
-          "hits": 172
+          "hits": 171
         },
         "138": {
           "hits": 1,
@@ -31651,14 +31675,14 @@
           "hits": 1
         },
         "152": {
-          "hits": 172,
+          "hits": 171,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "153": {
-          "hits": 127
+          "hits": 126
         },
         "160": {
           "hits": 45
@@ -31677,7 +31701,7 @@
           }
         },
         "165": {
-          "hits": 172
+          "hits": 171
         },
         "171": {
           "hits": 0,
@@ -32020,7 +32044,7 @@
         {
           "name": "RecordInspector",
           "line": 100,
-          "hits": 172
+          "hits": 171
         },
         {
           "name": "(anonymous_5)",
@@ -32178,85 +32202,85 @@
           }
         },
         "154": {
-          "hits": 181
+          "hits": 180
         },
         "155": {
-          "hits": 181
+          "hits": 180
         },
         "156": {
-          "hits": 181
+          "hits": 180
         },
         "157": {
-          "hits": 181
+          "hits": 180
         },
         "158": {
-          "hits": 181
+          "hits": 180
         },
         "159": {
-          "hits": 181
+          "hits": 180
         },
         "160": {
-          "hits": 181
+          "hits": 180
         },
         "161": {
-          "hits": 181
+          "hits": 180
         },
         "162": {
-          "hits": 181
+          "hits": 180
         },
         "163": {
-          "hits": 181
+          "hits": 180
         },
         "164": {
-          "hits": 181
+          "hits": 180
         },
         "165": {
-          "hits": 181
+          "hits": 180
         },
         "166": {
-          "hits": 181
+          "hits": 180
         },
         "167": {
-          "hits": 181
+          "hits": 180
         },
         "169": {
-          "hits": 181
+          "hits": 180
         },
         "170": {
-          "hits": 181
+          "hits": 180
         },
         "171": {
-          "hits": 181
+          "hits": 180
         },
         "172": {
-          "hits": 181
+          "hits": 180
         },
         "174": {
-          "hits": 181
+          "hits": 180
         },
         "175": {
-          "hits": 181
+          "hits": 180
         },
         "176": {
-          "hits": 181
+          "hits": 180
         },
         "177": {
-          "hits": 181
+          "hits": 180
         },
         "179": {
-          "hits": 181
+          "hits": 180
         },
         "180": {
           "hits": 13
         },
         "183": {
-          "hits": 181
+          "hits": 180
         },
         "184": {
           "hits": 13
         },
         "187": {
-          "hits": 181
+          "hits": 180
         },
         "188": {
           "hits": 1
@@ -32291,7 +32315,7 @@
           "hits": 0
         },
         "200": {
-          "hits": 181
+          "hits": 180
         },
         "201": {
           "hits": 21,
@@ -32301,7 +32325,7 @@
           }
         },
         "204": {
-          "hits": 181
+          "hits": 180
         },
         "205": {
           "hits": 4
@@ -32320,7 +32344,7 @@
           }
         },
         "213": {
-          "hits": 181
+          "hits": 180
         },
         "221": {
           "hits": 0,
@@ -32544,7 +32568,7 @@
           "hits": 1
         },
         "569": {
-          "hits": 543
+          "hits": 540
         },
         "572": {
           "hits": 0,
@@ -32648,7 +32672,7 @@
           }
         },
         "741": {
-          "hits": 1062
+          "hits": 1061
         },
         "742": {
           "hits": 0,
@@ -32701,10 +32725,10 @@
           "hits": 1
         },
         "819": {
-          "hits": 191
+          "hits": 190
         },
         "820": {
-          "hits": 191
+          "hits": 190
         },
         "831": {
           "hits": 0
@@ -32807,14 +32831,14 @@
           }
         },
         "930": {
-          "hits": 181,
+          "hits": 180,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "931": {
-          "hits": 181
+          "hits": 180
         },
         "947": {
           "hits": 0
@@ -32910,7 +32934,7 @@
         {
           "name": "RuleDrawer",
           "line": 106,
-          "hits": 181
+          "hits": 180
         },
         {
           "name": "(anonymous_3)",
@@ -33120,7 +33144,7 @@
         {
           "name": "(anonymous_44)",
           "line": 568,
-          "hits": 543
+          "hits": 540
         },
         {
           "name": "(anonymous_45)",
@@ -33190,7 +33214,7 @@
         {
           "name": "(anonymous_58)",
           "line": 740,
-          "hits": 1062
+          "hits": 1061
         },
         {
           "name": "(anonymous_59)",
@@ -33220,7 +33244,7 @@
         {
           "name": "(anonymous_64)",
           "line": 818,
-          "hits": 191
+          "hits": 190
         },
         {
           "name": "(anonymous_65)",
@@ -33260,7 +33284,7 @@
         {
           "name": "(anonymous_72)",
           "line": 929,
-          "hits": 181
+          "hits": 180
         },
         {
           "name": "(anonymous_73)",
@@ -33468,29 +33492,29 @@
           }
         },
         "70": {
-          "hits": 184
+          "hits": 183
         },
         "71": {
-          "hits": 184
+          "hits": 183
         },
         "72": {
-          "hits": 184
+          "hits": 183
         },
         "73": {
-          "hits": 184
+          "hits": 183
         },
         "75": {
-          "hits": 184
+          "hits": 183
         },
         "76": {
-          "hits": 170,
+          "hits": 169,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "77": {
-          "hits": 14
+          "hits": 13
         },
         "79": {
           "hits": 715
@@ -33561,7 +33585,7 @@
           }
         },
         "100": {
-          "hits": 170
+          "hits": 169
         },
         "101": {
           "hits": 535
@@ -33619,7 +33643,7 @@
           "hits": 535
         },
         "137": {
-          "hits": 184
+          "hits": 183
         },
         "138": {
           "hits": 27,
@@ -33661,44 +33685,44 @@
           "hits": 0
         },
         "151": {
-          "hits": 184,
+          "hits": 183,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "152": {
-          "hits": 184,
+          "hits": 183,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "153": {
-          "hits": 184
+          "hits": 183
         },
         "154": {
-          "hits": 184,
+          "hits": 183,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "155": {
-          "hits": 184,
+          "hits": 183,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "157": {
-          "hits": 184
+          "hits": 183
         },
         "158": {
           "hits": 4
         },
         "160": {
-          "hits": 184
+          "hits": 183
         },
         "161": {
           "hits": 1232,
@@ -33708,7 +33732,7 @@
           }
         },
         "163": {
-          "hits": 184
+          "hits": 183
         },
         "164": {
           "hits": 4,
@@ -33773,7 +33797,7 @@
           "hits": 4
         },
         "183": {
-          "hits": 184,
+          "hits": 183,
           "branches": {
             "total": 1,
             "taken": 1
@@ -33805,7 +33829,7 @@
           "hits": 3
         },
         "193": {
-          "hits": 184
+          "hits": 183
         },
         "194": {
           "hits": 0,
@@ -33821,7 +33845,7 @@
           "hits": 0
         },
         "199": {
-          "hits": 184
+          "hits": 183
         },
         "200": {
           "hits": 7
@@ -33854,7 +33878,7 @@
           "hits": 7
         },
         "208": {
-          "hits": 184
+          "hits": 183
         },
         "209": {
           "hits": 2,
@@ -33873,7 +33897,7 @@
           "hits": 2
         },
         "215": {
-          "hits": 184
+          "hits": 183
         },
         "216": {
           "hits": 2,
@@ -33893,7 +33917,7 @@
           }
         },
         "221": {
-          "hits": 184
+          "hits": 183
         },
         "222": {
           "hits": 2,
@@ -33941,10 +33965,10 @@
           "hits": 2
         },
         "238": {
-          "hits": 184
+          "hits": 183
         },
         "239": {
-          "hits": 184
+          "hits": 183
         },
         "240": {
           "hits": 1,
@@ -34007,7 +34031,7 @@
           "hits": 1
         },
         "260": {
-          "hits": 184
+          "hits": 183
         },
         "261": {
           "hits": 16
@@ -34059,20 +34083,20 @@
           "hits": 16
         },
         "280": {
-          "hits": 184
+          "hits": 183
         },
         "281": {
-          "hits": 175,
+          "hits": 174,
           "branches": {
             "total": 2,
             "taken": 1
           }
         },
         "286": {
-          "hits": 175
+          "hits": 174
         },
         "287": {
-          "hits": 175
+          "hits": 174
         },
         "288": {
           "hits": 555,
@@ -34097,10 +34121,10 @@
           "hits": 547
         },
         "299": {
-          "hits": 175
+          "hits": 174
         },
         "302": {
-          "hits": 184
+          "hits": 183
         },
         "303": {
           "hits": 38,
@@ -34139,7 +34163,7 @@
           "hits": 26
         },
         "315": {
-          "hits": 184
+          "hits": 183
         },
         "316": {
           "hits": 87,
@@ -34165,10 +34189,10 @@
           "hits": 57
         },
         "326": {
-          "hits": 184
+          "hits": 183
         },
         "328": {
-          "hits": 184
+          "hits": 183
         },
         "339": {
           "hits": 0,
@@ -34362,7 +34386,7 @@
           "hits": 0
         },
         "490": {
-          "hits": 552
+          "hits": 549
         },
         "498": {
           "hits": 0,
@@ -34475,12 +34499,12 @@
         {
           "name": "TimelineOverview",
           "line": 55,
-          "hits": 184
+          "hits": 183
         },
         {
           "name": "(anonymous_3)",
           "line": 75,
-          "hits": 170
+          "hits": 169
         },
         {
           "name": "(anonymous_4)",
@@ -34585,7 +34609,7 @@
         {
           "name": "(anonymous_24)",
           "line": 280,
-          "hits": 175
+          "hits": 174
         },
         {
           "name": "(anonymous_25)",
@@ -34650,7 +34674,7 @@
         {
           "name": "(anonymous_37)",
           "line": 489,
-          "hits": 552
+          "hits": 549
         },
         {
           "name": "(anonymous_38)",
@@ -34946,40 +34970,40 @@
           }
         },
         "192": {
-          "hits": 179
+          "hits": 178
         },
         "193": {
-          "hits": 179
+          "hits": 178
         },
         "194": {
-          "hits": 179
+          "hits": 178
         },
         "195": {
-          "hits": 179
+          "hits": 178
         },
         "196": {
-          "hits": 179
+          "hits": 178
         },
         "197": {
-          "hits": 179
+          "hits": 178
         },
         "198": {
-          "hits": 179
+          "hits": 178
         },
         "199": {
-          "hits": 179
+          "hits": 178
         },
         "200": {
-          "hits": 179
+          "hits": 178
         },
         "201": {
-          "hits": 179
+          "hits": 178
         },
         "203": {
-          "hits": 179
+          "hits": 178
         },
         "204": {
-          "hits": 179
+          "hits": 178
         },
         "205": {
           "hits": 18,
@@ -35008,7 +35032,7 @@
           }
         },
         "219": {
-          "hits": 179
+          "hits": 178
         },
         "220": {
           "hits": 12
@@ -35050,7 +35074,7 @@
           "hits": 0
         },
         "233": {
-          "hits": 179
+          "hits": 178
         },
         "234": {
           "hits": 14,
@@ -35098,10 +35122,10 @@
           "hits": 2
         },
         "251": {
-          "hits": 179
+          "hits": 178
         },
         "253": {
-          "hits": 179
+          "hits": 178
         },
         "254": {
           "hits": 18
@@ -35117,7 +35141,7 @@
           "hits": 18
         },
         "260": {
-          "hits": 179
+          "hits": 178
         },
         "261": {
           "hits": 157,
@@ -35130,7 +35154,7 @@
           "hits": 18
         },
         "265": {
-          "hits": 179
+          "hits": 178
         },
         "266": {
           "hits": 2
@@ -35159,7 +35183,7 @@
           "hits": 2
         },
         "276": {
-          "hits": 179
+          "hits": 178
         },
         "277": {
           "hits": 1
@@ -35190,7 +35214,7 @@
           "hits": 1
         },
         "288": {
-          "hits": 179
+          "hits": 178
         },
         "289": {
           "hits": 1,
@@ -35228,7 +35252,7 @@
           "hits": 1
         },
         "301": {
-          "hits": 179
+          "hits": 178
         },
         "302": {
           "hits": 1
@@ -35291,7 +35315,7 @@
           "hits": 1
         },
         "324": {
-          "hits": 179
+          "hits": 178
         },
         "325": {
           "hits": 0
@@ -35304,28 +35328,28 @@
           }
         },
         "330": {
-          "hits": 179
+          "hits": 178
         },
         "331": {
-          "hits": 179
+          "hits": 178
         },
         "332": {
-          "hits": 179
+          "hits": 178
         },
         "333": {
-          "hits": 179
+          "hits": 178
         },
         "335": {
-          "hits": 179
+          "hits": 178
         },
         "336": {
-          "hits": 179
+          "hits": 178
         },
         "337": {
-          "hits": 179
+          "hits": 178
         },
         "339": {
-          "hits": 179
+          "hits": 178
         },
         "340": {
           "hits": 59,
@@ -35364,7 +35388,7 @@
           "hits": 52
         },
         "352": {
-          "hits": 179
+          "hits": 178
         },
         "353": {
           "hits": 59,
@@ -35474,7 +35498,7 @@
           "hits": 1
         },
         "386": {
-          "hits": 179
+          "hits": 178
         },
         "387": {
           "hits": 59,
@@ -35529,14 +35553,14 @@
           "hits": 52
         },
         "403": {
-          "hits": 179,
+          "hits": 178,
           "branches": {
             "total": 2,
             "taken": 2
           }
         },
         "404": {
-          "hits": 16
+          "hits": 15
         },
         "412": {
           "hits": 163
@@ -36639,7 +36663,7 @@
         {
           "name": "TrafficTable",
           "line": 176,
-          "hits": 179
+          "hits": 178
         },
         {
           "name": "(anonymous_10)",
@@ -39490,14 +39514,14 @@
       },
       "lineDetails": {
         "5": {
-          "hits": 26505
+          "hits": 26046
         }
       },
       "functionDetails": [
         {
           "name": "cn",
           "line": 4,
-          "hits": 26505
+          "hits": 26046
         }
       ],
       "sourceCode": "import { clsx, type ClassValue } from 'clsx';\nimport { twMerge } from 'tailwind-merge';\n\nexport function cn(...inputs: ClassValue[]): string {\n  return twMerge(clsx(inputs));\n}\n"
@@ -61960,13 +61984,1330 @@
           }
         }
       }
+    },
+    {
+      "commit": {
+        "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+        "shortSha": "85539b8",
+        "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+        "author": "Yongjhih Chen",
+        "date": "2026-12-23T09:31:49.000Z",
+        "branch": "main",
+        "tag": "v0.1.0"
+      },
+      "summary": {
+        "lines": {
+          "total": 6741,
+          "covered": 4251,
+          "skipped": 2490,
+          "pct": 63.06
+        },
+        "functions": {
+          "total": 1296,
+          "covered": 777,
+          "skipped": 519,
+          "pct": 59.95
+        },
+        "branches": {
+          "total": 6603,
+          "covered": 3397,
+          "skipped": 3206,
+          "pct": 51.45
+        }
+      },
+      "folderSummaries": {
+        "": {
+          "lines": {
+            "total": 6741,
+            "covered": 4251,
+            "skipped": 2490,
+            "pct": 63.06
+          },
+          "functions": {
+            "total": 1296,
+            "covered": 777,
+            "skipped": 519,
+            "pct": 59.95
+          },
+          "branches": {
+            "total": 6603,
+            "covered": 3397,
+            "skipped": 3206,
+            "pct": 51.45
+          }
+        },
+        "packages": {
+          "lines": {
+            "total": 6741,
+            "covered": 4251,
+            "skipped": 2490,
+            "pct": 63.06
+          },
+          "functions": {
+            "total": 1296,
+            "covered": 777,
+            "skipped": 519,
+            "pct": 59.95
+          },
+          "branches": {
+            "total": 6603,
+            "covered": 3397,
+            "skipped": 3206,
+            "pct": 51.45
+          }
+        },
+        "packages/cli": {
+          "lines": {
+            "total": 302,
+            "covered": 130,
+            "skipped": 172,
+            "pct": 43.05
+          },
+          "functions": {
+            "total": 20,
+            "covered": 7,
+            "skipped": 13,
+            "pct": 35
+          },
+          "branches": {
+            "total": 314,
+            "covered": 101,
+            "skipped": 213,
+            "pct": 32.17
+          }
+        },
+        "packages/cli/src": {
+          "lines": {
+            "total": 302,
+            "covered": 130,
+            "skipped": 172,
+            "pct": 43.05
+          },
+          "functions": {
+            "total": 20,
+            "covered": 7,
+            "skipped": 13,
+            "pct": 35
+          },
+          "branches": {
+            "total": 314,
+            "covered": 101,
+            "skipped": 213,
+            "pct": 32.17
+          }
+        },
+        "packages/client": {
+          "lines": {
+            "total": 110,
+            "covered": 0,
+            "skipped": 110,
+            "pct": 0
+          },
+          "functions": {
+            "total": 59,
+            "covered": 0,
+            "skipped": 59,
+            "pct": 0
+          },
+          "branches": {
+            "total": 88,
+            "covered": 0,
+            "skipped": 88,
+            "pct": 0
+          }
+        },
+        "packages/client/src": {
+          "lines": {
+            "total": 110,
+            "covered": 0,
+            "skipped": 110,
+            "pct": 0
+          },
+          "functions": {
+            "total": 59,
+            "covered": 0,
+            "skipped": 59,
+            "pct": 0
+          },
+          "branches": {
+            "total": 88,
+            "covered": 0,
+            "skipped": 88,
+            "pct": 0
+          }
+        },
+        "packages/core": {
+          "lines": {
+            "total": 894,
+            "covered": 703,
+            "skipped": 191,
+            "pct": 78.64
+          },
+          "functions": {
+            "total": 104,
+            "covered": 92,
+            "skipped": 12,
+            "pct": 88.46
+          },
+          "branches": {
+            "total": 1033,
+            "covered": 571,
+            "skipped": 462,
+            "pct": 55.28
+          }
+        },
+        "packages/core/src": {
+          "lines": {
+            "total": 894,
+            "covered": 703,
+            "skipped": 191,
+            "pct": 78.64
+          },
+          "functions": {
+            "total": 104,
+            "covered": 92,
+            "skipped": 12,
+            "pct": 88.46
+          },
+          "branches": {
+            "total": 1033,
+            "covered": 571,
+            "skipped": 462,
+            "pct": 55.28
+          }
+        },
+        "packages/devices": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/devices/src": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/proxy": {
+          "lines": {
+            "total": 732,
+            "covered": 423,
+            "skipped": 309,
+            "pct": 57.79
+          },
+          "functions": {
+            "total": 84,
+            "covered": 57,
+            "skipped": 27,
+            "pct": 67.86
+          },
+          "branches": {
+            "total": 646,
+            "covered": 274,
+            "skipped": 372,
+            "pct": 42.41
+          }
+        },
+        "packages/proxy/src": {
+          "lines": {
+            "total": 732,
+            "covered": 423,
+            "skipped": 309,
+            "pct": 57.79
+          },
+          "functions": {
+            "total": 84,
+            "covered": 57,
+            "skipped": 27,
+            "pct": 67.86
+          },
+          "branches": {
+            "total": 646,
+            "covered": 274,
+            "skipped": 372,
+            "pct": 42.41
+          }
+        },
+        "packages/server": {
+          "lines": {
+            "total": 1392,
+            "covered": 927,
+            "skipped": 465,
+            "pct": 66.59
+          },
+          "functions": {
+            "total": 186,
+            "covered": 132,
+            "skipped": 54,
+            "pct": 70.97
+          },
+          "branches": {
+            "total": 1251,
+            "covered": 616,
+            "skipped": 635,
+            "pct": 49.24
+          }
+        },
+        "packages/server/src": {
+          "lines": {
+            "total": 1392,
+            "covered": 927,
+            "skipped": 465,
+            "pct": 66.59
+          },
+          "functions": {
+            "total": 186,
+            "covered": 132,
+            "skipped": 54,
+            "pct": 70.97
+          },
+          "branches": {
+            "total": 1251,
+            "covered": 616,
+            "skipped": 635,
+            "pct": 49.24
+          }
+        },
+        "packages/web": {
+          "lines": {
+            "total": 3280,
+            "covered": 2051,
+            "skipped": 1229,
+            "pct": 62.53
+          },
+          "functions": {
+            "total": 836,
+            "covered": 485,
+            "skipped": 351,
+            "pct": 58.01
+          },
+          "branches": {
+            "total": 3252,
+            "covered": 1827,
+            "skipped": 1425,
+            "pct": 56.18
+          }
+        },
+        "packages/web/src": {
+          "lines": {
+            "total": 3280,
+            "covered": 2051,
+            "skipped": 1229,
+            "pct": 62.53
+          },
+          "functions": {
+            "total": 836,
+            "covered": 485,
+            "skipped": 351,
+            "pct": 58.01
+          },
+          "branches": {
+            "total": 3252,
+            "covered": 1827,
+            "skipped": 1425,
+            "pct": 56.18
+          }
+        },
+        "packages/web/src/components": {
+          "lines": {
+            "total": 1540,
+            "covered": 1180,
+            "skipped": 360,
+            "pct": 76.62
+          },
+          "functions": {
+            "total": 432,
+            "covered": 275,
+            "skipped": 157,
+            "pct": 63.66
+          },
+          "branches": {
+            "total": 1732,
+            "covered": 1194,
+            "skipped": 538,
+            "pct": 68.94
+          }
+        },
+        "packages/web/src/hooks": {
+          "lines": {
+            "total": 320,
+            "covered": 188,
+            "skipped": 132,
+            "pct": 58.75
+          },
+          "functions": {
+            "total": 19,
+            "covered": 13,
+            "skipped": 6,
+            "pct": 68.42
+          },
+          "branches": {
+            "total": 247,
+            "covered": 107,
+            "skipped": 140,
+            "pct": 43.32
+          }
+        },
+        "packages/web/src/i18n": {
+          "lines": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib": {
+          "lines": {
+            "total": 436,
+            "covered": 185,
+            "skipped": 251,
+            "pct": 42.43
+          },
+          "functions": {
+            "total": 54,
+            "covered": 20,
+            "skipped": 34,
+            "pct": 37.04
+          },
+          "branches": {
+            "total": 408,
+            "covered": 150,
+            "skipped": 258,
+            "pct": 36.76
+          }
+        }
+      },
+      "fileSummaries": {
+        "packages/cli/src/index.ts": {
+          "lines": {
+            "total": 302,
+            "covered": 130,
+            "skipped": 172,
+            "pct": 43.05
+          },
+          "functions": {
+            "total": 20,
+            "covered": 7,
+            "skipped": 13,
+            "pct": 35
+          },
+          "branches": {
+            "total": 314,
+            "covered": 101,
+            "skipped": 213,
+            "pct": 32.17
+          }
+        },
+        "packages/client/src/index.ts": {
+          "lines": {
+            "total": 110,
+            "covered": 0,
+            "skipped": 110,
+            "pct": 0
+          },
+          "functions": {
+            "total": 59,
+            "covered": 0,
+            "skipped": 59,
+            "pct": 0
+          },
+          "branches": {
+            "total": 88,
+            "covered": 0,
+            "skipped": 88,
+            "pct": 0
+          }
+        },
+        "packages/core/src/decoders.ts": {
+          "lines": {
+            "total": 354,
+            "covered": 305,
+            "skipped": 49,
+            "pct": 86.16
+          },
+          "functions": {
+            "total": 33,
+            "covered": 29,
+            "skipped": 4,
+            "pct": 87.88
+          },
+          "branches": {
+            "total": 302,
+            "covered": 207,
+            "skipped": 95,
+            "pct": 68.54
+          }
+        },
+        "packages/core/src/filter.ts": {
+          "lines": {
+            "total": 228,
+            "covered": 169,
+            "skipped": 59,
+            "pct": 74.12
+          },
+          "functions": {
+            "total": 25,
+            "covered": 22,
+            "skipped": 3,
+            "pct": 88
+          },
+          "branches": {
+            "total": 299,
+            "covered": 167,
+            "skipped": 132,
+            "pct": 55.85
+          }
+        },
+        "packages/core/src/index.ts": {
+          "lines": {
+            "total": 8,
+            "covered": 8,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/core/src/pattern.ts": {
+          "lines": {
+            "total": 81,
+            "covered": 69,
+            "skipped": 12,
+            "pct": 85.19
+          },
+          "functions": {
+            "total": 7,
+            "covered": 6,
+            "skipped": 1,
+            "pct": 85.71
+          },
+          "branches": {
+            "total": 93,
+            "covered": 55,
+            "skipped": 38,
+            "pct": 59.14
+          }
+        },
+        "packages/core/src/recipes.ts": {
+          "lines": {
+            "total": 43,
+            "covered": 42,
+            "skipped": 1,
+            "pct": 97.67
+          },
+          "functions": {
+            "total": 19,
+            "covered": 18,
+            "skipped": 1,
+            "pct": 94.74
+          },
+          "branches": {
+            "total": 54,
+            "covered": 38,
+            "skipped": 16,
+            "pct": 70.37
+          }
+        },
+        "packages/core/src/secrets.ts": {
+          "lines": {
+            "total": 8,
+            "covered": 8,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 4,
+            "covered": 3,
+            "skipped": 1,
+            "pct": 75
+          }
+        },
+        "packages/core/src/types.ts": {
+          "lines": {
+            "total": 16,
+            "covered": 16,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 12,
+            "covered": 11,
+            "skipped": 1,
+            "pct": 91.67
+          }
+        },
+        "packages/core/src/validation.ts": {
+          "lines": {
+            "total": 119,
+            "covered": 52,
+            "skipped": 67,
+            "pct": 43.7
+          },
+          "functions": {
+            "total": 9,
+            "covered": 6,
+            "skipped": 3,
+            "pct": 66.67
+          },
+          "branches": {
+            "total": 204,
+            "covered": 52,
+            "skipped": 152,
+            "pct": 25.49
+          }
+        },
+        "packages/core/src/view-link.ts": {
+          "lines": {
+            "total": 37,
+            "covered": 34,
+            "skipped": 3,
+            "pct": 91.89
+          },
+          "functions": {
+            "total": 7,
+            "covered": 7,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 65,
+            "covered": 38,
+            "skipped": 27,
+            "pct": 58.46
+          }
+        },
+        "packages/devices/src/index.ts": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/proxy/src/ca.ts": {
+          "lines": {
+            "total": 99,
+            "covered": 93,
+            "skipped": 6,
+            "pct": 93.94
+          },
+          "functions": {
+            "total": 18,
+            "covered": 18,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 27,
+            "covered": 16,
+            "skipped": 11,
+            "pct": 59.26
+          }
+        },
+        "packages/proxy/src/decode.ts": {
+          "lines": {
+            "total": 28,
+            "covered": 20,
+            "skipped": 8,
+            "pct": 71.43
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 39,
+            "covered": 22,
+            "skipped": 17,
+            "pct": 56.41
+          }
+        },
+        "packages/proxy/src/engine.ts": {
+          "lines": {
+            "total": 498,
+            "covered": 235,
+            "skipped": 263,
+            "pct": 47.19
+          },
+          "functions": {
+            "total": 54,
+            "covered": 28,
+            "skipped": 26,
+            "pct": 51.85
+          },
+          "branches": {
+            "total": 497,
+            "covered": 188,
+            "skipped": 309,
+            "pct": 37.83
+          }
+        },
+        "packages/proxy/src/index.ts": {
+          "lines": {
+            "total": 5,
+            "covered": 5,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/proxy/src/security.ts": {
+          "lines": {
+            "total": 37,
+            "covered": 25,
+            "skipped": 12,
+            "pct": 67.57
+          },
+          "functions": {
+            "total": 6,
+            "covered": 5,
+            "skipped": 1,
+            "pct": 83.33
+          },
+          "branches": {
+            "total": 48,
+            "covered": 28,
+            "skipped": 20,
+            "pct": 58.33
+          }
+        },
+        "packages/proxy/src/ws.ts": {
+          "lines": {
+            "total": 65,
+            "covered": 45,
+            "skipped": 20,
+            "pct": 69.23
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 35,
+            "covered": 20,
+            "skipped": 15,
+            "pct": 57.14
+          }
+        },
+        "packages/server/src/auth.ts": {
+          "lines": {
+            "total": 364,
+            "covered": 307,
+            "skipped": 57,
+            "pct": 84.34
+          },
+          "functions": {
+            "total": 48,
+            "covered": 37,
+            "skipped": 11,
+            "pct": 77.08
+          },
+          "branches": {
+            "total": 292,
+            "covered": 195,
+            "skipped": 97,
+            "pct": 66.78
+          }
+        },
+        "packages/server/src/index.ts": {
+          "lines": {
+            "total": 5,
+            "covered": 5,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/server/src/mcp.ts": {
+          "lines": {
+            "total": 146,
+            "covered": 31,
+            "skipped": 115,
+            "pct": 21.23
+          },
+          "functions": {
+            "total": 13,
+            "covered": 6,
+            "skipped": 7,
+            "pct": 46.15
+          },
+          "branches": {
+            "total": 204,
+            "covered": 29,
+            "skipped": 175,
+            "pct": 14.22
+          }
+        },
+        "packages/server/src/server.ts": {
+          "lines": {
+            "total": 569,
+            "covered": 356,
+            "skipped": 213,
+            "pct": 62.57
+          },
+          "functions": {
+            "total": 48,
+            "covered": 37,
+            "skipped": 11,
+            "pct": 77.08
+          },
+          "branches": {
+            "total": 626,
+            "covered": 320,
+            "skipped": 306,
+            "pct": 51.12
+          }
+        },
+        "packages/server/src/sim.ts": {
+          "lines": {
+            "total": 135,
+            "covered": 125,
+            "skipped": 10,
+            "pct": 92.59
+          },
+          "functions": {
+            "total": 30,
+            "covered": 25,
+            "skipped": 5,
+            "pct": 83.33
+          },
+          "branches": {
+            "total": 40,
+            "covered": 32,
+            "skipped": 8,
+            "pct": 80
+          }
+        },
+        "packages/server/src/store.ts": {
+          "lines": {
+            "total": 173,
+            "covered": 103,
+            "skipped": 70,
+            "pct": 59.54
+          },
+          "functions": {
+            "total": 47,
+            "covered": 27,
+            "skipped": 20,
+            "pct": 57.45
+          },
+          "branches": {
+            "total": 89,
+            "covered": 40,
+            "skipped": 49,
+            "pct": 44.94
+          }
+        },
+        "packages/web/src/App.tsx": {
+          "lines": {
+            "total": 983,
+            "covered": 497,
+            "skipped": 486,
+            "pct": 50.56
+          },
+          "functions": {
+            "total": 331,
+            "covered": 177,
+            "skipped": 154,
+            "pct": 53.47
+          },
+          "branches": {
+            "total": 865,
+            "covered": 376,
+            "skipped": 489,
+            "pct": 43.47
+          }
+        },
+        "packages/web/src/components/AiChatPane.tsx": {
+          "lines": {
+            "total": 177,
+            "covered": 121,
+            "skipped": 56,
+            "pct": 68.36
+          },
+          "functions": {
+            "total": 38,
+            "covered": 28,
+            "skipped": 10,
+            "pct": 73.68
+          },
+          "branches": {
+            "total": 203,
+            "covered": 113,
+            "skipped": 90,
+            "pct": 55.67
+          }
+        },
+        "packages/web/src/components/BodyViewerEditor.tsx": {
+          "lines": {
+            "total": 484,
+            "covered": 373,
+            "skipped": 111,
+            "pct": 77.07
+          },
+          "functions": {
+            "total": 98,
+            "covered": 72,
+            "skipped": 26,
+            "pct": 73.47
+          },
+          "branches": {
+            "total": 521,
+            "covered": 379,
+            "skipped": 142,
+            "pct": 72.74
+          }
+        },
+        "packages/web/src/components/MockDialog.tsx": {
+          "lines": {
+            "total": 62,
+            "covered": 28,
+            "skipped": 34,
+            "pct": 45.16
+          },
+          "functions": {
+            "total": 35,
+            "covered": 11,
+            "skipped": 24,
+            "pct": 31.43
+          },
+          "branches": {
+            "total": 77,
+            "covered": 43,
+            "skipped": 34,
+            "pct": 55.84
+          }
+        },
+        "packages/web/src/components/PasskeyDialogs.tsx": {
+          "lines": {
+            "total": 52,
+            "covered": 33,
+            "skipped": 19,
+            "pct": 63.46
+          },
+          "functions": {
+            "total": 13,
+            "covered": 7,
+            "skipped": 6,
+            "pct": 53.85
+          },
+          "branches": {
+            "total": 60,
+            "covered": 35,
+            "skipped": 25,
+            "pct": 58.33
+          }
+        },
+        "packages/web/src/components/RecordInspector.tsx": {
+          "lines": {
+            "total": 64,
+            "covered": 50,
+            "skipped": 14,
+            "pct": 78.13
+          },
+          "functions": {
+            "total": 26,
+            "covered": 16,
+            "skipped": 10,
+            "pct": 61.54
+          },
+          "branches": {
+            "total": 125,
+            "covered": 92,
+            "skipped": 33,
+            "pct": 73.6
+          }
+        },
+        "packages/web/src/components/RuleDrawer.tsx": {
+          "lines": {
+            "total": 142,
+            "covered": 82,
+            "skipped": 60,
+            "pct": 57.75
+          },
+          "functions": {
+            "total": 90,
+            "covered": 29,
+            "skipped": 61,
+            "pct": 32.22
+          },
+          "branches": {
+            "total": 114,
+            "covered": 66,
+            "skipped": 48,
+            "pct": 57.89
+          }
+        },
+        "packages/web/src/components/TimelineOverview.tsx": {
+          "lines": {
+            "total": 215,
+            "covered": 176,
+            "skipped": 39,
+            "pct": 81.86
+          },
+          "functions": {
+            "total": 39,
+            "covered": 35,
+            "skipped": 4,
+            "pct": 89.74
+          },
+          "branches": {
+            "total": 224,
+            "covered": 162,
+            "skipped": 62,
+            "pct": 72.32
+          }
+        },
+        "packages/web/src/components/TrafficTable.tsx": {
+          "lines": {
+            "total": 344,
+            "covered": 317,
+            "skipped": 27,
+            "pct": 92.15
+          },
+          "functions": {
+            "total": 93,
+            "covered": 77,
+            "skipped": 16,
+            "pct": 82.8
+          },
+          "branches": {
+            "total": 408,
+            "covered": 304,
+            "skipped": 104,
+            "pct": 74.51
+          }
+        },
+        "packages/web/src/hooks/use-highlighted-code.ts": {
+          "lines": {
+            "total": 25,
+            "covered": 0,
+            "skipped": 25,
+            "pct": 0
+          },
+          "functions": {
+            "total": 6,
+            "covered": 0,
+            "skipped": 6,
+            "pct": 0
+          },
+          "branches": {
+            "total": 18,
+            "covered": 0,
+            "skipped": 18,
+            "pct": 0
+          }
+        },
+        "packages/web/src/hooks/use-textarea-vim.ts": {
+          "lines": {
+            "total": 295,
+            "covered": 188,
+            "skipped": 107,
+            "pct": 63.73
+          },
+          "functions": {
+            "total": 13,
+            "covered": 13,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 229,
+            "covered": 107,
+            "skipped": 122,
+            "pct": 46.72
+          }
+        },
+        "packages/web/src/i18n/messages.ts": {
+          "lines": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/connection.ts": {
+          "lines": {
+            "total": 33,
+            "covered": 21,
+            "skipped": 12,
+            "pct": 63.64
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 46,
+            "covered": 20,
+            "skipped": 26,
+            "pct": 43.48
+          }
+        },
+        "packages/web/src/lib/highlighter.tsx": {
+          "lines": {
+            "total": 39,
+            "covered": 0,
+            "skipped": 39,
+            "pct": 0
+          },
+          "functions": {
+            "total": 22,
+            "covered": 0,
+            "skipped": 22,
+            "pct": 0
+          },
+          "branches": {
+            "total": 16,
+            "covered": 0,
+            "skipped": 16,
+            "pct": 0
+          }
+        },
+        "packages/web/src/lib/sampleData.ts": {
+          "lines": {
+            "total": 4,
+            "covered": 4,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/ui-prefs.ts": {
+          "lines": {
+            "total": 62,
+            "covered": 61,
+            "skipped": 1,
+            "pct": 98.39
+          },
+          "functions": {
+            "total": 6,
+            "covered": 6,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 76,
+            "covered": 69,
+            "skipped": 7,
+            "pct": 90.79
+          }
+        },
+        "packages/web/src/lib/utils.ts": {
+          "lines": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/vim-context.tsx": {
+          "lines": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 2,
+            "covered": 1,
+            "skipped": 1,
+            "pct": 50
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/vim-engine.ts": {
+          "lines": {
+            "total": 244,
+            "covered": 95,
+            "skipped": 149,
+            "pct": 38.93
+          },
+          "functions": {
+            "total": 12,
+            "covered": 9,
+            "skipped": 3,
+            "pct": 75
+          },
+          "branches": {
+            "total": 240,
+            "covered": 61,
+            "skipped": 179,
+            "pct": 25.42
+          }
+        },
+        "packages/web/src/lib/webauthn.ts": {
+          "lines": {
+            "total": 50,
+            "covered": 0,
+            "skipped": 50,
+            "pct": 0
+          },
+          "functions": {
+            "total": 8,
+            "covered": 0,
+            "skipped": 8,
+            "pct": 0
+          },
+          "branches": {
+            "total": 30,
+            "covered": 0,
+            "skipped": 30,
+            "pct": 0
+          }
+        }
+      }
     }
   ],
   "refs": {
     "branches": {
-      "main": "b3c3297455ee62a611666fbdaa20f7901a4510de"
+      "main": "85539b8b20c1f317bade3814834831f21fe499ef"
     },
-    "tags": {}
+    "tags": {
+      "v0.1.0": "85539b8b20c1f317bade3814834831f21fe499ef"
+    }
   },
   "trends": {
     "overall": [
@@ -62190,6 +63531,20 @@
         "branchesPct": 51.41,
         "linesCovered": 4249,
         "linesTotal": 6743
+      },
+      {
+        "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+        "shortSha": "85539b8",
+        "date": "2026-12-23T09:31:49.000Z",
+        "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+        "author": "Yongjhih Chen",
+        "branch": "main",
+        "tag": "v0.1.0",
+        "linesPct": 63.06,
+        "functionsPct": 59.95,
+        "branchesPct": 51.45,
+        "linesCovered": 4251,
+        "linesTotal": 6741
       }
     ],
     "folders": {
@@ -62414,6 +63769,20 @@
           "branchesPct": 51.41,
           "linesCovered": 4249,
           "linesTotal": 6743
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 63.06,
+          "functionsPct": 59.95,
+          "branchesPct": 51.45,
+          "linesCovered": 4251,
+          "linesTotal": 6741
         }
       ],
       "packages": [
@@ -62637,6 +64006,20 @@
           "branchesPct": 51.41,
           "linesCovered": 4249,
           "linesTotal": 6743
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 63.06,
+          "functionsPct": 59.95,
+          "branchesPct": 51.45,
+          "linesCovered": 4251,
+          "linesTotal": 6741
         }
       ],
       "packages/cli": [
@@ -62855,6 +64238,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 43.05,
+          "functionsPct": 35,
+          "branchesPct": 32.17,
+          "linesCovered": 130,
+          "linesTotal": 302
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 43.05,
           "functionsPct": 35,
           "branchesPct": 32.17,
@@ -63083,6 +64480,20 @@
           "branchesPct": 32.17,
           "linesCovered": 130,
           "linesTotal": 302
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 43.05,
+          "functionsPct": 35,
+          "branchesPct": 32.17,
+          "linesCovered": 130,
+          "linesTotal": 302
         }
       ],
       "packages/client": [
@@ -63301,6 +64712,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 110
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 0,
           "functionsPct": 0,
           "branchesPct": 0,
@@ -63529,6 +64954,20 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 110
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 110
         }
       ],
       "packages/core": [
@@ -63747,6 +65186,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 78.64,
+          "functionsPct": 88.46,
+          "branchesPct": 55.28,
+          "linesCovered": 703,
+          "linesTotal": 894
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 78.64,
           "functionsPct": 88.46,
           "branchesPct": 55.28,
@@ -63975,6 +65428,20 @@
           "branchesPct": 55.28,
           "linesCovered": 703,
           "linesTotal": 894
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 78.64,
+          "functionsPct": 88.46,
+          "branchesPct": 55.28,
+          "linesCovered": 703,
+          "linesTotal": 894
         }
       ],
       "packages/devices": [
@@ -64193,6 +65660,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 54.84,
           "functionsPct": 57.14,
           "branchesPct": 42.11,
@@ -64421,6 +65902,20 @@
           "branchesPct": 42.11,
           "linesCovered": 17,
           "linesTotal": 31
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
         }
       ],
       "packages/proxy": [
@@ -64639,6 +66134,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 57.79,
+          "functionsPct": 67.86,
+          "branchesPct": 42.41,
+          "linesCovered": 423,
+          "linesTotal": 732
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 57.79,
           "functionsPct": 67.86,
           "branchesPct": 42.41,
@@ -64867,6 +66376,20 @@
           "branchesPct": 42.41,
           "linesCovered": 423,
           "linesTotal": 732
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 57.79,
+          "functionsPct": 67.86,
+          "branchesPct": 42.41,
+          "linesCovered": 423,
+          "linesTotal": 732
         }
       ],
       "packages/server": [
@@ -65085,6 +66608,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 66.59,
+          "functionsPct": 70.97,
+          "branchesPct": 49.24,
+          "linesCovered": 927,
+          "linesTotal": 1392
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 66.59,
           "functionsPct": 70.97,
           "branchesPct": 49.24,
@@ -65313,6 +66850,20 @@
           "branchesPct": 49.24,
           "linesCovered": 927,
           "linesTotal": 1392
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 66.59,
+          "functionsPct": 70.97,
+          "branchesPct": 49.24,
+          "linesCovered": 927,
+          "linesTotal": 1392
         }
       ],
       "packages/web": [
@@ -65536,6 +67087,20 @@
           "branchesPct": 56.11,
           "linesCovered": 2049,
           "linesTotal": 3282
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 62.53,
+          "functionsPct": 58.01,
+          "branchesPct": 56.18,
+          "linesCovered": 2051,
+          "linesTotal": 3280
         }
       ],
       "packages/web/src": [
@@ -65759,6 +67324,20 @@
           "branchesPct": 56.11,
           "linesCovered": 2049,
           "linesTotal": 3282
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 62.53,
+          "functionsPct": 58.01,
+          "branchesPct": 56.18,
+          "linesCovered": 2051,
+          "linesTotal": 3280
         }
       ],
       "packages/web/src/hooks": [
@@ -65977,6 +67556,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 58.75,
+          "functionsPct": 68.42,
+          "branchesPct": 43.32,
+          "linesCovered": 188,
+          "linesTotal": 320
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 58.75,
           "functionsPct": 68.42,
           "branchesPct": 43.32,
@@ -66205,6 +67798,20 @@
           "branchesPct": 100,
           "linesCovered": 1,
           "linesTotal": 1
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 1,
+          "linesTotal": 1
         }
       ],
       "packages/web/src/lib": [
@@ -66428,6 +68035,20 @@
           "branchesPct": 36.76,
           "linesCovered": 185,
           "linesTotal": 436
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 42.43,
+          "functionsPct": 37.04,
+          "branchesPct": 36.76,
+          "linesCovered": 185,
+          "linesTotal": 436
         }
       ],
       "packages/web/src/components": [
@@ -66612,6 +68233,20 @@
           "branchesPct": 68.85,
           "linesCovered": 1178,
           "linesTotal": 1542
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 76.62,
+          "functionsPct": 63.66,
+          "branchesPct": 68.94,
+          "linesCovered": 1180,
+          "linesTotal": 1540
         }
       ]
     },
@@ -66832,6 +68467,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 43.05,
+          "functionsPct": 35,
+          "branchesPct": 32.17,
+          "linesCovered": 130,
+          "linesTotal": 302
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 43.05,
           "functionsPct": 35,
           "branchesPct": 32.17,
@@ -67060,6 +68709,20 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 110
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 110
         }
       ],
       "packages/core/src/decoders.ts": [
@@ -67278,6 +68941,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 86.16,
+          "functionsPct": 87.88,
+          "branchesPct": 68.54,
+          "linesCovered": 305,
+          "linesTotal": 354
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 86.16,
           "functionsPct": 87.88,
           "branchesPct": 68.54,
@@ -67506,6 +69183,20 @@
           "branchesPct": 55.85,
           "linesCovered": 169,
           "linesTotal": 228
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 74.12,
+          "functionsPct": 88,
+          "branchesPct": 55.85,
+          "linesCovered": 169,
+          "linesTotal": 228
         }
       ],
       "packages/core/src/index.ts": [
@@ -67724,6 +69415,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 8,
+          "linesTotal": 8
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 100,
           "functionsPct": 100,
           "branchesPct": 100,
@@ -67952,6 +69657,20 @@
           "branchesPct": 59.14,
           "linesCovered": 69,
           "linesTotal": 81
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 85.19,
+          "functionsPct": 85.71,
+          "branchesPct": 59.14,
+          "linesCovered": 69,
+          "linesTotal": 81
         }
       ],
       "packages/core/src/recipes.ts": [
@@ -68170,6 +69889,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 97.67,
+          "functionsPct": 94.74,
+          "branchesPct": 70.37,
+          "linesCovered": 42,
+          "linesTotal": 43
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 97.67,
           "functionsPct": 94.74,
           "branchesPct": 70.37,
@@ -68398,6 +70131,20 @@
           "branchesPct": 75,
           "linesCovered": 8,
           "linesTotal": 8
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 75,
+          "linesCovered": 8,
+          "linesTotal": 8
         }
       ],
       "packages/core/src/types.ts": [
@@ -68616,6 +70363,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 91.67,
+          "linesCovered": 16,
+          "linesTotal": 16
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 100,
           "functionsPct": 100,
           "branchesPct": 91.67,
@@ -68844,6 +70605,20 @@
           "branchesPct": 25.49,
           "linesCovered": 52,
           "linesTotal": 119
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 43.7,
+          "functionsPct": 66.67,
+          "branchesPct": 25.49,
+          "linesCovered": 52,
+          "linesTotal": 119
         }
       ],
       "packages/core/src/view-link.ts": [
@@ -69062,6 +70837,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 91.89,
+          "functionsPct": 100,
+          "branchesPct": 58.46,
+          "linesCovered": 34,
+          "linesTotal": 37
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 91.89,
           "functionsPct": 100,
           "branchesPct": 58.46,
@@ -69290,6 +71079,20 @@
           "branchesPct": 42.11,
           "linesCovered": 17,
           "linesTotal": 31
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
         }
       ],
       "packages/proxy/src/ca.ts": [
@@ -69508,6 +71311,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 93.94,
+          "functionsPct": 100,
+          "branchesPct": 59.26,
+          "linesCovered": 93,
+          "linesTotal": 99
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 93.94,
           "functionsPct": 100,
           "branchesPct": 59.26,
@@ -69736,6 +71553,20 @@
           "branchesPct": 56.41,
           "linesCovered": 20,
           "linesTotal": 28
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 71.43,
+          "functionsPct": 100,
+          "branchesPct": 56.41,
+          "linesCovered": 20,
+          "linesTotal": 28
         }
       ],
       "packages/proxy/src/engine.ts": [
@@ -69954,6 +71785,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 47.19,
+          "functionsPct": 51.85,
+          "branchesPct": 37.83,
+          "linesCovered": 235,
+          "linesTotal": 498
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 47.19,
           "functionsPct": 51.85,
           "branchesPct": 37.83,
@@ -70182,6 +72027,20 @@
           "branchesPct": 100,
           "linesCovered": 5,
           "linesTotal": 5
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 5,
+          "linesTotal": 5
         }
       ],
       "packages/proxy/src/security.ts": [
@@ -70400,6 +72259,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 67.57,
+          "functionsPct": 83.33,
+          "branchesPct": 58.33,
+          "linesCovered": 25,
+          "linesTotal": 37
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 67.57,
           "functionsPct": 83.33,
           "branchesPct": 58.33,
@@ -70628,6 +72501,20 @@
           "branchesPct": 57.14,
           "linesCovered": 45,
           "linesTotal": 65
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 69.23,
+          "functionsPct": 100,
+          "branchesPct": 57.14,
+          "linesCovered": 45,
+          "linesTotal": 65
         }
       ],
       "packages/server/src/auth.ts": [
@@ -70846,6 +72733,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 84.34,
+          "functionsPct": 77.08,
+          "branchesPct": 66.78,
+          "linesCovered": 307,
+          "linesTotal": 364
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 84.34,
           "functionsPct": 77.08,
           "branchesPct": 66.78,
@@ -71074,6 +72975,20 @@
           "branchesPct": 100,
           "linesCovered": 5,
           "linesTotal": 5
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 5,
+          "linesTotal": 5
         }
       ],
       "packages/server/src/mcp.ts": [
@@ -71292,6 +73207,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 21.23,
+          "functionsPct": 46.15,
+          "branchesPct": 14.22,
+          "linesCovered": 31,
+          "linesTotal": 146
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 21.23,
           "functionsPct": 46.15,
           "branchesPct": 14.22,
@@ -71520,6 +73449,20 @@
           "branchesPct": 51.12,
           "linesCovered": 356,
           "linesTotal": 569
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 62.57,
+          "functionsPct": 77.08,
+          "branchesPct": 51.12,
+          "linesCovered": 356,
+          "linesTotal": 569
         }
       ],
       "packages/server/src/store.ts": [
@@ -71738,6 +73681,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 59.54,
+          "functionsPct": 57.45,
+          "branchesPct": 44.94,
+          "linesCovered": 103,
+          "linesTotal": 173
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 59.54,
           "functionsPct": 57.45,
           "branchesPct": 44.94,
@@ -71966,6 +73923,20 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 25
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 25
         }
       ],
       "packages/web/src/i18n/messages.ts": [
@@ -72184,6 +74155,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 1,
+          "linesTotal": 1
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 100,
           "functionsPct": 100,
           "branchesPct": 100,
@@ -72412,6 +74397,20 @@
           "branchesPct": 43.48,
           "linesCovered": 21,
           "linesTotal": 33
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 63.64,
+          "functionsPct": 100,
+          "branchesPct": 43.48,
+          "linesCovered": 21,
+          "linesTotal": 33
         }
       ],
       "packages/web/src/lib/sampleData.ts": [
@@ -72630,6 +74629,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 4,
+          "linesTotal": 4
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 100,
           "functionsPct": 100,
           "branchesPct": 100,
@@ -72858,6 +74871,20 @@
           "branchesPct": 100,
           "linesCovered": 1,
           "linesTotal": 1
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 1,
+          "linesTotal": 1
         }
       ],
       "packages/web/src/lib/webauthn.ts": [
@@ -73081,6 +75108,20 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 50
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 50
         }
       ],
       "packages/web/src/App.tsx": [
@@ -73260,6 +75301,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 50.56,
+          "functionsPct": 53.47,
+          "branchesPct": 43.47,
+          "linesCovered": 497,
+          "linesTotal": 983
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 50.56,
           "functionsPct": 53.47,
           "branchesPct": 43.47,
@@ -73449,6 +75504,20 @@
           "branchesPct": 55.67,
           "linesCovered": 121,
           "linesTotal": 177
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 68.36,
+          "functionsPct": 73.68,
+          "branchesPct": 55.67,
+          "linesCovered": 121,
+          "linesTotal": 177
         }
       ],
       "packages/web/src/components/PasskeyDialogs.tsx": [
@@ -73628,6 +75697,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 63.46,
+          "functionsPct": 53.85,
+          "branchesPct": 58.33,
+          "linesCovered": 33,
+          "linesTotal": 52
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 63.46,
           "functionsPct": 53.85,
           "branchesPct": 58.33,
@@ -73817,6 +75900,20 @@
           "branchesPct": 73.6,
           "linesCovered": 50,
           "linesTotal": 64
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 78.13,
+          "functionsPct": 61.54,
+          "branchesPct": 73.6,
+          "linesCovered": 50,
+          "linesTotal": 64
         }
       ],
       "packages/web/src/components/RuleDrawer.tsx": [
@@ -73996,6 +76093,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 57.75,
+          "functionsPct": 32.22,
+          "branchesPct": 57.89,
+          "linesCovered": 82,
+          "linesTotal": 142
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 57.75,
           "functionsPct": 32.22,
           "branchesPct": 57.89,
@@ -74185,6 +76296,20 @@
           "branchesPct": 72.32,
           "linesCovered": 176,
           "linesTotal": 215
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 81.86,
+          "functionsPct": 89.74,
+          "branchesPct": 72.32,
+          "linesCovered": 176,
+          "linesTotal": 215
         }
       ],
       "packages/web/src/components/TrafficTable.tsx": [
@@ -74364,6 +76489,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 92.15,
+          "functionsPct": 82.8,
+          "branchesPct": 74.51,
+          "linesCovered": 317,
+          "linesTotal": 344
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 92.15,
           "functionsPct": 82.8,
           "branchesPct": 74.51,
@@ -74553,6 +76692,20 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 39
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 39
         }
       ],
       "packages/server/src/sim.ts": [
@@ -74719,6 +76872,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 92.59,
+          "functionsPct": 83.33,
+          "branchesPct": 80,
+          "linesCovered": 125,
+          "linesTotal": 135
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 92.59,
           "functionsPct": 83.33,
           "branchesPct": 80,
@@ -74895,6 +77062,20 @@
           "branchesPct": 72.74,
           "linesCovered": 373,
           "linesTotal": 484
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 77.07,
+          "functionsPct": 73.47,
+          "branchesPct": 72.74,
+          "linesCovered": 373,
+          "linesTotal": 484
         }
       ],
       "packages/web/src/components/MockDialog.tsx": [
@@ -75053,6 +77234,20 @@
           "branchesPct": 52.78,
           "linesCovered": 26,
           "linesTotal": 64
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 45.16,
+          "functionsPct": 31.43,
+          "branchesPct": 55.84,
+          "linesCovered": 28,
+          "linesTotal": 62
         }
       ],
       "packages/web/src/hooks/use-textarea-vim.ts": [
@@ -75193,6 +77388,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 63.73,
+          "functionsPct": 100,
+          "branchesPct": 46.72,
+          "linesCovered": 188,
+          "linesTotal": 295
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 63.73,
           "functionsPct": 100,
           "branchesPct": 46.72,
@@ -75343,6 +77552,20 @@
           "branchesPct": 100,
           "linesCovered": 3,
           "linesTotal": 3
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 100,
+          "functionsPct": 50,
+          "branchesPct": 100,
+          "linesCovered": 3,
+          "linesTotal": 3
         }
       ],
       "packages/web/src/lib/ui-prefs.ts": [
@@ -75423,6 +77646,20 @@
           "branchesPct": 90.79,
           "linesCovered": 61,
           "linesTotal": 62
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
+          "linesPct": 98.39,
+          "functionsPct": 100,
+          "branchesPct": 90.79,
+          "linesCovered": 61,
+          "linesTotal": 62
         }
       ],
       "packages/web/src/lib/vim-engine.ts": [
@@ -75446,6 +77683,20 @@
           "message": "feat(web,cli): add editable default proxy port & full Vim operators (dw, D, C, ci\", insert undo u, dot repeat)",
           "author": "Yongjhih Chen",
           "branch": "main",
+          "linesPct": 38.93,
+          "functionsPct": 75,
+          "branchesPct": 25.42,
+          "linesCovered": 95,
+          "linesTotal": 244
+        },
+        {
+          "sha": "85539b8b20c1f317bade3814834831f21fe499ef",
+          "shortSha": "85539b8",
+          "date": "2026-12-23T09:31:49.000Z",
+          "message": "feat(release,web): refresh GH Pages media, add sidebar mock toggle, and package macOS DMG v0.1.0",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "tag": "v0.1.0",
           "linesPct": 38.93,
           "functionsPct": 75,
           "branchesPct": 25.42,

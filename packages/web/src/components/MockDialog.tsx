@@ -14,7 +14,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { AppMessages } from '@/i18n/messages';
-import { cn } from '@/lib/utils';
 
 export interface MockDraft {
   name: string;
@@ -189,26 +188,27 @@ export function MockDialog({
         )}
 
         <div className="flex flex-col gap-4">
-          {/* Mock Editor Form (New or Editing Selected Mock) */}
+          {/* Focused Mock Editor Form (Single primary action at bottom: Update Mock when editing, Add Mock when creating) */}
           <div className="grid grid-cols-2 gap-2.5 rounded-md border bg-muted/30 p-3">
             <div className="col-span-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-foreground">
+              <span className="truncate text-xs font-semibold text-foreground">
                 {selectedMockId ? `${messages.editMock}: ${draft.name || selectedMockId}` : messages.newMock}
               </span>
-              {selectedMockId && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => {
-                    setSelectedMockId(null);
-                    setDraft(EMPTY_MOCK);
-                    setEditorSessionKey((k) => k + 1);
-                  }}
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  {messages.newMock}
-                </Button>
-              )}
+              {selectedMockId && (() => {
+                const currentMock = mocks.find((m) => m.id === selectedMockId);
+                if (!currentMock) return null;
+                return (
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      size="sm"
+                      data-testid="mock-dialog-active-toggle"
+                      aria-label={`Toggle ${currentMock.name || currentMock.urlPattern}`}
+                      checked={currentMock.enabled}
+                      onCheckedChange={() => void runGuarded(() => onToggleMock(currentMock))}
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             <label className="flex flex-col gap-1 text-xs">
@@ -300,7 +300,25 @@ export function MockDialog({
               />
             </label>
 
-            <div className="col-span-2 flex justify-end gap-2">
+            <div className="col-span-2 flex items-center justify-between gap-2 pt-1">
+              {selectedMockId ? (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  data-testid="mock-dialog-delete-btn"
+                  onClick={() =>
+                    void runGuarded(async () => {
+                      await onDeleteMock(selectedMockId);
+                      onOpenChange(false);
+                    })
+                  }
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  {messages.actionDelete}
+                </Button>
+              ) : (
+                <span />
+              )}
               <Button size="sm" data-testid="mock-dialog-save-btn" onClick={handleSave}>
                 {selectedMockId ? <PencilIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
                 {selectedMockId ? messages.updateMock : messages.addMock}
@@ -308,18 +326,14 @@ export function MockDialog({
             </div>
           </div>
 
-          {/* Configured Mocks List — click any mock item to edit it */}
-          <div className="flex flex-col gap-1.5">
-            {mocks.map((m) => {
-              const active = m.id === selectedMockId;
-              return (
+          {/* Configured Mocks List — only shown when opened from the Mocks overview (not cluttering single-item Detail view) */}
+          {!selectedMockId && mocks.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {mocks.map((m) => (
                 <div
                   key={m.id}
                   data-testid="mock-dialog-item"
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs transition-colors',
-                    active ? 'border-primary bg-primary/5' : 'bg-card hover:bg-muted/50'
-                  )}
+                  className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs transition-colors hover:bg-muted/50"
                 >
                   <button
                     type="button"
@@ -346,24 +360,15 @@ export function MockDialog({
                     <Button
                       size="icon-xs"
                       variant="ghost"
-                      onClick={() =>
-                        void runGuarded(async () => {
-                          await onDeleteMock(m.id);
-                          if (selectedMockId === m.id) {
-                            setSelectedMockId(null);
-                            setDraft(EMPTY_MOCK);
-                            setEditorSessionKey((k) => k + 1);
-                          }
-                        })
-                      }
+                      onClick={() => void runGuarded(() => onDeleteMock(m.id))}
                     >
                       <Trash2Icon />
                     </Button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

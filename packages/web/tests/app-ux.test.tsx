@@ -259,6 +259,10 @@ describe('@proxybro/web full UX interactions', () => {
     expect(pureMockDialog).toBeTruthy();
     expect(within(pureMockDialog).queryByRole('tab', { name: 'Security & Passkey' })).toBeNull();
     expect(within(pureMockDialog).queryByRole('tab', { name: 'Connection' })).toBeNull();
+    // Focused Mock Detail view shows ONLY Update Mock + Delete + Toggle (no confusing + New Mock button!)
+    expect(within(pureMockDialog).getByTestId('mock-dialog-save-btn').textContent).toContain('Update Mock');
+    expect(within(pureMockDialog).queryByRole('button', { name: /New Mock/i })).toBeNull();
+    expect(within(pureMockDialog).getByTestId('mock-dialog-active-toggle')).toBeTruthy();
     const mockBodyEditor = within(pureMockDialog).getByTestId('mock-dialog-body-editor');
     // Formatted by default; Format & Revert are mutually exclusive (only Revert shown initially)
     expect(within(mockBodyEditor).getByTestId('body-revert-btn')).toBeTruthy();
