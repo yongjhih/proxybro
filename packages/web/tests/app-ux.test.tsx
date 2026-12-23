@@ -300,10 +300,13 @@ describe('@proxybro/web full UX interactions', () => {
     expect(screen.queryByTestId('unarchive-all-btn')).toBeNull();
     expect(screen.queryByTestId('delete-archived-btn')).toBeNull();
 
-    // Selecting 1 row via checkbox switches Archive button to "Archive Selected (1)" and archives ONLY that record!
-    const allCheckboxes = screen.getAllByTestId('row-select-checkbox');
-    const lastCheckbox = allCheckboxes[allCheckboxes.length - 1]!; // #1 GET /v2/feed
-    fireEvent.click(lastCheckbox);
+    // No row checkboxes; rows use direct selection state (Cmd/Ctrl+Click & Shift+Click)!
+    expect(screen.queryAllByTestId('row-select-checkbox')).toHaveLength(0);
+    const activeRows = getTrafficRows();
+    const lastRow = activeRows[activeRows.length - 1]!; // #1 GET /v2/feed
+    fireEvent.click(lastRow, { metaKey: true });
+    expect(lastRow.getAttribute('data-multi-selected')).toBe('true');
+    expect(lastRow.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('archive-list-btn').textContent).toContain('Archive Selected (1)');
     fireEvent.click(screen.getByTestId('archive-list-btn'));
 

@@ -60,7 +60,7 @@ interface ColumnConfig {
 }
 
 const DEFAULT_COLUMNS: readonly ColumnConfig[] = [
-  { id: 'seq', visible: true, width: 72, defaultWidth: 72, minWidth: 52 },
+  { id: 'seq', visible: true, width: 56, defaultWidth: 56, minWidth: 44 },
   { id: 'status', visible: true, width: 58, defaultWidth: 58, minWidth: 44 },
   { id: 'method', visible: true, width: 60, defaultWidth: 60, minWidth: 46 },
   { id: 'path', visible: true, width: 220, defaultWidth: 220, minWidth: 110, flexible: true },
@@ -383,6 +383,9 @@ export function TrafficTable({
       handleToggleRowChecked(rowIdx, e.shiftKey);
       return;
     }
+    if (onChangeCheckedRecordIds && checkedRecordIds && checkedRecordIds.size > 0) {
+      onChangeCheckedRecordIds(new Set());
+    }
     anchorRowIdxRef.current = rowIdx;
     selectEntry(entry);
   };
@@ -390,7 +393,6 @@ export function TrafficTable({
   const renderGroupCell = (
     colId: TrafficColumnId,
     row: Extract<TrafficDisplayRow, { readonly rowType: 'group' }>,
-    rowIdx: number,
     fallbackNum: number
   ) => {
     const { latest, oldest, count, expanded } = row;
@@ -407,20 +409,6 @@ export function TrafficTable({
       case 'seq':
         return (
           <span key={colId} className="flex min-w-0 items-center gap-1">
-            {onChangeCheckedRecordIds && (
-              <input
-                type="checkbox"
-                data-testid="row-select-checkbox"
-                aria-label={`Select group ${entryLabelSeq(latest, fallbackNum)}`}
-                checked={isRowChecked(row)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleRowChecked(rowIdx, e.shiftKey);
-                }}
-                onChange={() => {}}
-                className="size-3 shrink-0 cursor-pointer accent-primary"
-              />
-            )}
             <button
               type="button"
               data-testid="group-toggle-btn"
@@ -538,9 +526,7 @@ export function TrafficTable({
 
   const renderStreamFrameCell = (
     colId: TrafficColumnId,
-    entry: Extract<TrafficListEntry, { readonly entryType: 'stream_frame' }>,
-    row: TrafficDisplayRow,
-    rowIdx: number
+    entry: Extract<TrafficListEntry, { readonly entryType: 'stream_frame' }>
   ) => {
     const { record, frame, frameIndex } = entry;
     const parentNum = record.seq ?? '?';
@@ -553,27 +539,12 @@ export function TrafficTable({
     switch (colId) {
       case 'seq':
         return (
-          <span key={colId} className="flex min-w-0 items-center gap-1">
-            {onChangeCheckedRecordIds && (
-              <input
-                type="checkbox"
-                data-testid="row-select-checkbox"
-                aria-label={`Select #${parentNum}.${frameIndex}`}
-                checked={isRowChecked(row)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleRowChecked(rowIdx, e.shiftKey);
-                }}
-                onChange={() => {}}
-                className="size-3 shrink-0 cursor-pointer accent-primary"
-              />
-            )}
-            <span
-              data-testid="traffic-row-seq"
-              className="truncate font-mono text-[11px] text-primary/80 tabular-nums"
-            >
-              #{parentNum}.{frameIndex}
-            </span>
+          <span
+            key={colId}
+            data-testid="traffic-row-seq"
+            className="truncate font-mono text-[11px] text-primary/80 tabular-nums"
+          >
+            #{parentNum}.{frameIndex}
           </span>
         );
       case 'status':
@@ -658,8 +629,6 @@ export function TrafficTable({
   const renderRecordCell = (
     colId: TrafficColumnId,
     record: TrafficRecord,
-    row: TrafficDisplayRow,
-    rowIdx: number,
     fallbackNum: number
   ) => {
     const isStream = record.kind === 'ws' || record.kind === 'sse';
@@ -677,27 +646,12 @@ export function TrafficTable({
     switch (colId) {
       case 'seq':
         return (
-          <span key={colId} className="flex min-w-0 items-center gap-1">
-            {onChangeCheckedRecordIds && (
-              <input
-                type="checkbox"
-                data-testid="row-select-checkbox"
-                aria-label={`Select #${displayNum}`}
-                checked={isRowChecked(row)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleRowChecked(rowIdx, e.shiftKey);
-                }}
-                onChange={() => {}}
-                className="size-3 shrink-0 cursor-pointer accent-primary"
-              />
-            )}
-            <span
-              data-testid="traffic-row-seq"
-              className="truncate font-mono text-[11px] text-muted-foreground tabular-nums"
-            >
-              #{displayNum}
-            </span>
+          <span
+            key={colId}
+            data-testid="traffic-row-seq"
+            className="truncate font-mono text-[11px] text-muted-foreground tabular-nums"
+          >
+            #{displayNum}
           </span>
         );
       case 'status':
@@ -926,9 +880,15 @@ export function TrafficTable({
         <div
           ref={containerRef}
           role="listbox"
+          aria-multiselectable="true"
           aria-label={messages.paneTraffic}
           tabIndex={0}
           onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && onChangeCheckedRecordIds && checkedRecordIds && checkedRecordIds.size > 0) {
+              onChangeCheckedRecordIds(new Set());
+            }
+          }}
           className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <div style={{ height: `${totalHeight}px`, position: 'relative' }}>
@@ -953,20 +913,23 @@ export function TrafficTable({
                       data-group-key={row.key}
                       data-group-count={count}
                       data-record-id={record.id}
+                      data-multi-selected={checked ? 'true' : undefined}
                       tabIndex={-1}
                       onClick={(e) => handleRowPointerClick(rowIdx, latest, e)}
                       style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
                       className={cn(
-                        'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 border-l-2 px-3 text-left text-xs transition-colors',
+                        'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 border-l-2 px-3 text-left text-xs select-none transition-colors',
                         isStreamFrameGroup
                           ? 'border-l-primary/70 bg-primary/[0.06]'
                           : 'border-l-muted-foreground/50 bg-muted/30',
-                        checked && 'bg-primary/15 border-l-primary',
-                        selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70 text-foreground',
+                        selected
+                          ? 'bg-accent text-accent-foreground border-l-primary'
+                          : 'hover:bg-muted/70 text-foreground',
+                        checked && 'bg-primary/15 border-l-primary ring-1 ring-inset ring-primary/35',
                         record.archived && 'opacity-55'
                       )}
                     >
-                      {visibleColumns.map((col) => renderGroupCell(col.id, row, rowIdx, fallbackNum))}
+                      {visibleColumns.map((col) => renderGroupCell(col.id, row, fallbackNum))}
                       <span aria-hidden="true" />
                     </div>
                   );
@@ -986,20 +949,21 @@ export function TrafficTable({
                       data-group-member={groupMember ? 'true' : undefined}
                       data-record-id={record.id}
                       data-frame-id={frame.id}
+                      data-multi-selected={checked ? 'true' : undefined}
                       tabIndex={-1}
                       onClick={(e) => handleRowPointerClick(rowIdx, entry, e)}
                       style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
                       className={cn(
-                        'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 border-l-2 border-l-primary/50 px-3 text-left text-xs transition-colors',
+                        'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 border-l-2 border-l-primary/50 px-3 text-left text-xs select-none transition-colors',
                         groupMember && 'border-l-primary/30 pl-5',
-                        checked && 'bg-primary/15 border-l-primary',
                         selected
-                          ? 'bg-accent text-accent-foreground'
+                          ? 'bg-accent text-accent-foreground border-l-primary'
                           : 'bg-primary/[0.03] text-foreground hover:bg-muted/60',
+                        checked && 'bg-primary/15 border-l-primary ring-1 ring-inset ring-primary/35',
                         record.archived && 'opacity-55'
                       )}
                     >
-                      {visibleColumns.map((col) => renderStreamFrameCell(col.id, entry, row, rowIdx))}
+                      {visibleColumns.map((col) => renderStreamFrameCell(col.id, entry))}
                       <span aria-hidden="true" />
                     </div>
                   );
@@ -1016,20 +980,21 @@ export function TrafficTable({
                     data-entry-type="record"
                     data-group-member={groupMember ? 'true' : undefined}
                     data-record-id={record.id}
+                    data-multi-selected={checked ? 'true' : undefined}
                     tabIndex={-1}
                     onClick={(e) => handleRowPointerClick(rowIdx, entry, e)}
                     style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
                     className={cn(
-                      'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 px-3 text-left text-xs transition-colors',
+                      'grid w-full cursor-pointer items-center gap-2 border-b border-border/60 px-3 text-left text-xs select-none transition-colors',
                       groupMember && 'border-l-2 border-l-muted-foreground/30 pl-5',
-                      checked && 'bg-primary/15 border-l-2 border-l-primary',
                       selected
-                        ? 'bg-accent text-accent-foreground'
+                        ? 'bg-accent text-accent-foreground border-l-2 border-l-primary'
                         : 'hover:bg-muted/60 text-foreground',
+                      checked && 'bg-primary/15 border-l-2 border-l-primary ring-1 ring-inset ring-primary/35',
                       record.archived && 'opacity-55'
                     )}
                   >
-                    {visibleColumns.map((col) => renderRecordCell(col.id, record, row, rowIdx, fallbackNum))}
+                    {visibleColumns.map((col) => renderRecordCell(col.id, record, fallbackNum))}
                     <span aria-hidden="true" />
                   </div>
                 );
