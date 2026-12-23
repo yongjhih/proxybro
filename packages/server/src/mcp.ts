@@ -122,6 +122,23 @@ const ALL_TOOLS: readonly McpToolDef[] = [
     }
   },
   {
+    name: 'update_mock',
+    description: 'Update or toggle an existing mock or forwardTo rule.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        enabled: { type: 'boolean' },
+        status: { type: 'number' },
+        body: { type: 'string' },
+        delayMs: { type: 'number' },
+        forwardTo: { type: 'string' }
+      },
+      required: ['id']
+    }
+  },
+  {
     name: 'create_header_rule',
     description: 'Create a scheme-aware request header put/remove rule.',
     readOnly: false,
@@ -137,6 +154,16 @@ const ALL_TOOLS: readonly McpToolDef[] = [
         clientScope: { type: 'object' }
       },
       required: ['urlPattern', 'operation', 'headerName']
+    }
+  },
+  {
+    name: 'delete_header_rule',
+    description: 'Delete a request header rule by ID.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
     }
   },
   {
@@ -159,6 +186,30 @@ const ALL_TOOLS: readonly McpToolDef[] = [
     }
   },
   {
+    name: 'delete_stream_rule',
+    description: 'Delete a stream rule by ID.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
+    }
+  },
+  {
+    name: 'send_stream_message',
+    description: 'Inject a message into an active WebSocket or SSE stream.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        direction: { type: 'string', enum: ['in', 'out'] },
+        data: { type: 'string' }
+      },
+      required: ['id', 'direction', 'data']
+    }
+  },
+  {
     name: 'close_stream',
     description: 'Close an active stream by ID or query via tcp_reset or ws_close (code + reason).',
     readOnly: false,
@@ -172,6 +223,29 @@ const ALL_TOOLS: readonly McpToolDef[] = [
         reason: { type: 'string' }
       },
       required: ['mode']
+    }
+  },
+  {
+    name: 'archive_record',
+    description: 'Archive or unarchive a traffic record (hides without deleting).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        archived: { type: 'boolean' }
+      },
+      required: ['id']
+    }
+  },
+  {
+    name: 'delete_record',
+    description: 'Explicitly delete a traffic record by ID.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
     }
   },
   {
@@ -191,6 +265,11 @@ const ALL_TOOLS: readonly McpToolDef[] = [
   }
 ];
 
+export function isMcpWriteTool(toolName: string): boolean {
+  const def = ALL_TOOLS.find((t) => t.name === toolName);
+  return def ? !def.readOnly : false;
+}
+
 function toolResult(payload: unknown, isError = false) {
   return {
     content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2) }],
@@ -204,6 +283,7 @@ export async function handleMcpRequest(
     readonly store: ProxybroStore;
     readonly engine: ProxyEngine;
     readonly readOnly: boolean;
+    readonly callerClientIp?: string;
   }
 ): Promise<JsonRpcResponse> {
   const id = req.id ?? null;
@@ -335,11 +415,25 @@ export async function handleMcpRequest(
       return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
     }
 
+    if (name === 'update_mock') {
+      const targetId = String(args.id ?? '');
+      const existing = ctx.store.listMocks().find((m) => m.id === targetId);
+      if (!existing) return { jsonrpc: '2.0', id, result: toolResult('Mock not found', true) };
+      const validated = validateMockRuleInput({ ...existing, ...args });
+      if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
+      return { jsonrpc: '2.0', id, result: toolResult(ctx.store.updateMock(targetId, validated.value)) };
+    }
+
     if (name === 'create_header_rule') {
       const validated = validateHeaderRuleInput(args);
       if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
       const created = ctx.store.addHeaderRule(validated.value);
       return { jsonrpc: '2.0', id, result: toolResult(created) };
+    }
+
+    if (name === 'delete_header_rule') {
+      const ok = ctx.store.deleteHeaderRule(String(args.id ?? ''));
+      return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
     }
 
     if (name === 'create_stream_rule') {
@@ -349,8 +443,24 @@ export async function handleMcpRequest(
       return { jsonrpc: '2.0', id, result: toolResult(created) };
     }
 
+    if (name === 'delete_stream_rule') {
+      const ok = ctx.store.deleteStreamRule(String(args.id ?? ''));
+      return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
+    }
+
+    if (name === 'send_stream_message') {
+      if (args.direction !== 'in' && args.direction !== 'out') {
+        return { jsonrpc: '2.0', id, result: toolResult('direction must be "in" or "out"', true) };
+      }
+      const ok = ctx.engine.sendStreamMessage(String(args.id ?? ''), args.direction, String(args.data ?? ''));
+      return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
+    }
+
     if (name === 'close_stream') {
-      const mode = (args.mode === 'ws_close' ? 'ws_close' : 'tcp_reset') as StreamCloseMode;
+      if (args.mode !== 'ws_close' && args.mode !== 'tcp_reset') {
+        return { jsonrpc: '2.0', id, result: toolResult('mode must be "tcp_reset" or "ws_close"', true) };
+      }
+      const mode = args.mode as StreamCloseMode;
       const closeReq = {
         mode,
         ...(typeof args.code === 'number' ? { code: args.code } : {}),
@@ -371,13 +481,25 @@ export async function handleMcpRequest(
       return { jsonrpc: '2.0', id, result: toolResult({ closedIds }) };
     }
 
+    if (name === 'archive_record') {
+      const updated = ctx.store.setRecordArchived(String(args.id ?? ''), args.archived !== false);
+      if (!updated) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
+      return { jsonrpc: '2.0', id, result: toolResult(updated) };
+    }
+
+    if (name === 'delete_record') {
+      const ok = ctx.store.deleteRecord(String(args.id ?? ''));
+      return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
+    }
+
     if (name === 'resend_record') {
       const orig = ctx.store.getRecord(String(args.id ?? ''));
       if (!orig) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
       const resent = await ctx.engine.resendRequest(orig, {
         ...(typeof args.method === 'string' ? { method: args.method } : {}),
         ...(typeof args.url === 'string' ? { url: args.url } : {}),
-        ...(typeof args.body === 'string' ? { body: args.body } : {})
+        ...(typeof args.body === 'string' ? { body: args.body } : {}),
+        ...(ctx.callerClientIp ? { callerClientIp: ctx.callerClientIp } : {})
       });
       return { jsonrpc: '2.0', id, result: toolResult(resent) };
     }

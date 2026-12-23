@@ -572,7 +572,7 @@ export function RuleDrawer({
               </label>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <a
-                  href={`${connUrl || ''}/api/ca.pem`}
+                  href={`${connUrl || ''}/ca.pem`}
                   download="proxybro-ca.pem"
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
                 >

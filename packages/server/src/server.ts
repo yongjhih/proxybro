@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import {
   DEFAULT_BIND_HOST,
   DEFAULT_MAX_RECORDS,
   DEFAULT_PORT,
   decodeViewParams,
   matchesViewFilter,
+  rejectUnknownFields,
   runRecipe,
   summarizeSidebar,
   validateHeaderRuleInput,
@@ -23,8 +24,8 @@ import {
 } from '@proxybro/core';
 import { DeviceRegistry, type ConnectedDevice } from '@proxybro/devices';
 import { ProxyEngine, isLoopbackIp, normalizeIp, type ProxyEngineOptions } from '@proxybro/proxy';
-import { PasskeyAuthManager } from './auth.js';
-import { handleMcpRequest, type JsonRpcRequest } from './mcp.js';
+import { PasskeyAuthManager, safeStringEqual } from './auth.js';
+import { handleMcpRequest, isMcpWriteTool, type JsonRpcRequest } from './mcp.js';
 import { ProxybroStore, type ServerEvent } from './store.js';
 
 export interface ServerConfig {
@@ -74,10 +75,18 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2'
 };
 
+const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap on management API JSON bodies
+
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_JSON_BODY_BYTES) {
+      throw new Error('Request JSON payload exceeds 2 MB limit.');
+    }
+    chunks.push(buf);
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
   if (!text) return {};
@@ -112,7 +121,7 @@ export class ProxybroServer {
     this.config = config;
     this.actualPort = config.port;
     this.store = new ProxybroStore(config.dataDir, config.maxRecords);
-    this.auth = new PasskeyAuthManager();
+    this.auth = new PasskeyAuthManager(config.dataDir);
     this.devices = new DeviceRegistry();
 
     this.engine = new ProxyEngine(toProxyEngineOptions(config), {
@@ -197,24 +206,32 @@ export class ProxybroServer {
 
   private setCors(req: IncomingMessage, res: ServerResponse): void {
     const origin = req.headers.origin;
-    if (origin) {
+    if (!origin) return;
+    const isAllowed =
+      /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin) ||
+      origin === 'https://yongjhih.github.io';
+    if (isAllowed) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('vary', 'Origin');
       res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
       res.setHeader(
         'access-control-allow-headers',
-        'content-type, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, authorization'
+        'content-type, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, x-proxybro-pair-secret, authorization'
       );
     }
   }
 
   /**
-   * Determines whether the request originates directly from the local loopback host
-   * (loopback TCP socket AND either no Origin header or a localhost Origin).
-   * Cross-origin hosted pages and non-loopback LAN devices are treated as remote clients.
+   * Determines whether the request originates directly from the local loopback host:
+   * loopback TCP socket AND valid loopback Host header (blocking DNS rebinding)
+   * AND either no Origin header or a localhost Origin.
    */
   private isLoopbackHostRequest(req: IncomingMessage): boolean {
     if (!isLoopbackIp(req.socket.remoteAddress)) return false;
+    const hostHeader = (req.headers.host ?? '').trim().toLowerCase();
+    if (hostHeader && !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(hostHeader)) {
+      return false;
+    }
     const origin = req.headers.origin;
     if (!origin) return true;
     return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin);
@@ -250,7 +267,7 @@ export class ProxybroServer {
     }
 
     const providedKey = this.extractApiKey(req);
-    if (providedKey === this.store.apiKey) {
+    if (safeStringEqual(providedKey, this.store.apiKey)) {
       return { authorized: true, isLoopback: false, authMode: 'api-key' };
     }
 
@@ -317,12 +334,16 @@ export class ProxybroServer {
     const parsedUrl = new URL(req.url ?? '/', `http://127.0.0.1:${this.actualPort}`);
     const pathname = parsedUrl.pathname;
 
-    // Public CA certificate download
-    if (req.method === 'GET' && pathname === '/api/ca.pem') {
+    // Public CA certificate download (short URLs /ca, /ca.pem, /ca.crt + /api/ca.pem)
+    if (
+      req.method === 'GET' &&
+      (pathname === '/api/ca.pem' || pathname === '/ca' || pathname === '/ca.pem' || pathname === '/ca.crt')
+    ) {
       const pem = this.engine.ca.getRootCertPem();
+      const filename = pathname === '/ca.crt' ? 'proxybro-ca.crt' : 'proxybro-ca.pem';
       res.writeHead(200, {
-        'content-type': 'application/x-pem-file',
-        'content-disposition': 'attachment; filename="proxybro-ca.pem"'
+        'content-type': 'application/x-x509-ca-cert',
+        'content-disposition': `attachment; filename="${filename}"`
       });
       res.end(pem);
       return;
@@ -345,23 +366,16 @@ export class ProxybroServer {
           rpcReq.method === 'tools/call' && rpcReq.params && typeof rpcReq.params.name === 'string'
             ? rpcReq.params.name
             : '';
-        const isWriteTool = [
-          'create_mock',
-          'delete_mock',
-          'create_header_rule',
-          'create_stream_rule',
-          'close_stream',
-          'resend_record'
-        ].includes(toolName);
 
-        if (isWriteTool && !this.checkWriteAuth(req, res)) {
+        if (isMcpWriteTool(toolName) && !this.checkWriteAuth(req, res)) {
           return;
         }
 
         const rpcRes = await handleMcpRequest(rpcReq, {
           store: this.store,
           engine: this.engine,
-          readOnly: pathname === '/app/mcp'
+          readOnly: pathname === '/app/mcp',
+          ...(!authState.isLoopback ? { callerClientIp: normalizeIp(req.socket.remoteAddress) || 'remote' } : {})
         });
         sendJson(res, 200, rpcRes);
       } catch (err) {
@@ -415,9 +429,9 @@ export class ProxybroServer {
       if (method === 'POST' && pathname === '/api/auth/pair/start') {
         const body = await readJsonBody(req);
         const label = typeof body.clientLabel === 'string' ? body.clientLabel : `Device (${clientIp})`;
-        const pairing = this.auth.startPairing(label, clientIp);
-        this.store.emit({ type: 'pair_request', pairing });
-        return sendJson(res, 201, { pairing });
+        const started = this.auth.startPairing(label, clientIp);
+        this.store.emit({ type: 'pair_request', pairing: started.pairing });
+        return sendJson(res, 201, { pairing: started.pairing, pollSecret: started.pollSecret });
       }
 
       if (method === 'GET' && pathname === '/api/auth/pair/pending') {
@@ -434,11 +448,16 @@ export class ProxybroServer {
       if (pairMatch) {
         const pairId = decodeURIComponent(pairMatch[1]!);
         const action = pairMatch[2]!;
+        const pollSecret = getHeaderStr(req, 'x-proxybro-pair-secret');
 
         if (method === 'GET' && action === 'status') {
-          const st = this.auth.getPairingStatus(pairId);
-          if (!st) return sendJson(res, 404, { error: 'Pairing not found' });
-          return sendJson(res, 200, st);
+          const st = this.auth.getPairingStatus(pairId, pollSecret);
+          if (!st.ok) return sendJson(res, st.status, { error: st.reason });
+          return sendJson(res, 200, {
+            pairing: st.pairing,
+            ...(st.sessionToken ? { sessionToken: st.sessionToken } : {}),
+            ...(st.session ? { session: st.session } : {})
+          });
         }
 
         if (method === 'POST' && action === 'host-approve') {
@@ -464,6 +483,7 @@ export class ProxybroServer {
           const body = await readJsonBody(req);
           const result = this.auth.clientVerifyPairing({
             pairId,
+            ...(pollSecret ? { pollSecret } : {}),
             proof: body.proof as PasskeyProof,
             policy: this.store.getSettings().security
           });
@@ -630,8 +650,14 @@ export class ProxybroServer {
         }
       }
 
-      // === Session Management (revocation strictly loopback + host passkey) ===
+      // === Session Management (strictly loopback; revocation requires Host Passkey) ===
       if (pathname === '/api/auth/sessions' && method === 'GET') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Listing paired sessions is strictly allowed only from loopback.'
+          });
+        }
         return sendJson(res, 200, { sessions: this.auth.listSessions() });
       }
       const sessMatch = /^\/api\/auth\/sessions\/([^/]+)$/.exec(pathname);
@@ -716,7 +742,8 @@ export class ProxybroServer {
             ...(typeof body.body === 'string' ? { body: body.body } : {}),
             ...(body.headers && typeof body.headers === 'object'
               ? { headers: body.headers as Record<string, string | string[]> }
-              : {})
+              : {}),
+            ...(!isLoopback ? { callerClientIp: clientIp } : {})
           });
           return sendJson(res, 200, { record: resent });
         }
@@ -806,15 +833,20 @@ export class ProxybroServer {
         if (!this.checkWriteAuth(req, res)) return;
         const id = decodeURIComponent(streamSendMatch[1]!);
         const body = await readJsonBody(req);
-        const direction = body.direction === 'out' ? 'out' : 'in';
+        if (body.direction !== 'in' && body.direction !== 'out') {
+          return sendJson(res, 400, { error: 'direction must be "in" or "out".' });
+        }
         const data = typeof body.data === 'string' ? body.data : '';
-        const ok = this.engine.sendStreamMessage(id, direction, data);
+        const ok = this.engine.sendStreamMessage(id, body.direction, data);
         return sendJson(res, ok ? 200 : 404, { ok });
       }
       if (pathname === '/api/streams/close' && method === 'POST') {
         if (!this.checkWriteAuth(req, res)) return;
         const body = await readJsonBody(req);
-        const mode = (body.mode === 'ws_close' ? 'ws_close' : 'tcp_reset') as StreamCloseMode;
+        if (body.mode !== 'ws_close' && body.mode !== 'tcp_reset') {
+          return sendJson(res, 400, { error: 'mode must be "tcp_reset" or "ws_close".' });
+        }
+        const mode = body.mode as StreamCloseMode;
         const closeReq = {
           mode,
           ...(typeof body.code === 'number' ? { code: body.code } : {}),
@@ -860,12 +892,21 @@ export class ProxybroServer {
             reason: 'Device approval is strictly allowed only from the loopback host App.'
           });
         }
+        const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
+        if (!this.auth.consumeHostWriteToken(hostToken, this.store.getSettings().security)) {
+          return sendJson(res, 403, {
+            error: 'HOST_PASSKEY_REQUIRED',
+            challengeRequired: true,
+            reason: 'Device approval requires Host Passkey verification.'
+          });
+        }
         const id = decodeURIComponent(devApproveMatch[1]!);
         const body = await readJsonBody(req);
-        const approval =
-          body.approval === 'revoked' ? 'revoked' : body.approval === 'pending' ? 'pending' : 'approved';
+        if (body.approval !== 'approved' && body.approval !== 'pending' && body.approval !== 'revoked') {
+          return sendJson(res, 400, { error: 'approval must be "approved", "pending", or "revoked".' });
+        }
         const alias = typeof body.alias === 'string' ? body.alias.trim() : undefined;
-        const updated = this.devices.setApproval(id, approval, alias);
+        const updated = this.devices.setApproval(id, body.approval, alias);
         if (!updated) return sendJson(res, 404, { error: 'Device not found' });
         this.store.emit({ type: 'devices_updated' });
         return sendJson(res, 200, { device: updated });
@@ -875,8 +916,22 @@ export class ProxybroServer {
       if (pathname === '/api/settings') {
         if (method === 'GET') return sendJson(res, 200, { settings: this.store.getSettings() });
         if (method === 'PATCH') {
-          const body = (await readJsonBody(req)) as Partial<ProxySettings>;
-          const touchesSecurity = 'security' in body || 'requirePasskeyApproval' in body;
+          const body = await readJsonBody(req);
+          const extraErr = rejectUnknownFields(
+            body,
+            new Set([
+              'activeNetworkProfileId',
+              'networkProfiles',
+              'upstreamProxies',
+              'requirePasskeyApproval',
+              'security',
+              'defaultLocale'
+            ])
+          );
+          if (extraErr) return sendJson(res, 400, extraErr);
+
+          const touchesSecurity =
+            'security' in body || 'requirePasskeyApproval' in body || 'upstreamProxies' in body;
           const current = this.store.getSettings();
 
           if (touchesSecurity) {
@@ -903,14 +958,15 @@ export class ProxybroServer {
             return;
           }
 
-          const nextSecurity: SecurityPolicy | undefined = body.security
+          const typedBody = body as Partial<ProxySettings>;
+          const nextSecurity: SecurityPolicy | undefined = typedBody.security
             ? {
                 ...current.security,
-                ...body.security
+                ...typedBody.security
               }
             : undefined;
           const updated = this.store.updateSettings({
-            ...body,
+            ...typedBody,
             ...(nextSecurity ? { security: nextSecurity } : {})
           });
           return sendJson(res, 200, { settings: updated });
@@ -928,6 +984,7 @@ export class ProxybroServer {
 
       // === Focus App View ===
       if (pathname === '/api/app/focus' && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
         const view = (await readJsonBody(req)) as Partial<ViewState>;
         this.store.emit({ type: 'app_focus_view', view });
         return sendJson(res, 200, { ok: true, focused: view });
@@ -948,11 +1005,13 @@ export class ProxybroServer {
       return;
     }
 
+    const resolvedDist = resolve(distDir);
     const safePath = pathname === '/' ? '/index.html' : pathname;
-    const candidate = resolve(distDir, `.${safePath}`);
+    const candidate = resolve(resolvedDist, `.${safePath}`);
     let filePath = candidate;
-    if (!candidate.startsWith(resolve(distDir)) || !existsSync(candidate) || statSync(candidate).isDirectory()) {
-      filePath = join(distDir, 'index.html');
+    const insideDist = candidate === resolvedDist || candidate.startsWith(`${resolvedDist}${sep}`);
+    if (!insideDist || !existsSync(candidate) || statSync(candidate).isDirectory()) {
+      filePath = join(resolvedDist, 'index.html');
     }
 
     const ext = extname(filePath);

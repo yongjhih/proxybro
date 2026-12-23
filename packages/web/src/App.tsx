@@ -29,6 +29,7 @@ import {
 import {
   ActivityIcon,
   CheckIcon,
+  DownloadIcon,
   FingerprintIcon,
   GlobeIcon,
   LanguagesIcon,
@@ -70,7 +71,7 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
-import { bootstrapFromLocation, syncViewToUrl } from '@/lib/connection';
+import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/connection';
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
 import { cn } from '@/lib/utils';
 import {
@@ -155,6 +156,7 @@ export function App() {
   const [hostPendingSecChange, setHostPendingSecChange] = useState<SecurityChangeRequestView | null>(null);
   const [remotePairOpen, setRemotePairOpen] = useState(false);
   const [remotePairing, setRemotePairing] = useState<PairingRequestView | null>(null);
+  const [remotePollSecret, setRemotePollSecret] = useState<string>('');
   const [clientPasskeyIdentity, setClientPasskeyIdentity] = useState<LocalPasskeyIdentity | null>(null);
   const [hostPasskeyIdentity, setHostPasskeyIdentity] = useState<LocalPasskeyIdentity | null>(null);
   const [pendingWriteRetry, setPendingWriteRetry] = useState<PendingWriteRetry | null>(null);
@@ -195,24 +197,28 @@ export function App() {
       }
 
       setConnected(true);
-      const [recRes, mList, hList, sList, cfg, sessList] = await Promise.all([
+      const [recRes, mList, hList, sList, cfg] = await Promise.all([
         client.listRecords(undefined, 2000),
         client.listMocks(),
         client.listHeaderRules(),
         client.listStreamRules(),
-        client.getSettings(),
-        client.listSessions()
+        client.getSettings()
       ]);
       setRecords(recRes.records);
       setMocks(mList);
       setHeaderRules(hList);
       setStreamRules(sList);
       setSettings(cfg);
-      setSessions(sessList);
 
       if (health.isLoopback) {
-        const pending = await client.listPendingPairings();
+        const [sessList, pending] = await Promise.all([
+          client.listSessions(),
+          client.listPendingPairings()
+        ]);
+        setSessions(sessList);
         if (pending.length > 0) setHostPendingPairing(pending[0] ?? null);
+      } else {
+        setSessions([]);
       }
     } catch {
       setConnected(false);
@@ -223,11 +229,10 @@ export function App() {
     void loadAll();
   }, [loadAll]);
 
-  // Live SSE ingestion (batched at 100ms) + Host pairing popup notifications
+  // Live authenticated SSE ingestion (supports both loopback and remote x-proxybro-session headers, batched at 100ms)
   useEffect(() => {
-    if (!connected || typeof EventSource === 'undefined') return;
-    const url = `${proxyUrl.replace(/\/$/, '')}/api/events`;
-    const es = new EventSource(url);
+    if (!connected) return;
+    const controller = new AbortController();
     const pendingUpserts = new Map<string, TrafficRecord>();
     let flushTimer: number | null = null;
 
@@ -237,13 +242,14 @@ export function App() {
       const batch = new Map(pendingUpserts);
       pendingUpserts.clear();
       setRecords((prev) => {
-        const next = [...prev];
+        const byId = new Map(prev.map((r) => [r.id, r]));
+        const added: TrafficRecord[] = [];
         for (const [id, rec] of batch) {
-          const idx = next.findIndex((r) => r.id === id);
-          if (idx >= 0) next[idx] = rec;
-          else next.unshift(rec);
+          if (byId.has(id)) byId.set(id, rec);
+          else added.push(rec);
         }
-        return next.slice(0, 50_000);
+        const merged = [...added, ...prev.map((r) => byId.get(r.id) ?? r)];
+        return merged.slice(0, 50_000);
       });
     };
 
@@ -251,84 +257,100 @@ export function App() {
       if (flushTimer === null) flushTimer = window.setTimeout(flush, 100);
     };
 
-    es.addEventListener('record_upsert', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { record: TrafficRecord };
-      pendingUpserts.set(parsed.record.id, parsed.record);
-      scheduleFlush();
-    });
-
-    es.addEventListener('record_delete', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { id: string };
-      setRecords((prev) => prev.filter((r) => r.id !== parsed.id));
-    });
-
-    es.addEventListener('rules_updated', () => {
-      void Promise.all([client.listMocks(), client.listHeaderRules(), client.listStreamRules()]).then(
-        ([m, h, s]) => {
-          setMocks(m);
-          setHeaderRules(h);
-          setStreamRules(s);
+    const dispatchEvent = (eventType: string, rawData: string) => {
+      try {
+        const parsed = JSON.parse(rawData) as Record<string, unknown>;
+        if (eventType === 'record_upsert' && parsed.record) {
+          const rec = parsed.record as TrafficRecord;
+          pendingUpserts.set(rec.id, rec);
+          scheduleFlush();
+        } else if (eventType === 'record_delete' && typeof parsed.id === 'string') {
+          setRecords((prev) => prev.filter((r) => r.id !== parsed.id));
+        } else if (eventType === 'rules_updated') {
+          void Promise.all([client.listMocks(), client.listHeaderRules(), client.listStreamRules()]).then(
+            ([m, h, s]) => {
+              setMocks(m);
+              setHeaderRules(h);
+              setStreamRules(s);
+            }
+          );
+        } else if (eventType === 'settings_updated' && parsed.settings) {
+          setSettings(parsed.settings as ProxySettings);
+        } else if (eventType === 'app_focus_view' && parsed.view) {
+          setView((prev) => ({ ...prev, ...(parsed.view as Partial<ViewState>) }));
+        } else if (eventType === 'pair_request' && parsed.pairing) {
+          setHostPendingPairing(parsed.pairing as PairingRequestView);
+        } else if (eventType === 'pair_updated' && parsed.pairing) {
+          const p = parsed.pairing as PairingRequestView;
+          setHostPendingPairing((cur) => (cur?.pairId === p.pairId && p.status !== 'pending' ? null : cur));
+          if (isLoopbackHost) void client.listSessions().then(setSessions).catch(() => {});
+        } else if (eventType === 'security_change_request' && parsed.change) {
+          setHostPendingSecChange(parsed.change as SecurityChangeRequestView);
+        } else if (eventType === 'security_change_updated' && parsed.change) {
+          const c = parsed.change as SecurityChangeRequestView;
+          setHostPendingSecChange((cur) => (cur?.changeId === c.changeId && c.status !== 'pending' ? null : cur));
         }
-      );
-    });
+      } catch {
+        // ignore malformed SSE frame
+      }
+    };
 
-    es.addEventListener('settings_updated', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { settings: ProxySettings };
-      setSettings(parsed.settings);
-    });
-
-    es.addEventListener('app_focus_view', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { view: Partial<ViewState> };
-      setView((prev) => ({ ...prev, ...parsed.view }));
-    });
-
-    es.addEventListener('pair_request', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { pairing: PairingRequestView };
-      setHostPendingPairing(parsed.pairing);
-    });
-
-    es.addEventListener('pair_updated', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { pairing: PairingRequestView };
-      setHostPendingPairing((cur) => (cur?.pairId === parsed.pairing.pairId && parsed.pairing.status !== 'pending' ? null : cur));
-      void client.listSessions().then(setSessions).catch(() => {});
-    });
-
-    es.addEventListener('security_change_request', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { change: SecurityChangeRequestView };
-      setHostPendingSecChange(parsed.change);
-    });
-
-    es.addEventListener('security_change_updated', (ev) => {
-      const parsed = JSON.parse((ev as MessageEvent).data) as { change: SecurityChangeRequestView };
-      setHostPendingSecChange((cur) =>
-        cur?.changeId === parsed.change.changeId && parsed.change.status !== 'pending' ? null : cur
-      );
-    });
+    void (async () => {
+      try {
+        const res = await fetch(`${proxyUrl.replace(/\/$/, '')}/api/events`, {
+          headers: client.buildHeaders(),
+          signal: controller.signal
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() ?? '';
+          for (const frame of frames) {
+            let evType = 'message';
+            const dataLines: string[] = [];
+            for (const line of frame.split('\n')) {
+              if (line.startsWith('event:')) evType = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+            }
+            if (dataLines.length > 0) dispatchEvent(evType, dataLines.join('\n'));
+          }
+        }
+      } catch {
+        // aborted or disconnected
+      }
+    })();
 
     return () => {
+      controller.abort();
       if (flushTimer !== null) window.clearTimeout(flushTimer);
-      es.close();
     };
-  }, [connected, proxyUrl, client]);
+  }, [connected, proxyUrl, client, isLoopbackHost]);
 
   // Poll pairing status while remote pairing dialog is waiting on host passkey
   useEffect(() => {
-    if (!remotePairing || remotePairing.status !== 'pending') return;
+    if (!remotePairing || !remotePollSecret || remotePairing.status !== 'pending') return;
     const timer = window.setInterval(async () => {
       try {
-        const res = await client.getPairingStatus(remotePairing.pairId);
+        const res = await client.getPairingStatus(remotePairing.pairId, remotePollSecret);
         setRemotePairing(res.pairing);
         if (res.pairing.status === 'paired' && res.sessionToken) {
           setSessionToken(res.sessionToken);
           setRemotePairOpen(false);
           setRemotePairing(null);
+          setRemotePollSecret('');
         }
       } catch {
         // ignore transient poll error
       }
     }, 1500);
     return () => window.clearInterval(timer);
-  }, [remotePairing, client]);
+  }, [remotePairing, remotePollSecret, client]);
 
   /**
    * Executes a server write; if the server responds with WRITE_PASSKEY_REQUIRED,
@@ -489,6 +511,17 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              render={<a href={`${proxyUrl || ''}/ca.pem`} download="proxybro-ca.pem" />}
+              title={t.caDownload}
+              className="max-sm:px-2"
+            >
+              <DownloadIcon data-icon="inline-start" />
+              <span>CA</span>
+            </Button>
+
             {!isLoopbackHost && !connected && (
               <Button size="sm" variant="outline" onClick={() => setRemotePairOpen(true)}>
                 <FingerprintIcon data-icon="inline-start" />
@@ -1057,7 +1090,8 @@ export function App() {
             setRemotePairOpen(true);
           }}
           onUpdateConnection={(url, key) => {
-            setProxyUrl(url);
+            const safe = url.trim() === '' ? '' : sanitizeProxyUrl(url);
+            if (safe !== undefined) setProxyUrl(safe);
             setApiKey(key);
             setDrawerOpen(false);
           }}
@@ -1132,18 +1166,20 @@ export function App() {
           activePairing={remotePairing}
           messages={t}
           onStartPairing={async (clientLabel) => {
-            const p = await client.startPairing(clientLabel);
+            const { pairing: p, pollSecret } = await client.startPairing(clientLabel);
             setRemotePairing(p);
+            setRemotePollSecret(pollSecret);
           }}
           onVerifyClientPasskey={async (pairing) => {
             const reg = await registerAndSignPasskey(pairing.clientChallenge, pairing.clientLabel);
             setClientPasskeyIdentity(reg.identity);
-            const res = await client.clientVerifyPairing(pairing.pairId, reg.proof);
+            const res = await client.clientVerifyPairing(pairing.pairId, remotePollSecret, reg.proof);
             setRemotePairing(res.pairing);
             if (res.sessionToken) {
               setSessionToken(res.sessionToken);
               setRemotePairOpen(false);
               setRemotePairing(null);
+              setRemotePollSecret('');
             }
           }}
         />

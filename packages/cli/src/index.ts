@@ -129,10 +129,9 @@ export async function runCli(
     const started = await server.start();
     io.stdout(
       `proxybro listening on http://${started.host}:${started.port}\n` +
-        `  App:     http://${started.host}:${started.port}/\n` +
-        `  CA Cert: http://${started.host}:${started.port}/api/ca.pem\n` +
-        `  MCP:     http://${started.host}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
-        `  API Key: ${server.apiKey}`
+        `  App & CA: http://${started.host}:${started.port}/ (direct CA: /ca)\n` +
+        `  MCP:      http://${started.host}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
+        `  API Key:  ${server.apiKey}`
     );
     await new Promise<void>((resolveWait) => {
       process.once('SIGINT', () => void server.stop().then(resolveWait));
@@ -308,6 +307,31 @@ export async function runCli(
       const sub = positional[1];
       if (sub === 'rules') {
         io.stdout(JSON.stringify(await client.listStreamRules(), null, 2));
+        return 0;
+      }
+      if (sub === 'add-rule') {
+        const urlPattern = positional[2] ?? '';
+        const action = flagOne(flags, 'action') ?? 'drop';
+        const match = flagOne(flags, 'match') ?? '';
+        const replacement = flagOne(flags, 'replacement');
+        const replyPayload = flagOne(flags, 'reply');
+        const delayStr = flagOne(flags, 'delay');
+        const direction = flagOne(flags, 'direction') ?? 'both';
+        const created = await client.createStreamRule({
+          urlPattern,
+          action,
+          direction,
+          match,
+          clientScope: parseClientScopeFlags(flags),
+          ...(replacement !== undefined ? { replacement } : {}),
+          ...(replyPayload !== undefined ? { replyPayload } : {}),
+          ...(delayStr ? { delayMs: Number(delayStr) } : {})
+        });
+        io.stdout(JSON.stringify(created, null, 2));
+        return 0;
+      }
+      if (sub === 'delete-rule' && positional[2]) {
+        io.stdout(JSON.stringify(await client.deleteStreamRule(positional[2])));
         return 0;
       }
       if (sub === 'close') {

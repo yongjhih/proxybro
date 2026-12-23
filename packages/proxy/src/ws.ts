@@ -7,6 +7,8 @@ export interface ParsedWsFrame {
   readonly payload: Buffer;
 }
 
+const MAX_WS_FRAME_BYTES = 16 * 1024 * 1024; // 16 MB hard bound against memory DoS
+
 /**
  * Stateful RFC 6455 WebSocket frame parser supporting fragmented TCP chunks.
  */
@@ -14,6 +16,9 @@ export class WsFrameDecoder {
   private buffer = Buffer.alloc(0);
 
   push(chunk: Buffer): ParsedWsFrame[] {
+    if (this.buffer.length + chunk.length > MAX_WS_FRAME_BYTES * 2) {
+      throw new Error('WebSocket buffer exceeded safety limit');
+    }
     this.buffer = Buffer.concat([this.buffer, chunk]);
     const frames: ParsedWsFrame[] = [];
 
@@ -32,8 +37,15 @@ export class WsFrameDecoder {
         offset += 2;
       } else if (payloadLen === 127) {
         if (this.buffer.length < offset + 8) break;
-        payloadLen = Number(this.buffer.readBigUInt64BE(offset));
+        const bigLen = this.buffer.readBigUInt64BE(offset);
+        if (bigLen > BigInt(MAX_WS_FRAME_BYTES)) {
+          throw new Error('WebSocket frame exceeds maximum allowed size');
+        }
+        payloadLen = Number(bigLen);
         offset += 8;
+      }
+      if (payloadLen > MAX_WS_FRAME_BYTES) {
+        throw new Error('WebSocket frame exceeds maximum allowed size');
       }
 
       const maskLen = masked ? 4 : 0;

@@ -60,15 +60,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function collectStream(stream: IncomingMessage, maxBytes: number): Promise<Buffer> {
+function collectStream(stream: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    let total = 0;
     stream.on('data', (chunk: Buffer) => {
-      if (total < maxBytes + 1024) {
-        chunks.push(chunk);
-        total += chunk.length;
-      }
+      chunks.push(chunk);
     });
     stream.on('end', () => resolve(Buffer.concat(chunks)));
     stream.on('error', reject);
@@ -233,7 +229,7 @@ export class ProxyEngine {
     }
 
     const maxBytes = this.options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-    const reqBodyBuf = await collectStream(req, maxBytes);
+    const reqBodyBuf = await collectStream(req);
     const method = (req.method ?? 'GET').toUpperCase();
     const mutations: RecordMutation[] = [];
 
@@ -557,12 +553,8 @@ export class ProxyEngine {
           }
 
           const chunks: Buffer[] = [];
-          let collected = 0;
           upRes.on('data', (chunk: Buffer) => {
-            if (collected < maxBytes + 1024) {
-              chunks.push(chunk);
-              collected += chunk.length;
-            }
+            chunks.push(chunk);
           });
           upRes.on('end', async () => {
             const rawResp = Buffer.concat(chunks);
@@ -641,12 +633,20 @@ export class ProxyEngine {
       readonly url?: string;
       readonly headers?: Record<string, string | string[]>;
       readonly body?: string;
+      readonly callerClientIp?: string;
     } = {}
   ): Promise<TrafficRecord> {
     const startedAt = Date.now();
     const method = (overrides.method ?? original.method).toUpperCase();
     const url = overrides.url ?? original.url;
     const parsed = new URL(url);
+    if (
+      this.options.blockRemoteLocalhost &&
+      overrides.callerClientIp &&
+      (await isBlockedRemoteTarget(overrides.callerClientIp, parsed.hostname))
+    ) {
+      throw new Error('proxybro: remote resend target blocked by localhost SSRF guard');
+    }
     const headers = overrides.headers ?? original.requestHeaders;
     const bodyBuf =
       overrides.body !== undefined
@@ -1012,10 +1012,16 @@ export class ProxyEngine {
    * for the target host and feeding decrypted HTTP/1.1 & WSS traffic back through the engine.
    */
   async handleConnect(req: IncomingMessage, clientSocket: Socket, head: Buffer): Promise<void> {
-    const authority = req.url ?? '';
-    const [hostPart, portPart] = authority.split(':');
-    const hostname = (hostPart ?? '').trim();
-    const targetPort = Number(portPart || 443);
+    const authority = (req.url ?? '').trim();
+    let hostname = '';
+    let targetPort = 443;
+    try {
+      const parsedAuthority = new URL(`https://${authority}`);
+      hostname = parsedAuthority.hostname.replace(/^\[|\]$/g, '');
+      targetPort = Number(parsedAuthority.port || 443);
+    } catch {
+      hostname = '';
+    }
     const clientIp = req.socket.remoteAddress;
 
     if (!hostname) {

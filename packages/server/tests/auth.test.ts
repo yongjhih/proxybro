@@ -74,17 +74,25 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       const unauth = await fetch(`${baseUrl}/api/records`, { headers: remoteHeaders });
       expect(unauth.status).toBe(401);
 
-      // 2. Remote phone starts mutual pairing
+      // 2. Remote phone starts mutual pairing (receives 256-bit pollSecret)
       const startRes = await fetch(`${baseUrl}/api/auth/pair/start`, {
         method: 'POST',
         headers: { ...remoteHeaders, 'content-type': 'application/json' },
         body: JSON.stringify({ clientLabel: 'QA Pixel Phone' })
       });
       expect(startRes.status).toBe(201);
-      const { pairing } = (await startRes.json()) as {
+      const { pairing, pollSecret } = (await startRes.json()) as {
         pairing: { pairId: string; hostChallenge: string; clientChallenge: string; verificationCode: string };
+        pollSecret: string;
       };
       expect(pairing.verificationCode).toMatch(/^\d{3}-\d{3}$/);
+      expect(pollSecret.length).toBeGreaterThanOrEqual(32);
+
+      // Polling status without pollSecret is rejected (403)
+      const statusNoSecret = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/status`, {
+        headers: remoteHeaders
+      });
+      expect(statusNoSecret.status).toBe(403);
 
       // 3. Remote client CANNOT read pending host queue or self-approve (403 LOOPBACK_ONLY_SECURITY_CHANGE)
       const remotePending = await fetch(`${baseUrl}/api/auth/pair/pending`, { headers: remoteHeaders });
@@ -97,10 +105,14 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       });
       expect(remoteSelfApprove.status).toBe(403);
 
-      // 4. Remote phone verifies its own Passkey -> still pending until host approves too!
+      // 4. Remote phone verifies its own Passkey (with pollSecret) -> still pending until host approves too!
       const clientVerRes = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/client-verify`, {
         method: 'POST',
-        headers: { ...remoteHeaders, 'content-type': 'application/json' },
+        headers: {
+          ...remoteHeaders,
+          'content-type': 'application/json',
+          'x-proxybro-pair-secret': pollSecret
+        },
         body: JSON.stringify({ proof: phoneKey.signChallenge(pairing.clientChallenge) })
       });
       expect(clientVerRes.status).toBe(200);
@@ -108,7 +120,7 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       expect(clientVerJson.pairing.status).toBe('pending');
       expect(clientVerJson.sessionToken).toBeUndefined();
 
-      // 5. Host loopback App verifies Host Passkey & approves -> pairing completes!
+      // 5. Host loopback App verifies Host Passkey & approves (pins hostKey!) -> pairing completes!
       const hostApproveRes = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/host-approve`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -116,11 +128,37 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       });
       expect(hostApproveRes.status).toBe(200);
 
-      const statusRes = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/status`, { headers: remoteHeaders });
+      const statusRes = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/status`, {
+        headers: { ...remoteHeaders, 'x-proxybro-pair-secret': pollSecret }
+      });
       const statusJson = (await statusRes.json()) as { pairing: { status: string }; sessionToken?: string };
       expect(statusJson.pairing.status).toBe('paired');
       expect(statusJson.sessionToken).toBeTruthy();
       const sessionToken = statusJson.sessionToken!;
+
+      // Token is delivered once and scrubbed on subsequent polls
+      const statusSecondPoll = await fetch(`${baseUrl}/api/auth/pair/${pairing.pairId}/status`, {
+        headers: { ...remoteHeaders, 'x-proxybro-pair-secret': pollSecret }
+      });
+      expect(((await statusSecondPoll.json()) as { sessionToken?: string }).sessionToken).toBeUndefined();
+
+      // Spoofed/different ES256 key CANNOT pass pinned Host Passkey check!
+      const rogueHostKey = makeSyntheticPasskeyDevice('rogue-cred-99');
+      const rogueChRes = await fetch(`${baseUrl}/api/auth/host-challenge`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'rogue_attempt' })
+      });
+      const { challengeId: rogueChId, challenge: rogueCh } = (await rogueChRes.json()) as {
+        challengeId: string;
+        challenge: string;
+      };
+      const rogueVer = await fetch(`${baseUrl}/api/auth/host-verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: rogueChId, proof: rogueHostKey.signChallenge(rogueCh) })
+      });
+      expect(rogueVer.status).toBe(403);
 
       // 6. Remote phone can now READ traffic records with x-proxybro-session
       const readOk = await fetch(`${baseUrl}/api/records`, {

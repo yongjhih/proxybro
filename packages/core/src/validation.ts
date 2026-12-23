@@ -278,6 +278,11 @@ export function validateStreamRuleInput(
   );
   if (!scopeResult.ok) return scopeResult;
 
+  const delayMs = input.delayMs;
+  if (delayMs !== undefined && (typeof delayMs !== 'number' || delayMs < 0 || !Number.isFinite(delayMs))) {
+    return { ok: false, code: 'INVALID_RULE_FIELD', reason: 'delayMs must be a non-negative finite number.' };
+  }
+
   return {
     ok: true,
     value: {
@@ -293,7 +298,7 @@ export function validateStreamRuleInput(
       action,
       ...(typeof input.replacement === 'string' ? { replacement: input.replacement } : {}),
       ...(typeof input.replyPayload === 'string' ? { replyPayload: input.replyPayload } : {}),
-      ...(typeof input.delayMs === 'number' && input.delayMs >= 0 ? { delayMs: input.delayMs } : {})
+      ...(typeof delayMs === 'number' ? { delayMs } : {})
     }
   };
 }

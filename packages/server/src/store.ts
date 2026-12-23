@@ -41,7 +41,7 @@ const DEFAULT_NETWORK_PROFILES: NetworkProfile[] = [
 
 function atomicWriteJson(filePath: string, data: unknown): void {
   const tmp = `${filePath}.${randomUUID()}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
   renameSync(tmp, filePath);
 }
 
@@ -51,8 +51,7 @@ export class ProxybroStore {
   private readonly maxRecords: number;
   private readonly rulesPath: string;
   private readonly settingsPath: string;
-  private readonly records: TrafficRecord[] = [];
-  private readonly recordIndex = new Map<string, number>();
+  private readonly recordMap = new Map<string, TrafficRecord>();
   private mocks: MockRule[] = [];
   private headers: HeaderRule[] = [];
   private streams: StreamRule[] = [];
@@ -167,33 +166,26 @@ export class ProxybroStore {
     }
   }
 
-  // Records
+  // Records — O(1) lookup, upsert, delete, and oldest-first eviction via Map insertion order
   listRecords(): readonly TrafficRecord[] {
-    return this.records;
+    return [...this.recordMap.values()];
   }
 
   getRecord(id: string): TrafficRecord | undefined {
-    const idx = this.recordIndex.get(id);
-    return idx !== undefined ? this.records[idx] : undefined;
+    return this.recordMap.get(id);
   }
 
   upsertRecord(record: TrafficRecord): void {
-    const existingIdx = this.recordIndex.get(record.id);
-    if (existingIdx !== undefined) {
-      this.records[existingIdx] = record;
-    } else {
-      if (this.records.length >= this.maxRecords) {
-        this.records.shift();
-        this.rebuildIndex();
-      }
-      this.recordIndex.set(record.id, this.records.length);
-      this.records.push(record);
+    if (!this.recordMap.has(record.id) && this.recordMap.size >= this.maxRecords) {
+      const oldestKey = this.recordMap.keys().next().value;
+      if (oldestKey !== undefined) this.recordMap.delete(oldestKey);
     }
+    this.recordMap.set(record.id, record);
     this.emit({ type: 'record_upsert', record });
   }
 
   setRecordArchived(id: string, archived: boolean): TrafficRecord | null {
-    const rec = this.getRecord(id);
+    const rec = this.recordMap.get(id);
     if (!rec) return null;
     const updated: TrafficRecord = { ...rec, archived };
     this.upsertRecord(updated);
@@ -201,19 +193,9 @@ export class ProxybroStore {
   }
 
   deleteRecord(id: string): boolean {
-    const idx = this.recordIndex.get(id);
-    if (idx === undefined) return false;
-    this.records.splice(idx, 1);
-    this.rebuildIndex();
+    if (!this.recordMap.delete(id)) return false;
     this.emit({ type: 'record_delete', id });
     return true;
-  }
-
-  private rebuildIndex(): void {
-    this.recordIndex.clear();
-    for (let i = 0; i < this.records.length; i++) {
-      this.recordIndex.set(this.records[i]!.id, i);
-    }
   }
 
   // Mocks

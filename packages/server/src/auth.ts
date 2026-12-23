@@ -1,4 +1,14 @@
-import { createHash, createPublicKey, randomBytes, randomInt, randomUUID, verify } from 'node:crypto';
+import {
+  createHash,
+  createPublicKey,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+  verify
+} from 'node:crypto';
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type {
   PairedSessionView,
   PairingRequestView,
@@ -7,7 +17,14 @@ import type {
   SecurityPolicy
 } from '@proxybro/core';
 
+export interface PinnedHostPasskey {
+  readonly credentialId: string;
+  readonly publicKeySpki: string;
+  readonly enrolledAt: number;
+}
+
 interface InternalPairing extends PairingRequestView {
+  readonly pollSecret: string;
   hostApproved: boolean;
   clientVerified: boolean;
   status: 'pending' | 'paired' | 'rejected' | 'expired';
@@ -15,6 +32,7 @@ interface InternalPairing extends PairingRequestView {
   clientPublicKeySpki?: string;
   sessionToken?: string;
   sessionId?: string;
+  tokenDelivered: boolean;
 }
 
 interface InternalSession extends PairedSessionView {
@@ -61,6 +79,8 @@ interface InternalSecurityChange extends SecurityChangeRequestView {
   status: 'pending' | 'applied' | 'rejected' | 'expired';
 }
 
+const MAX_PENDING_ITEMS = 64;
+
 function base64UrlToBuffer(input: string): Buffer {
   const norm = input.replace(/-/g, '+').replace(/_/g, '/');
   const pad = norm.length % 4 === 0 ? '' : '='.repeat(4 - (norm.length % 4));
@@ -71,18 +91,32 @@ function toBase64Url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
+export function safeStringEqual(a?: string, b?: string): boolean {
+  if (!a || !b) return false;
+  const ha = createHash('sha256').update(a).digest();
+  const hb = createHash('sha256').update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
 /**
  * Verifies a WebAuthn ES256 (ECDSA P-256 + SHA-256) assertion proof against
- * the expected server-issued challenge and SPKI public key.
+ * the expected server-issued challenge and SPKI public key, requiring both
+ * User Present (UP 0x01) and User Verified (UV 0x04) authenticator flags.
  */
 export function verifyPasskeyProof(options: {
   readonly proof: PasskeyProof;
   readonly expectedChallenge: string;
   readonly expectedPublicKeySpki?: string;
-}): { readonly ok: true; readonly credentialId: string; readonly publicKeySpki: string } | { readonly ok: false; readonly reason: string } {
+  readonly expectedCredentialId?: string;
+}):
+  | { readonly ok: true; readonly credentialId: string; readonly publicKeySpki: string }
+  | { readonly ok: false; readonly reason: string } {
   const { proof, expectedChallenge } = options;
   if (!proof || typeof proof !== 'object') {
     return { ok: false, reason: 'Missing passkey proof.' };
+  }
+  if (options.expectedCredentialId && proof.credentialId !== options.expectedCredentialId) {
+    return { ok: false, reason: 'Passkey credential ID does not match pinned credential.' };
   }
   const spkiB64 = options.expectedPublicKeySpki ?? proof.publicKeySpki;
   if (!proof.credentialId || !spkiB64 || !proof.authenticatorData || !proof.clientDataJSON || !proof.signature) {
@@ -110,9 +144,9 @@ export function verifyPasskeyProof(options: {
     if (authData.length < 37) {
       return { ok: false, reason: 'Invalid authenticatorData length.' };
     }
-    // Check User Present (UP) bit (0x01)
-    if ((authData[32]! & 0x01) === 0) {
-      return { ok: false, reason: 'Authenticator did not confirm user presence.' };
+    // Require both UP (0x01) and UV (0x04)
+    if ((authData[32]! & 0x05) !== 0x05) {
+      return { ok: false, reason: 'Authenticator did not confirm user presence and verification (UP+UV).' };
     }
 
     const clientDataHash = createHash('sha256').update(clientDataRaw).digest();
@@ -138,6 +172,8 @@ export function verifyPasskeyProof(options: {
 }
 
 export class PasskeyAuthManager {
+  private readonly hostPasskeyPath: string | undefined;
+  private pinnedHostPasskey: PinnedHostPasskey | null = null;
   private readonly pairings = new Map<string, InternalPairing>();
   private readonly sessionsByToken = new Map<string, InternalSession>();
   private readonly sessionsById = new Map<string, InternalSession>();
@@ -147,6 +183,71 @@ export class PasskeyAuthManager {
   private readonly hostTokens = new Map<string, InternalHostToken>();
   private readonly securityChanges = new Map<string, InternalSecurityChange>();
 
+  constructor(dataDir?: string) {
+    if (dataDir) {
+      this.hostPasskeyPath = join(dataDir, 'host-passkey.json');
+      this.loadPinnedHostPasskey();
+    }
+  }
+
+  private loadPinnedHostPasskey(): void {
+    if (!this.hostPasskeyPath || !existsSync(this.hostPasskeyPath)) return;
+    try {
+      const parsed = JSON.parse(readFileSync(this.hostPasskeyPath, 'utf8')) as Partial<PinnedHostPasskey>;
+      if (parsed.credentialId && parsed.publicKeySpki) {
+        this.pinnedHostPasskey = {
+          credentialId: parsed.credentialId,
+          publicKeySpki: parsed.publicKeySpki,
+          enrolledAt: parsed.enrolledAt ?? Date.now()
+        };
+      }
+    } catch {
+      this.pinnedHostPasskey = null;
+    }
+  }
+
+  private persistPinnedHostPasskey(pinned: PinnedHostPasskey): void {
+    this.pinnedHostPasskey = pinned;
+    if (!this.hostPasskeyPath) return;
+    const tmp = `${this.hostPasskeyPath}.${randomUUID()}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(pinned, null, 2)}\n`, { mode: 0o600 });
+    renameSync(tmp, this.hostPasskeyPath);
+    try {
+      chmodSync(this.hostPasskeyPath, 0o600);
+    } catch {
+      // ignore on platforms without POSIX chmod
+    }
+  }
+
+  getPinnedHostPasskey(): PinnedHostPasskey | null {
+    return this.pinnedHostPasskey;
+  }
+
+  /**
+   * Verifies a host passkey proof against the pinned host credential (enrolling
+   * and pinning the credential on first host ceremony so arbitrary keys cannot
+   * later forge host approvals).
+   */
+  private verifyOrPinHostProof(proof: PasskeyProof, expectedChallenge: string) {
+    if (this.pinnedHostPasskey) {
+      return verifyPasskeyProof({
+        proof,
+        expectedChallenge,
+        expectedCredentialId: this.pinnedHostPasskey.credentialId,
+        expectedPublicKeySpki: this.pinnedHostPasskey.publicKeySpki
+      });
+    }
+    const checked = verifyPasskeyProof({ proof, expectedChallenge });
+    if (checked.ok) {
+      this.persistPinnedHostPasskey({
+        credentialId: checked.credentialId,
+        publicKeySpki: checked.publicKeySpki,
+        enrolledAt: Date.now()
+      });
+    }
+    return checked;
+  }
+
   private generateVerificationCode(): string {
     const a = String(randomInt(100, 1000));
     const b = String(randomInt(100, 1000));
@@ -155,10 +256,9 @@ export class PasskeyAuthManager {
 
   private pruneExpired(): void {
     const now = Date.now();
-    for (const p of this.pairings.values()) {
-      if (p.status === 'pending' && p.expiresAt <= now) {
-        p.status = 'expired';
-      }
+    for (const [id, p] of this.pairings) {
+      if (p.status === 'pending' && p.expiresAt <= now) p.status = 'expired';
+      if (p.status !== 'pending' && p.expiresAt + 60_000 <= now) this.pairings.delete(id);
     }
     for (const [token, s] of this.sessionsByToken) {
       if (s.expiresAt <= now) {
@@ -178,17 +278,24 @@ export class PasskeyAuthManager {
     for (const [t, ht] of this.hostTokens) {
       if (ht.expiresAt <= now || ht.used) this.hostTokens.delete(t);
     }
-    for (const sc of this.securityChanges.values()) {
+    for (const [id, sc] of this.securityChanges) {
       if (sc.status === 'pending' && sc.expiresAt <= now) sc.status = 'expired';
+      if (sc.status !== 'pending' && sc.expiresAt + 60_000 <= now) this.securityChanges.delete(id);
     }
   }
 
-  startPairing(clientLabel: string, clientIp: string): PairingRequestView {
+  startPairing(clientLabel: string, clientIp: string): { readonly pairing: PairingRequestView; readonly pollSecret: string } {
     this.pruneExpired();
+    if (this.pairings.size >= MAX_PENDING_ITEMS) {
+      const oldestKey = this.pairings.keys().next().value;
+      if (oldestKey) this.pairings.delete(oldestKey);
+    }
     const now = Date.now();
-    const pairId = `pair-${randomUUID().slice(0, 10)}`;
+    const pairId = `pair-${randomUUID()}`;
+    const pollSecret = toBase64Url(randomBytes(32));
     const entry: InternalPairing = {
       pairId,
+      pollSecret,
       verificationCode: this.generateVerificationCode(),
       clientLabel: clientLabel.trim() || `Client (${clientIp})`,
       clientIp,
@@ -197,11 +304,12 @@ export class PasskeyAuthManager {
       hostApproved: false,
       clientVerified: false,
       status: 'pending',
+      tokenDelivered: false,
       createdAt: now,
       expiresAt: now + 5 * 60_000
     };
     this.pairings.set(pairId, entry);
-    return this.toPublicPairing(entry);
+    return { pairing: this.toPublicPairing(entry), pollSecret };
   }
 
   listPendingPairings(): readonly PairingRequestView[] {
@@ -211,25 +319,41 @@ export class PasskeyAuthManager {
       .map((p) => this.toPublicPairing(p));
   }
 
-  getPairingStatus(pairId: string): {
-    readonly pairing: PairingRequestView;
-    readonly sessionToken?: string;
-    readonly session?: PairedSessionView;
-  } | null {
+  getPairingStatus(
+    pairId: string,
+    pollSecret?: string
+  ):
+    | {
+        readonly ok: true;
+        readonly pairing: PairingRequestView;
+        readonly sessionToken?: string;
+        readonly session?: PairedSessionView;
+      }
+    | { readonly ok: false; readonly status: 403 | 404; readonly reason: string } {
     this.pruneExpired();
     const p = this.pairings.get(pairId);
-    if (!p) return null;
+    if (!p) return { ok: false, status: 404, reason: 'Pairing not found.' };
+    if (!safeStringEqual(pollSecret, p.pollSecret)) {
+      return { ok: false, status: 403, reason: 'Invalid or missing pairing poll secret.' };
+    }
     const session = p.sessionId ? this.sessionsById.get(p.sessionId) : undefined;
+    let deliveredToken: string | undefined;
+    if (p.status === 'paired' && p.sessionToken && !p.tokenDelivered) {
+      deliveredToken = p.sessionToken;
+      p.tokenDelivered = true;
+      delete p.sessionToken;
+    }
     return {
+      ok: true,
       pairing: this.toPublicPairing(p),
-      ...(p.status === 'paired' && p.sessionToken ? { sessionToken: p.sessionToken } : {}),
+      ...(deliveredToken ? { sessionToken: deliveredToken } : {}),
       ...(session ? { session: this.toPublicSession(session) } : {})
     };
   }
 
   /**
    * Host side (MUST be called strictly from loopback): approves or rejects pairing
-   * with host passkey verification when `policy.requireMutualPasskey` is enabled.
+   * with pinned Host Passkey verification when `policy.requireMutualPasskey` is enabled.
    */
   hostDecidePairing(params: {
     readonly pairId: string;
@@ -251,10 +375,7 @@ export class PasskeyAuthManager {
       if (!params.proof) {
         return { ok: false, reason: 'Host passkey assertion is required to approve pairing.' };
       }
-      const checked = verifyPasskeyProof({
-        proof: params.proof,
-        expectedChallenge: p.hostChallenge
-      });
+      const checked = this.verifyOrPinHostProof(params.proof, p.hostChallenge);
       if (!checked.ok) return checked;
     }
 
@@ -264,10 +385,12 @@ export class PasskeyAuthManager {
   }
 
   /**
-   * Remote client side: proves possession of its WebAuthn passkey against `clientChallenge`.
+   * Remote client side: proves possession of its WebAuthn passkey against `clientChallenge`,
+   * authenticated by `pollSecret`.
    */
   clientVerifyPairing(params: {
     readonly pairId: string;
+    readonly pollSecret?: string;
     readonly proof: PasskeyProof;
     readonly policy: SecurityPolicy;
   }):
@@ -276,6 +399,9 @@ export class PasskeyAuthManager {
     this.pruneExpired();
     const p = this.pairings.get(params.pairId);
     if (!p) return { ok: false, reason: 'Pairing request not found.' };
+    if (!safeStringEqual(params.pollSecret, p.pollSecret)) {
+      return { ok: false, reason: 'Invalid or missing pairing poll secret.' };
+    }
     if (p.status !== 'pending') return { ok: false, reason: `Pairing is already ${p.status}.` };
 
     const checked = verifyPasskeyProof({
@@ -288,6 +414,10 @@ export class PasskeyAuthManager {
     p.clientCredentialId = checked.credentialId;
     p.clientPublicKeySpki = checked.publicKeySpki;
     const issuedToken = this.maybeFinalizePairing(p, params.policy);
+    if (issuedToken) {
+      p.tokenDelivered = true;
+      delete p.sessionToken;
+    }
     return {
       ok: true,
       pairing: this.toPublicPairing(p),
@@ -300,7 +430,7 @@ export class PasskeyAuthManager {
       return undefined;
     }
     const now = Date.now();
-    const sessionId = `sess-${randomUUID().slice(0, 10)}`;
+    const sessionId = `sess-${randomUUID()}`;
     const token = toBase64Url(randomBytes(32));
     const ttlMs = Math.max(1, policy.sessionTtlMinutes) * 60_000;
     const session: InternalSession = {
@@ -341,9 +471,6 @@ export class PasskeyAuthManager {
     return true;
   }
 
-  /**
-   * Issues a fresh short-lived challenge for a remote client's write operation.
-   */
   createWriteChallenge(sessionToken: string, action: string): {
     readonly ok: true;
     readonly challengeId: string;
@@ -354,7 +481,7 @@ export class PasskeyAuthManager {
     const session = this.sessionsByToken.get(sessionToken);
     if (!session) return { ok: false, reason: 'Invalid or expired remote session.' };
 
-    const challengeId = `wch-${randomUUID().slice(0, 10)}`;
+    const challengeId = `wch-${randomUUID()}`;
     const challenge = toBase64Url(randomBytes(32));
     this.writeChallenges.set(challengeId, {
       challengeId,
@@ -367,10 +494,6 @@ export class PasskeyAuthManager {
     return { ok: true, challengeId, challenge, credentialId: session.credentialId };
   }
 
-  /**
-   * Verifies the remote client's fresh WebAuthn passkey assertion for a write operation
-   * and returns a short-lived write authorization token.
-   */
   verifyWriteChallenge(params: {
     readonly sessionToken: string;
     readonly challengeId: string;
@@ -386,13 +509,10 @@ export class PasskeyAuthManager {
       return { ok: false, reason: 'Write challenge not found or already consumed.' };
     }
 
-    if (params.proof.credentialId !== session.credentialId) {
-      return { ok: false, reason: 'Passkey credential does not match the paired session.' };
-    }
-
     const checked = verifyPasskeyProof({
       proof: params.proof,
       expectedChallenge: entry.challenge,
+      expectedCredentialId: session.credentialId,
       expectedPublicKeySpki: session.publicKeySpki
     });
     if (!checked.ok) return checked;
@@ -404,7 +524,7 @@ export class PasskeyAuthManager {
     const graceMs = Math.max(0, params.policy.writePasskeyGraceSeconds) * 1000;
     const singleUse = graceMs === 0;
     const expiresAt = now + (singleUse ? 60_000 : graceMs);
-    const writeToken = toBase64Url(randomBytes(24));
+    const writeToken = toBase64Url(randomBytes(32));
     this.writeTokens.set(writeToken, {
       token: writeToken,
       sessionId: session.id,
@@ -415,9 +535,6 @@ export class PasskeyAuthManager {
     return { ok: true, writeToken, expiresAt };
   }
 
-  /**
-   * Checks whether a remote write request satisfies `policy.requireWritePasskey`.
-   */
   consumeWriteAuthorization(params: {
     readonly sessionToken?: string;
     readonly writeToken?: string;
@@ -446,10 +563,14 @@ export class PasskeyAuthManager {
     return false;
   }
 
-  // === Loopback Host Passkey Verification for Security Management Writes ===
-  createHostChallenge(action: string): { readonly challengeId: string; readonly challenge: string } {
+  // === Loopback Host Passkey Verification (pinned host credential) ===
+  createHostChallenge(action: string): {
+    readonly challengeId: string;
+    readonly challenge: string;
+    readonly pinnedCredentialId?: string;
+  } {
     this.pruneExpired();
-    const challengeId = `hch-${randomUUID().slice(0, 10)}`;
+    const challengeId = `hch-${randomUUID()}`;
     const challenge = toBase64Url(randomBytes(32));
     this.hostChallenges.set(challengeId, {
       challengeId,
@@ -458,7 +579,11 @@ export class PasskeyAuthManager {
       expiresAt: Date.now() + 2 * 60_000,
       used: false
     });
-    return { challengeId, challenge };
+    return {
+      challengeId,
+      challenge,
+      ...(this.pinnedHostPasskey ? { pinnedCredentialId: this.pinnedHostPasskey.credentialId } : {})
+    };
   }
 
   verifyHostChallenge(params: {
@@ -470,14 +595,11 @@ export class PasskeyAuthManager {
     if (!entry || entry.used) {
       return { ok: false, reason: 'Host passkey challenge not found or already consumed.' };
     }
-    const checked = verifyPasskeyProof({
-      proof: params.proof,
-      expectedChallenge: entry.challenge
-    });
+    const checked = this.verifyOrPinHostProof(params.proof, entry.challenge);
     if (!checked.ok) return checked;
 
     entry.used = true;
-    const hostWriteToken = toBase64Url(randomBytes(24));
+    const hostWriteToken = toBase64Url(randomBytes(32));
     const expiresAt = Date.now() + 60_000;
     this.hostTokens.set(hostWriteToken, {
       token: hostWriteToken,
@@ -507,7 +629,7 @@ export class PasskeyAuthManager {
     const session = this.sessionsByToken.get(params.sessionToken);
     if (!session) return { ok: false, reason: 'Paired remote passkey session is required.' };
     const now = Date.now();
-    const changeId = `sec-${randomUUID().slice(0, 10)}`;
+    const changeId = `sec-${randomUUID()}`;
     const entry: InternalSecurityChange = {
       changeId,
       sessionId: session.id,
@@ -557,12 +679,10 @@ export class PasskeyAuthManager {
     if (entry.status !== 'pending') {
       return { ok: false, reason: `Security change request is already ${entry.status}.` };
     }
-    if (params.proof.credentialId !== session.credentialId) {
-      return { ok: false, reason: 'Client passkey credential mismatch.' };
-    }
     const checked = verifyPasskeyProof({
       proof: params.proof,
       expectedChallenge: entry.clientChallenge,
+      expectedCredentialId: session.credentialId,
       expectedPublicKeySpki: session.publicKeySpki
     });
     if (!checked.ok) return checked;
@@ -593,10 +713,7 @@ export class PasskeyAuthManager {
     if (!params.proof) {
       return { ok: false, reason: 'Host passkey assertion is required to approve security changes.' };
     }
-    const checked = verifyPasskeyProof({
-      proof: params.proof,
-      expectedChallenge: entry.hostChallenge
-    });
+    const checked = this.verifyOrPinHostProof(params.proof, entry.hostChallenge);
     if (!checked.ok) return checked;
 
     entry.hostApproved = true;

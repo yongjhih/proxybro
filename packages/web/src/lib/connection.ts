@@ -15,11 +15,23 @@ export interface BootstrapSession {
   readonly initialView: ViewState;
 }
 
+export function sanitizeProxyUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Bootstraps connection parameters & initial ViewState from URL.
  * Security invariant: on hosted static pages, `#key=` is moved into tab-scoped
  * `history.state` and scrubbed from `location.hash` — NEVER written to
  * localStorage, sessionStorage, IndexedDB, or document.cookie.
+ * `#proxy=` is restricted strictly to http:/https: origins (prevents javascript: DOM XSS).
  */
 export function bootstrapFromLocation(): BootstrapSession {
   if (typeof window === 'undefined') {
@@ -38,7 +50,10 @@ export function bootstrapFromLocation(): BootstrapSession {
     const extracted = parseHostedHash(window.location.hash);
     const prevState = (window.history.state ?? {}) as { proxybroKey?: string; proxybroUrl?: string };
     const apiKey = extracted.apiKey ?? prevState.proxybroKey;
-    const proxyUrl = extracted.proxyUrl ?? prevState.proxybroUrl ?? `http://${DEFAULT_BIND_HOST}:${DEFAULT_PORT}`;
+    const proxyUrl =
+      sanitizeProxyUrl(extracted.proxyUrl) ??
+      sanitizeProxyUrl(prevState.proxybroUrl) ??
+      `http://${DEFAULT_BIND_HOST}:${DEFAULT_PORT}`;
 
     if (extracted.apiKey) {
       window.history.replaceState(

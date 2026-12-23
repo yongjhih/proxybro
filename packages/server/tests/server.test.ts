@@ -30,10 +30,12 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      // 1. CA cert download
-      const caRes = await fetch(`${baseUrl}/api/ca.pem`);
-      expect(caRes.status).toBe(200);
-      expect(await caRes.text()).toContain('BEGIN CERTIFICATE');
+      // 1. CA cert download (short URLs /ca, /ca.pem, /ca.crt + /api/ca.pem)
+      for (const caPath of ['/ca', '/ca.pem', '/ca.crt', '/api/ca.pem']) {
+        const caRes = await fetch(`${baseUrl}${caPath}`);
+        expect(caRes.status).toBe(200);
+        expect(await caRes.text()).toContain('BEGIN CERTIFICATE');
+      }
 
       // 2. Cross-origin hosted page requires API key
       const unauth = await fetch(`${baseUrl}/api/mocks`, {

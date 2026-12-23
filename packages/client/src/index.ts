@@ -152,12 +152,11 @@ export class ProxybroClient {
   }
 
   // Mutual passkey pairing & write re-verification
-  async startPairing(clientLabel: string): Promise<PairingRequestView> {
-    const res = await this.request<{ pairing: PairingRequestView }>('/api/auth/pair/start', {
+  async startPairing(clientLabel: string): Promise<{ pairing: PairingRequestView; pollSecret: string }> {
+    return this.request<{ pairing: PairingRequestView; pollSecret: string }>('/api/auth/pair/start', {
       method: 'POST',
       body: JSON.stringify({ clientLabel })
     });
-    return res.pairing;
   }
 
   async listPendingPairings(): Promise<readonly PairingRequestView[]> {
@@ -165,12 +164,17 @@ export class ProxybroClient {
     return res.pairings;
   }
 
-  getPairingStatus(pairId: string): Promise<{
+  getPairingStatus(
+    pairId: string,
+    pollSecret: string
+  ): Promise<{
     pairing: PairingRequestView;
     sessionToken?: string;
     session?: PairedSessionView;
   }> {
-    return this.request(`/api/auth/pair/${encodeURIComponent(pairId)}/status`);
+    return this.request(`/api/auth/pair/${encodeURIComponent(pairId)}/status`, {
+      headers: { 'x-proxybro-pair-secret': pollSecret }
+    });
   }
 
   hostApprovePairing(pairId: string, approve: boolean, proof?: PasskeyProof): Promise<{ pairing: PairingRequestView }> {
@@ -182,10 +186,12 @@ export class ProxybroClient {
 
   clientVerifyPairing(
     pairId: string,
+    pollSecret: string,
     proof: PasskeyProof
   ): Promise<{ pairing: PairingRequestView; sessionToken?: string }> {
     return this.request(`/api/auth/pair/${encodeURIComponent(pairId)}/client-verify`, {
       method: 'POST',
+      headers: { 'x-proxybro-pair-secret': pollSecret },
       body: JSON.stringify({ proof })
     });
   }
