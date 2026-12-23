@@ -21,6 +21,21 @@ export interface LocalPasskeyIdentity {
   readonly publicKeySpki: string;
 }
 
+export function isIpLiteralHost(hostname: string): boolean {
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(':');
+}
+
+function resolveWebAuthnRpId(): string {
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+  if (isIpLiteralHost(host)) {
+    const portPart = window.location.port ? `:${window.location.port}` : '';
+    throw new Error(
+      `WebAuthn Passkey cannot run on IP address "${host}". Open http://localhost${portPart}/ instead.`
+    );
+  }
+  return host;
+}
+
 export function isWebAuthnAvailable(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -40,16 +55,17 @@ export async function registerAndSignPasskey(
 ): Promise<{ readonly proof: PasskeyProof; readonly identity: LocalPasskeyIdentity }> {
   if (!isWebAuthnAvailable()) {
     throw new Error(
-      'WebAuthn Passkey requires a secure context (HTTPS with proxybro CA or localhost / adb reverse).'
+      'WebAuthn Passkey requires a secure context (HTTPS with proxybro CA or http://localhost).'
     );
   }
 
+  const rpId = resolveWebAuthnRpId();
   const userId = new Uint8Array(16);
   crypto.getRandomValues(userId);
 
   const created = (await navigator.credentials.create({
     publicKey: {
-      rp: { name: 'proxybro' },
+      rp: { id: rpId, name: 'proxybro' },
       user: {
         id: userId,
         name: displayName,
@@ -98,8 +114,10 @@ export async function assertExistingPasskey(
     );
   }
 
+  const rpId = resolveWebAuthnRpId();
   const assertion = (await navigator.credentials.get({
     publicKey: {
+      rpId,
       challenge: fromBase64Url(challenge),
       allowCredentials: [{ type: 'public-key', id: fromBase64Url(identity.credentialId) }],
       userVerification: 'required',
@@ -115,6 +133,41 @@ export async function assertExistingPasskey(
   return {
     credentialId: toBase64Url(assertion.rawId),
     publicKeySpki: identity.publicKeySpki,
+    authenticatorData: toBase64Url(resp.authenticatorData),
+    clientDataJSON: toBase64Url(resp.clientDataJSON),
+    signature: toBase64Url(resp.signature)
+  };
+}
+
+/**
+ * Prompts the OS/browser Passkey picker for a discoverable resident Passkey
+ * without relying on localStorage or sessionStorage. The server resolves the
+ * returned `credentialId` against `~/.proxybro/registered-devices.json`.
+ */
+export async function assertDiscoverablePasskey(challenge: string): Promise<PasskeyProof> {
+  if (!isWebAuthnAvailable()) {
+    throw new Error(
+      'WebAuthn Passkey requires a secure context (HTTPS with proxybro CA or http://localhost).'
+    );
+  }
+
+  const rpId = resolveWebAuthnRpId();
+  const assertion = (await navigator.credentials.get({
+    publicKey: {
+      rpId,
+      challenge: fromBase64Url(challenge),
+      userVerification: 'required',
+      timeout: 60_000
+    }
+  })) as PublicKeyCredential | null;
+
+  if (!assertion) {
+    throw new Error('Passkey sign-in was cancelled.');
+  }
+
+  const resp = assertion.response as AuthenticatorAssertionResponse;
+  return {
+    credentialId: toBase64Url(assertion.rawId),
     authenticatorData: toBase64Url(resp.authenticatorData),
     clientDataJSON: toBase64Url(resp.clientDataJSON),
     signature: toBase64Url(resp.signature)

@@ -26,6 +26,7 @@ import { DeviceRegistry, type ConnectedDevice } from '@proxybro/devices';
 import { ProxyEngine, isLoopbackIp, normalizeIp, type ProxyEngineOptions } from '@proxybro/proxy';
 import { PasskeyAuthManager, safeStringEqual } from './auth.js';
 import { handleMcpRequest, isMcpWriteTool, type JsonRpcRequest } from './mcp.js';
+import { runTrafficSimulation } from './sim.js';
 import { ProxybroStore, type ServerEvent } from './store.js';
 
 export interface ServerConfig {
@@ -188,6 +189,7 @@ export class ProxybroServer {
       client.res.end();
     }
     this.sseClients.clear();
+    this.httpServer.closeAllConnections?.();
     await new Promise<void>((resolveStop) => this.httpServer.close(() => resolveStop()));
   }
 
@@ -195,7 +197,12 @@ export class ProxybroServer {
     const hasLoopbackViewer = [...this.sseClients].some((c) => c.loopback && !c.res.destroyed);
     if (!hasLoopbackViewer && this.config.onHostAttentionNeeded) {
       const displayHost =
-        this.config.bindHost === '0.0.0.0' || this.config.bindHost === '::' ? '127.0.0.1' : this.config.bindHost;
+        this.config.bindHost === '0.0.0.0' ||
+        this.config.bindHost === '::' ||
+        this.config.bindHost === '127.0.0.1' ||
+        this.config.bindHost === '::1'
+          ? 'localhost'
+          : this.config.bindHost;
       this.config.onHostAttentionNeeded(`http://${displayHost}:${this.actualPort}/`);
     }
   }
@@ -231,13 +238,19 @@ export class ProxybroServer {
         'access-control-allow-headers',
         'content-type, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, x-proxybro-pair-secret, authorization'
       );
+      if (req.headers['access-control-request-private-network'] === 'true') {
+        res.setHeader('access-control-allow-private-network', 'true');
+      }
     }
   }
 
   /**
-   * Determines whether the request originates directly from the local loopback host:
-   * loopback TCP socket AND valid loopback Host header (blocking DNS rebinding)
-   * AND either no Origin header or a localhost Origin.
+   * Determines whether the request originates from this local machine:
+   * loopback TCP socket (`127.0.0.1` / `::1`) AND valid loopback Host header
+   * (blocking DNS rebinding) AND either no Origin header, a localhost Origin,
+   * or the official hosted proxybro App origin (`https://yongjhih.github.io`).
+   * Untrusted cross-site origins (e.g. `https://evil.example`) and any non-loopback
+   * network devices always return false and require remote authentication.
    */
   private isLoopbackHostRequest(req: IncomingMessage): boolean {
     if (!isLoopbackIp(req.socket.remoteAddress)) return false;
@@ -247,7 +260,10 @@ export class ProxybroServer {
     }
     const origin = req.headers.origin;
     if (!origin) return true;
-    return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin);
+    return (
+      /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(origin) ||
+      origin === 'https://yongjhih.github.io'
+    );
   }
 
   private extractSessionToken(req: IncomingMessage): string | undefined {
@@ -408,6 +424,7 @@ export class ProxybroServer {
         const rpcRes = await handleMcpRequest(rpcReq, {
           store: this.store,
           engine: this.engine,
+          proxyPort: this.actualPort,
           readOnly: pathname === '/app/mcp',
           ...(!authState.isLoopback ? { callerClientIp: normalizeIp(req.socket.remoteAddress) || 'remote' } : {})
         });
@@ -425,6 +442,18 @@ export class ProxybroServer {
     // Management HTTP API
     if (pathname.startsWith('/api/')) {
       await this.handleApiRoute(req, res, parsedUrl);
+      return;
+    }
+
+    // Redirect browser HTML navigation from raw loopback IP (127.0.0.1 / [::1]) to localhost
+    // because WebAuthn Passkey strictly forbids IP literals as RP ID ("This is an invalid domain.").
+    const hostHeader = (req.headers.host ?? '').trim().toLowerCase();
+    const isLoopbackIpHost = /^(127\.0\.0\.1|\[::1\])(:\d+)?$/.test(hostHeader);
+    const acceptsHtml = (req.headers.accept ?? '').includes('text/html');
+    if (req.method === 'GET' && isLoopbackIpHost && acceptsHtml && (pathname === '/' || pathname.endsWith('.html'))) {
+      const target = `http://localhost:${this.actualPort}${req.url ?? '/'}`;
+      res.writeHead(302, { location: target });
+      res.end();
       return;
     }
 
@@ -452,6 +481,7 @@ export class ProxybroServer {
           isLoopback,
           authorized: authState.authorized,
           hostWriteAuthorized: isLoopback && this.auth.hasValidHostWriteToken(hostToken),
+          hasRegisteredDevices: this.auth.listRegisteredDevices().length > 0,
           authMode: authState.authMode,
           security: policy,
           recordCount: this.store.listRecords().length,
@@ -459,6 +489,23 @@ export class ProxybroServer {
           ...(isLoopback ? { apiKey: this.store.apiKey } : {})
         });
         return;
+      }
+
+      // === 1-Step Client Passkey Reconnect for Already-Registered Remote Devices ===
+      if (method === 'POST' && pathname === '/api/auth/reconnect/start') {
+        return sendJson(res, 200, { ok: true, ...this.auth.createReconnectChallenge() });
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/reconnect/verify') {
+        const body = await readJsonBody(req);
+        const result = this.auth.verifyReconnectChallenge({
+          challengeId: String(body.challengeId ?? ''),
+          proof: body.proof as PasskeyProof,
+          clientIp,
+          policy: this.store.getSettings().security
+        });
+        if (!result.ok) return sendJson(res, 403, result);
+        return sendJson(res, 200, result);
       }
 
       // === Mutual Passkey Pairing Endpoints ===
@@ -687,6 +734,36 @@ export class ProxybroServer {
         }
       }
 
+      // === Registered Remote Devices Management (strictly loopback; revocation requires Host Passkey) ===
+      if (pathname === '/api/auth/registered-devices' && method === 'GET') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Listing registered remote devices is strictly allowed only from loopback.'
+          });
+        }
+        return sendJson(res, 200, { devices: this.auth.listRegisteredDevices() });
+      }
+      const regDevMatch = /^\/api\/auth\/registered-devices\/([^/]+)$/.exec(pathname);
+      if (regDevMatch && method === 'DELETE') {
+        if (!isLoopback) {
+          return sendJson(res, 403, {
+            error: 'LOOPBACK_ONLY_SECURITY_CHANGE',
+            reason: 'Revoking registered devices is strictly allowed only from loopback.'
+          });
+        }
+        const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
+        if (!this.auth.consumeHostWriteToken(hostToken, this.store.getSettings().security)) {
+          return sendJson(res, 403, {
+            error: 'HOST_PASSKEY_REQUIRED',
+            challengeRequired: true,
+            reason: 'Revoking registered devices requires Host Passkey verification.'
+          });
+        }
+        const ok = this.auth.revokeRegisteredDevice(decodeURIComponent(regDevMatch[1]!));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+
       // === Session Management (strictly loopback; revocation requires Host Passkey) ===
       if (pathname === '/api/auth/sessions' && method === 'GET') {
         if (!isLoopback) {
@@ -747,6 +824,24 @@ export class ProxybroServer {
         return;
       }
 
+      // Bulk archive current list & purge archived records (space management)
+      if (method === 'POST' && pathname === '/api/records/archive') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : undefined;
+        const archived = body.archived !== false;
+        const count = this.store.archiveRecords(ids, archived);
+        return sendJson(res, 200, { ok: true, count, archived });
+      }
+
+      if (method === 'DELETE' && pathname === '/api/records/archived') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : undefined;
+        const deleted = this.store.deleteArchivedRecords(ids);
+        return sendJson(res, 200, { ok: true, deleted });
+      }
+
       const recMatch = /^\/api\/records\/([^/]+)(?:\/(archive|resend))?$/.exec(pathname);
       if (recMatch) {
         const id = decodeURIComponent(recMatch[1]!);
@@ -758,6 +853,14 @@ export class ProxybroServer {
         }
         if (method === 'DELETE' && !sub) {
           if (!this.checkWriteAuth(req, res)) return;
+          const rec = this.store.getRecord(id);
+          if (!rec) return sendJson(res, 404, { error: 'Record not found' });
+          if (!rec.archived) {
+            return sendJson(res, 400, {
+              error: 'RECORD_NOT_ARCHIVED',
+              reason: 'Archive traffic records before deleting them to free space.'
+            });
+          }
           const ok = this.store.deleteRecord(id);
           return sendJson(res, ok ? 200 : 404, { ok });
         }
@@ -1017,6 +1120,19 @@ export class ProxybroServer {
         const limit = Number(url.searchParams.get('limit') ?? 20);
         const result = runRecipe(name, this.store.listRecords(), this.store.listMocks(), limit);
         return sendJson(res, 200, result);
+      }
+
+      // === Built-in Simulated Traffic Generator (for live waterfall, decoding & rule verification) ===
+      if (pathname === '/api/sim/traffic' && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const rounds = typeof body.rounds === 'number' ? body.rounds : 1;
+        const result = await runTrafficSimulation({
+          proxyHost: '127.0.0.1',
+          proxyPort: this.actualPort,
+          rounds
+        });
+        return sendJson(res, 200, { ok: true, ...result });
       }
 
       // === Focus App View ===

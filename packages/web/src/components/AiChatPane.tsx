@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  deepDecodeJson,
   matchesViewFilter,
   runRecipe,
   type MockRule,
@@ -8,11 +9,13 @@ import {
   type ViewState
 } from '@proxybro/core';
 import {
+  AtSignIcon,
   ExternalLinkIcon,
   SendHorizontalIcon,
   SparklesIcon,
   WrenchIcon
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { Button } from '@/components/ui/button';
 import {
@@ -82,6 +85,95 @@ interface AiChatPaneProps {
 const MCP_PAGE_URL = 'https://yongjhih.github.io/proxybro/mcp.html';
 const AI_PROXY_CONNECT_URL = `https://yongjhih.github.io/ai-proxy/dashboard#add-url=${encodeURIComponent(MCP_PAGE_URL)}`;
 
+function recordNumber(r: TrafficRecord, fallbackIndex: number): number {
+  return r.seq ?? fallbackIndex + 1;
+}
+
+function summarizeTrafficList(records: readonly TrafficRecord[]): { summary: string; table: string } {
+  if (records.length === 0) {
+    return { summary: '0 records in current traffic list.', table: '_No traffic records in current view._' };
+  }
+  let okCount = 0;
+  let errCount = 0;
+  let mutatedCount = 0;
+  let slowest = records[0]!;
+  for (const r of records) {
+    if (r.error || (r.status !== undefined && r.status >= 400)) errCount += 1;
+    else okCount += 1;
+    if (r.mutations.length > 0) mutatedCount += 1;
+    if (r.timing.totalMs > slowest.timing.totalMs) slowest = r;
+  }
+  const slowTag = slowest.seq !== undefined ? `#${slowest.seq}` : slowest.id.slice(0, 6);
+  const rows = records.slice(0, 15).map((r, idx) => {
+    const num = recordNumber(r, idx);
+    const st = r.error ? 'ERR' : String(r.status ?? '…');
+    const mod = r.mutations.length > 0 ? r.mutations.map((m) => m.kind).join(',') : '-';
+    return `| #${num} | ${st} | ${r.method} | ${r.timing.totalMs}ms | ${mod} | ${r.host}${r.path} |`;
+  });
+  const table = [
+    '| # | Status | Method | Time | Changes | Path |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...rows
+  ].join('\n');
+  const summary = `${records.length} requests in list (${okCount} ok, ${errCount} failing, ${mutatedCount} modified; slowest: ${slowTag} ${slowest.method} ${slowest.path} ${slowest.timing.totalMs}ms).`;
+  return { summary, table };
+}
+
+function describeRecord(record: TrafficRecord, num: number): string {
+  let bodyPreview = '(no response body)';
+  if (record.responseBody?.content) {
+    try {
+      const parsed = JSON.parse(record.responseBody.content) as unknown;
+      const decoded = deepDecodeJson(parsed);
+      bodyPreview = JSON.stringify(decoded.value, null, 2).slice(0, 600);
+    } catch {
+      bodyPreview = record.responseBody.content.slice(0, 400);
+    }
+  }
+  return JSON.stringify(
+    {
+      ref: `#${num}`,
+      method: record.method,
+      url: record.url,
+      status: record.error ? `ERR: ${record.error}` : (record.status ?? 'pending'),
+      client: record.client.id,
+      timing: `${record.timing.waitingMs}ms wait + ${record.timing.downloadingMs}ms dl = ${record.timing.totalMs}ms`,
+      mutations: record.mutations.map((m) => `[${m.kind}] ${m.summary}`),
+      responsePreview: bodyPreview
+    },
+    null,
+    2
+  );
+}
+
+/**
+ * Extracts explicit `@#N`, `@N`, or `#N` record references from a user prompt.
+ */
+function resolveMentionedRecords(
+  prompt: string,
+  records: readonly TrafficRecord[]
+): readonly { readonly num: number; readonly record: TrafficRecord }[] {
+  const byNum = new Map<number, TrafficRecord>();
+  records.forEach((r, idx) => {
+    byNum.set(recordNumber(r, idx), r);
+  });
+
+  const found: { num: number; record: TrafficRecord }[] = [];
+  const seen = new Set<number>();
+  const regex = /(?:@#?|#)(\d+)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(prompt)) !== null) {
+    const num = Number(m[1]);
+    if (seen.has(num)) continue;
+    const rec = byNum.get(num);
+    if (rec) {
+      seen.add(num);
+      found.push({ num, record: rec });
+    }
+  }
+  return found;
+}
+
 export function AiChatPane({
   records,
   mocks,
@@ -93,6 +185,7 @@ export function AiChatPane({
 }: AiChatPaneProps) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       id: 'welcome',
@@ -100,6 +193,19 @@ export function AiChatPane({
       text: messages.chatWelcome
     }
   ]);
+
+  const selectedNum = useMemo(() => {
+    if (!selectedRecord) return null;
+    const idx = records.findIndex((r) => r.id === selectedRecord.id);
+    return selectedRecord.seq ?? (idx >= 0 ? idx + 1 : null);
+  }, [selectedRecord, records]);
+
+  const insertSelectedMention = () => {
+    if (!selectedRecord || selectedNum === null) return;
+    const tag = `@#${selectedNum}`;
+    setInput((prev) => (prev.includes(tag) ? prev : prev.trim() ? `${tag} ${prev}` : `${tag} `));
+    textareaRef.current?.focus();
+  };
 
   const runPrompt = async (rawPrompt: string) => {
     const prompt = rawPrompt.trim();
@@ -121,6 +227,18 @@ export function AiChatPane({
     let mcpConnectUrl: string | undefined;
 
     try {
+      const mentioned = resolveMentionedRecords(prompt, records);
+      const wantsCreateMock =
+        (lower.includes('mock') || lower.includes('模擬') || lower.includes('モック')) &&
+        (lower.includes('500') ||
+          lower.includes('503') ||
+          lower.includes('404') ||
+          lower.includes('200') ||
+          lower.includes('create') ||
+          lower.includes('建立') ||
+          lower.includes('作成') ||
+          lower.includes('생성'));
+
       if (lower.includes('mcp') || lower.includes('ai-proxy')) {
         traces.push({
           id: `t-${Date.now()}`,
@@ -128,8 +246,8 @@ export function AiChatPane({
           durationMs: Math.max(1, Math.round(performance.now() - start)),
           output: JSON.stringify(
             {
-              localFullMcp: 'http://127.0.0.1:8888/mcp',
-              localReadOnlyAppMcp: 'http://127.0.0.1:8888/app/mcp',
+              localFullMcp: 'http://localhost:8888/mcp',
+              localReadOnlyAppMcp: 'http://localhost:8888/app/mcp',
               staticMcpPage: MCP_PAGE_URL,
               cli: `npx ai-proxy add ${MCP_PAGE_URL}`
             },
@@ -139,6 +257,79 @@ export function AiChatPane({
         });
         replyText = messages.chatMcpReply;
         mcpConnectUrl = AI_PROXY_CONNECT_URL;
+      } else if (wantsCreateMock) {
+        const target = mentioned[0]?.record;
+        const targetNum = mentioned[0]?.num;
+        if (!target) {
+          replyText = messages.chatSelectRecordFirst;
+        } else {
+          const statusMatch = /\b([245]\d\d)\b/.exec(prompt);
+          const status = statusMatch ? Number(statusMatch[1]) : 503;
+          await onCreateQuickMock(target, status);
+          onFocusView({ selectedRecordId: target.id });
+          traces.push({
+            id: `t-${Date.now()}`,
+            tool: `create_mock(#${targetNum} ${target.method} ${target.path} -> ${status})`,
+            durationMs: Math.max(1, Math.round(performance.now() - start)),
+            output: JSON.stringify(
+              {
+                ref: `#${targetNum}`,
+                method: target.method,
+                urlPattern: `${target.scheme}://${target.host}${target.path}`,
+                status,
+                client: target.client.id,
+                liveServer: connected
+              },
+              null,
+              2
+            )
+          });
+          replyText = `${messages.chatMockCreated} (#${targetNum} · ${status} · ${target.client.id})`;
+        }
+      } else if (mentioned.length >= 2) {
+        const rows = mentioned.map(({ num, record: r }) =>
+          `| #${num} | ${r.error ? 'ERR' : (r.status ?? '…')} | ${r.method} | ${r.timing.waitingMs}ms / ${r.timing.totalMs}ms | ${r.client.id} | ${r.host}${r.path} |`
+        );
+        const table = [
+          '| # | Status | Method | Wait / Total | Client | Path |',
+          '| --- | --- | --- | --- | --- | --- |',
+          ...rows
+        ].join('\n');
+        traces.push({
+          id: `t-${Date.now()}`,
+          tool: `compare(${mentioned.map((x) => `#${x.num}`).join(', ')})`,
+          durationMs: Math.max(1, Math.round(performance.now() - start)),
+          output: table
+        });
+        replyText = `Compared ${mentioned.map((x) => `#${x.num}`).join(' vs ')} from the current traffic list.`;
+      } else if (mentioned.length === 1) {
+        const { num, record: target } = mentioned[0]!;
+        onFocusView({ selectedRecordId: target.id });
+        traces.push({
+          id: `t-${Date.now()}`,
+          tool: `get_record(#${num} ${target.method} ${target.path})`,
+          durationMs: Math.max(1, Math.round(performance.now() - start)),
+          output: describeRecord(target, num)
+        });
+        const statusDesc = target.error ? `ERR (${target.error})` : String(target.status ?? 'pending');
+        replyText = `#${num} ${target.method} ${target.host}${target.path} → ${statusDesc} (${target.timing.totalMs}ms, client: ${target.client.id}).`;
+      } else if (
+        lower.includes('summary') ||
+        lower.includes('overview') ||
+        lower.includes('總結') ||
+        lower.includes('列表') ||
+        lower.includes('全部') ||
+        lower.includes('サマリー') ||
+        lower.includes('요약')
+      ) {
+        const res = summarizeTrafficList(records);
+        traces.push({
+          id: `t-${Date.now()}`,
+          tool: `summarize_traffic_list(${records.length})`,
+          durationMs: Math.max(1, Math.round(performance.now() - start)),
+          output: res.table
+        });
+        replyText = res.summary;
       } else if (
         lower.includes('fail') ||
         lower.includes('error') ||
@@ -186,34 +377,6 @@ export function AiChatPane({
         });
         replyText = res.summary;
       } else if (
-        (lower.includes('mock') || lower.includes('模擬') || lower.includes('モック')) &&
-        (lower.includes('500') || lower.includes('503') || lower.includes('404') || lower.includes('create') || lower.includes('建立'))
-      ) {
-        if (!selectedRecord) {
-          replyText = messages.chatSelectRecordFirst;
-        } else {
-          const statusMatch = /\b([45]\d\d|200)\b/.exec(prompt);
-          const status = statusMatch ? Number(statusMatch[1]) : 503;
-          await onCreateQuickMock(selectedRecord, status);
-          traces.push({
-            id: `t-${Date.now()}`,
-            tool: `create_mock(${selectedRecord.method} ${selectedRecord.path} -> ${status})`,
-            durationMs: Math.max(1, Math.round(performance.now() - start)),
-            output: JSON.stringify(
-              {
-                method: selectedRecord.method,
-                urlPattern: `${selectedRecord.scheme}://${selectedRecord.host}${selectedRecord.path}`,
-                status,
-                client: selectedRecord.client.id,
-                liveServer: connected
-              },
-              null,
-              2
-            )
-          });
-          replyText = `${messages.chatMockCreated} (${status} · ${selectedRecord.client.id})`;
-        }
-      } else if (
         lower.includes('mock') ||
         lower.includes('模擬') ||
         lower.includes('モック')
@@ -252,7 +415,10 @@ export function AiChatPane({
             matched.length > 0
               ? matched
                   .slice(0, 10)
-                  .map((r) => `${r.status ?? 'ERR'} ${r.method} ${r.url} (${r.timing.totalMs}ms · ${r.client.id})`)
+                  .map(
+                    (r, idx) =>
+                      `#${recordNumber(r, idx)} ${r.status ?? 'ERR'} ${r.method} ${r.url} (${r.timing.totalMs}ms · ${r.client.id})`
+                  )
                   .join('\n')
               : 'No matching traffic records.'
         });
@@ -285,6 +451,7 @@ export function AiChatPane({
   };
 
   const quickRecipes: { readonly label: string; readonly prompt: string; readonly recipe?: RecipeName }[] = [
+    { label: messages.chatQuickSummary, prompt: 'summary' },
     { label: messages.chatQuickFailures, prompt: 'failures', recipe: 'failures' },
     { label: messages.chatQuickSlowest, prompt: 'slowest', recipe: 'slowest' },
     { label: messages.chatQuickChanges, prompt: 'changes', recipe: 'changes' },
@@ -299,7 +466,12 @@ export function AiChatPane({
           <SparklesIcon className="size-3.5 text-primary" />
           <span>{messages.chatTitle}</span>
         </div>
-        <span className="font-mono text-[11px] text-muted-foreground">/mcp</span>
+        <div className="flex items-center gap-1.5">
+          <Badge variant="secondary" data-testid="chat-list-scope-badge" className="h-5 font-mono text-[10px] tabular-nums">
+            {messages.chatScopeList}: {records.length}
+          </Badge>
+          <span className="font-mono text-[11px] text-muted-foreground">/mcp</span>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1">
@@ -366,6 +538,7 @@ export function AiChatPane({
                             <Button
                               size="xs"
                               variant="outline"
+                              nativeButton={false}
                               render={
                                 <a href={turn.mcpConnectUrl} target="_blank" rel="noreferrer" />
                               }
@@ -387,7 +560,7 @@ export function AiChatPane({
       </div>
 
       <div className="flex flex-col gap-2 border-t bg-background p-2.5">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {quickRecipes.map((item) => (
             <Button
               key={item.label}
@@ -401,8 +574,28 @@ export function AiChatPane({
           ))}
         </div>
 
+        {/* Optional 1-click @#N mention chip for the currently selected Traffic Item */}
+        {selectedRecord && selectedNum !== null && (
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <Button
+              size="xs"
+              variant="secondary"
+              data-testid="chat-at-selected-btn"
+              onClick={insertSelectedMention}
+              title={messages.chatMentionSelected}
+              className="max-w-full font-mono text-[11px]"
+            >
+              <AtSignIcon data-icon="inline-start" />
+              <span className="truncate">
+                #{selectedNum} {selectedRecord.method} {selectedRecord.path}
+              </span>
+            </Button>
+          </div>
+        )}
+
         <InputGroup>
           <InputGroupTextarea
+            ref={textareaRef}
             rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}

@@ -99,7 +99,7 @@ export function TimelineOverview({
 
       items.push({
         id: r.id,
-        label: `${r.method} ${r.path} · ${r.error ? 'ERR' : (r.status ?? '…')} · ${r.timing.totalMs}ms`,
+        label: `${r.seq !== undefined ? `#${r.seq} ` : ''}${r.method} ${r.path} · ${r.error ? 'ERR' : (r.status ?? '…')} · ${r.timing.totalMs}ms`,
         lane: chosenLane,
         leftPct,
         widthPct,

@@ -30,6 +30,7 @@ const mockRegisterPasskey = vi.fn().mockResolvedValue({
 
 vi.mock('../src/lib/webauthn', () => ({
   isWebAuthnAvailable: () => true,
+  assertDiscoverablePasskey: (...args: unknown[]) => mockAssertPasskey(...args),
   assertExistingPasskey: (...args: unknown[]) => mockAssertPasskey(...args),
   registerAndSignPasskey: (...args: unknown[]) => mockRegisterPasskey(...args)
 }));
@@ -162,9 +163,13 @@ describe('@proxybro/web full UX interactions', () => {
   it('inspects records, toggles masked secrets, opens 1-click Mock drawer, archives, deletes, and uses AI Chat', async () => {
     render(<App />);
 
-    // Select first record (GET /v1/feed with masked Authorization secret)
+    // Select first record (#1 GET /v2/feed with masked Authorization secret)
+    const seqBadges = screen.getAllByTestId('traffic-row-seq');
+    expect(seqBadges.map((el) => el.textContent)).toEqual(['#1', '#2', '#3']);
+
     const rows = getTrafficRows();
     fireEvent.click(rows[0]!);
+    expect(screen.getByTestId('inspector-record-seq').textContent).toBe('#1');
 
     // Headers tab: secret is masked until clicked
     fireEvent.click(screen.getByRole('tab', { name: 'Headers' }));
@@ -178,22 +183,50 @@ describe('@proxybro/web full UX interactions', () => {
     expect(screen.getByText('Traffic Rules & Security Settings')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    // Switch right pane to AI Chat and run quick recipe + custom query
+    // Switch right pane to AI Chat (scoped to whole traffic list, with optional @#N mention chip)
     fireEvent.click(screen.getAllByRole('button', { name: 'AI Chat' })[0]!);
+    expect(screen.getByTestId('chat-list-scope-badge').textContent).toContain('3');
+
+    // Run whole-list Summary & Failures recipe
+    fireEvent.click(screen.getByRole('button', { name: 'List Summary' }));
+    expect(await screen.findByText(/3 requests in list/i)).toBeTruthy();
+
+    // Click @#1 mention chip to insert @#1 into chat input and ask specifically about #1
+    fireEvent.click(screen.getByTestId('chat-at-selected-btn'));
+    const chatInput = screen.getByPlaceholderText(/Ask about the whole traffic list/i) as HTMLTextAreaElement;
+    expect(chatInput.value).toContain('@#1');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/#1 GET api\.example\.test\/v2\/feed/i)).toBeTruthy();
+
+    // Ask about Failures + MCP connect CTA
     fireEvent.click(screen.getByRole('button', { name: 'Failures' }));
     expect(await screen.findByText(/failing request/i)).toBeTruthy();
 
-    const chatInput = screen.getByPlaceholderText(/Ask about failures/i);
     fireEvent.change(chatInput, { target: { value: 'How do I connect MCP?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText(/Add to local ai-proxy/i)).toBeTruthy();
 
-    // Switch back to Inspector and Archive + Delete a record
+    // Active (unarchived) record in Inspector should NOT show Archive or Delete buttons
     fireEvent.click(screen.getAllByRole('button', { name: 'Inspect' })[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-    // Archived record hidden by default -> 2 records left
-    expect(getTrafficRows()).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+
+    // Clear Failures filter from AI Chat so all 3 active records are in the list
+    const clearBtn = screen.queryByRole('button', { name: 'Clear filters' });
+    if (clearBtn) fireEvent.click(clearBtn);
+
+    // 1-click bulk Archive List clears active traffic list cleanly
+    fireEvent.click(screen.getByTestId('archive-list-btn'));
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // Toggle Archived switch ON -> shows archived records + Delete Archived button
+    fireEvent.click(screen.getByRole('switch'));
+    expect(getTrafficRows()).toHaveLength(3);
+    expect(screen.getByTestId('delete-archived-btn')).toBeTruthy();
+
+    // Clicking Delete Archived purges archived items to free space
+    fireEvent.click(screen.getByTestId('delete-archived-btn'));
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('toggles theme, exposes CA download link, and switches mobile bottom navigation tabs', () => {
@@ -202,6 +235,11 @@ describe('@proxybro/web full UX interactions', () => {
     // CA download button points directly to /ca.pem
     const caLink = screen.getByRole('button', { name: 'CA' });
     expect(caLink.getAttribute('href')).toContain('/ca.pem');
+
+    // 1-click Simulate Traffic button appends simulated record in preview mode
+    expect(getTrafficRows()).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('simulate-traffic-btn'));
+    expect(getTrafficRows()).toHaveLength(4);
 
     // Dark mode toggle switches documentElement class
     const themeBtn = screen.getByRole('button', { name: 'Toggle Light/Dark Theme' });
@@ -213,7 +251,7 @@ describe('@proxybro/web full UX interactions', () => {
     const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' });
     fireEvent.click(within(mobileNav).getByRole('button', { name: 'Scope' }));
     fireEvent.click(within(mobileNav).getByRole('button', { name: 'AI Chat' }));
-    expect(screen.getByPlaceholderText(/Ask about failures/i)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Ask about the whole traffic list/i)).toBeTruthy();
   });
 
   it('requires ZERO auth to read on localhost, prompts Host Passkey ONCE on first write, and reuses token on second write', async () => {
@@ -364,16 +402,14 @@ describe('@proxybro/web full UX interactions', () => {
     });
     expect(screen.queryByText('Localhost One-Time Write Passkey')).toBeNull();
 
-    // First write (enable Slow 3G) triggers ONE Host Passkey dialog
+    // First write (enable Slow 3G) DIRECTLY triggers Host Passkey (no intermediate modal click needed!)
     const throttleSelect = screen.getByTestId('toolbar-throttle-select') as HTMLSelectElement;
     fireEvent.change(throttleSelect, { target: { value: 'slow-3g' } });
-
-    expect(await screen.findByText('Localhost One-Time Write Passkey')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Verify Host Passkey Once' }));
 
     await waitFor(() => {
       expect(throttleSelect.value).toBe('slow-3g');
     });
+    expect(screen.queryByText('Localhost One-Time Write Passkey')).toBeNull();
     expect(mockAssertPasskey).toHaveBeenCalledTimes(1);
 
     // Second write (turn throttling off) succeeds IMMEDIATELY with ZERO extra Passkey prompts!
@@ -418,6 +454,22 @@ describe('PasskeyDialogs UX', () => {
     fireEvent.click(screen.getByRole('button', { name: /Verify Host Passkey & Approve/i }));
     await waitFor(() => expect(onApprove).toHaveBeenCalledWith(pairing));
 
+    const onReconnect = vi.fn().mockResolvedValue(undefined);
+    rerender(
+      <RemotePairingDialog
+        open={true}
+        onOpenChange={() => {}}
+        activePairing={null}
+        hasRegisteredDevices={true}
+        messages={MESSAGES['zh-TW']}
+        onReconnectPasskey={onReconnect}
+        onStartPairing={async () => {}}
+        onVerifyClientPasskey={async () => {}}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /已註冊裝置：Passkey 直接重連/i }));
+    await waitFor(() => expect(onReconnect).toHaveBeenCalledTimes(1));
+
     rerender(
       <RemotePairingDialog
         open={true}
@@ -428,7 +480,7 @@ describe('PasskeyDialogs UX', () => {
         onVerifyClientPasskey={async () => {}}
       />
     );
-    expect(screen.getByText('http://127.0.0.1:8888/')).toBeTruthy();
+    expect(screen.getByText('http://localhost:8888/')).toBeTruthy();
 
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     rerender(

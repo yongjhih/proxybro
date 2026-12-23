@@ -19,6 +19,7 @@ import {
 export type ServerEvent =
   | { readonly type: 'record_upsert'; readonly record: TrafficRecord }
   | { readonly type: 'record_delete'; readonly id: string }
+  | { readonly type: 'records_bulk_updated' }
   | { readonly type: 'rules_updated' }
   | { readonly type: 'devices_updated' }
   | { readonly type: 'settings_updated'; readonly settings: ProxySettings }
@@ -49,6 +50,7 @@ export class ProxybroStore {
   private readonly rulesPath: string;
   private readonly settingsPath: string;
   private readonly recordMap = new Map<string, TrafficRecord>();
+  private nextRecordSeq = 1;
   private mocks: MockRule[] = [];
   private headers: HeaderRule[] = [];
   private streams: StreamRule[] = [];
@@ -179,12 +181,15 @@ export class ProxybroStore {
   }
 
   upsertRecord(record: TrafficRecord): void {
-    if (!this.recordMap.has(record.id) && this.recordMap.size >= this.maxRecords) {
+    const existing = this.recordMap.get(record.id);
+    if (!existing && this.recordMap.size >= this.maxRecords) {
       const oldestKey = this.recordMap.keys().next().value;
       if (oldestKey !== undefined) this.recordMap.delete(oldestKey);
     }
-    this.recordMap.set(record.id, record);
-    this.emit({ type: 'record_upsert', record });
+    const seq = existing?.seq ?? record.seq ?? this.nextRecordSeq++;
+    const numbered: TrafficRecord = record.seq === seq ? record : { ...record, seq };
+    this.recordMap.set(numbered.id, numbered);
+    this.emit({ type: 'record_upsert', record: numbered });
   }
 
   setRecordArchived(id: string, archived: boolean): TrafficRecord | null {
@@ -195,10 +200,36 @@ export class ProxybroStore {
     return updated;
   }
 
+  archiveRecords(ids?: readonly string[], archived = true): number {
+    let count = 0;
+    const targetIds = ids ? new Set(ids) : null;
+    for (const [id, rec] of this.recordMap) {
+      if (targetIds && !targetIds.has(id)) continue;
+      if (rec.archived === archived) continue;
+      this.recordMap.set(id, { ...rec, archived });
+      count += 1;
+    }
+    if (count > 0) this.emit({ type: 'records_bulk_updated' });
+    return count;
+  }
+
   deleteRecord(id: string): boolean {
     if (!this.recordMap.delete(id)) return false;
     this.emit({ type: 'record_delete', id });
     return true;
+  }
+
+  deleteArchivedRecords(ids?: readonly string[]): number {
+    let deleted = 0;
+    const targetIds = ids ? new Set(ids) : null;
+    for (const [id, rec] of [...this.recordMap.entries()]) {
+      if (!rec.archived) continue;
+      if (targetIds && !targetIds.has(id)) continue;
+      this.recordMap.delete(id);
+      deleted += 1;
+    }
+    if (deleted > 0) this.emit({ type: 'records_bulk_updated' });
+    return deleted;
   }
 
   // Mocks

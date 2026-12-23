@@ -13,6 +13,7 @@ import type {
   PairedSessionView,
   PairingRequestView,
   PasskeyProof,
+  RegisteredDeviceView,
   SecurityChangeRequestView,
   SecurityPolicy
 } from '@proxybro/core';
@@ -21,6 +22,19 @@ export interface PinnedHostPasskey {
   readonly credentialId: string;
   readonly publicKeySpki: string;
   readonly enrolledAt: number;
+}
+
+interface InternalRegisteredDevice extends RegisteredDeviceView {
+  readonly publicKeySpki: string;
+  clientIp: string;
+  lastConnectedAt: number;
+}
+
+interface InternalReconnectChallenge {
+  readonly challengeId: string;
+  readonly challenge: string;
+  readonly expiresAt: number;
+  used: boolean;
 }
 
 interface InternalPairing extends PairingRequestView {
@@ -174,7 +188,11 @@ export function verifyPasskeyProof(options: {
 
 export class PasskeyAuthManager {
   private readonly hostPasskeyPath: string | undefined;
+  private readonly registeredDevicesPath: string | undefined;
   private pinnedHostPasskey: PinnedHostPasskey | null = null;
+  private readonly registeredByCredId = new Map<string, InternalRegisteredDevice>();
+  private readonly registeredById = new Map<string, InternalRegisteredDevice>();
+  private readonly reconnectChallenges = new Map<string, InternalReconnectChallenge>();
   private readonly pairings = new Map<string, InternalPairing>();
   private readonly sessionsByToken = new Map<string, InternalSession>();
   private readonly sessionsById = new Map<string, InternalSession>();
@@ -187,8 +205,187 @@ export class PasskeyAuthManager {
   constructor(dataDir?: string) {
     if (dataDir) {
       this.hostPasskeyPath = join(dataDir, 'host-passkey.json');
+      this.registeredDevicesPath = join(dataDir, 'registered-devices.json');
       this.loadPinnedHostPasskey();
+      this.loadRegisteredDevices();
     }
+  }
+
+  private loadRegisteredDevices(): void {
+    if (!this.registeredDevicesPath || !existsSync(this.registeredDevicesPath)) return;
+    try {
+      const parsed = JSON.parse(readFileSync(this.registeredDevicesPath, 'utf8')) as Partial<InternalRegisteredDevice>[];
+      if (!Array.isArray(parsed)) return;
+      for (const item of parsed) {
+        if (item.id && item.credentialId && item.publicKeySpki) {
+          const rec: InternalRegisteredDevice = {
+            id: item.id,
+            clientLabel: item.clientLabel ?? 'Registered Device',
+            clientIp: item.clientIp ?? 'unknown',
+            credentialId: item.credentialId,
+            publicKeySpki: item.publicKeySpki,
+            registeredAt: item.registeredAt ?? Date.now(),
+            lastConnectedAt: item.lastConnectedAt ?? Date.now()
+          };
+          this.registeredByCredId.set(rec.credentialId, rec);
+          this.registeredById.set(rec.id, rec);
+        }
+      }
+    } catch {
+      // ignore corrupted file
+    }
+  }
+
+  private persistRegisteredDevices(): void {
+    if (!this.registeredDevicesPath) return;
+    const list = [...this.registeredById.values()];
+    const tmp = `${this.registeredDevicesPath}.${randomUUID()}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`, { mode: 0o600 });
+    renameSync(tmp, this.registeredDevicesPath);
+    try {
+      chmodSync(this.registeredDevicesPath, 0o600);
+    } catch {
+      // ignore on platforms without POSIX chmod
+    }
+  }
+
+  private upsertRegisteredDevice(params: {
+    readonly clientLabel: string;
+    readonly clientIp: string;
+    readonly credentialId: string;
+    readonly publicKeySpki: string;
+  }): InternalRegisteredDevice {
+    const now = Date.now();
+    const existing = this.registeredByCredId.get(params.credentialId);
+    if (existing) {
+      existing.clientIp = params.clientIp;
+      existing.lastConnectedAt = now;
+      this.persistRegisteredDevices();
+      return existing;
+    }
+    const rec: InternalRegisteredDevice = {
+      id: `dev-${randomUUID()}`,
+      clientLabel: params.clientLabel,
+      clientIp: params.clientIp,
+      credentialId: params.credentialId,
+      publicKeySpki: params.publicKeySpki,
+      registeredAt: now,
+      lastConnectedAt: now
+    };
+    this.registeredByCredId.set(rec.credentialId, rec);
+    this.registeredById.set(rec.id, rec);
+    this.persistRegisteredDevices();
+    return rec;
+  }
+
+  listRegisteredDevices(): readonly RegisteredDeviceView[] {
+    return [...this.registeredById.values()].map((d) => ({
+      id: d.id,
+      clientLabel: d.clientLabel,
+      clientIp: d.clientIp,
+      credentialId: d.credentialId,
+      registeredAt: d.registeredAt,
+      lastConnectedAt: d.lastConnectedAt
+    }));
+  }
+
+  revokeRegisteredDevice(deviceId: string): boolean {
+    const dev = this.registeredById.get(deviceId);
+    if (!dev) return false;
+    this.registeredById.delete(deviceId);
+    this.registeredByCredId.delete(dev.credentialId);
+    this.persistRegisteredDevices();
+    // Also revoke any live sessions belonging to this credential
+    for (const [id, s] of this.sessionsById) {
+      if (s.credentialId === dev.credentialId) {
+        this.sessionsById.delete(id);
+        this.sessionsByToken.delete(s.token);
+      }
+    }
+    return true;
+  }
+
+  createReconnectChallenge(): { readonly challengeId: string; readonly challenge: string; readonly expiresAt: number } {
+    this.pruneExpired();
+    const challengeId = `rch-${randomUUID()}`;
+    const challenge = toBase64Url(randomBytes(32));
+    const expiresAt = Date.now() + 2 * 60_000;
+    this.reconnectChallenges.set(challengeId, {
+      challengeId,
+      challenge,
+      expiresAt,
+      used: false
+    });
+    return { challengeId, challenge, expiresAt };
+  }
+
+  /**
+   * One-step Client Passkey reconnect for an already-registered remote device
+   * (e.g. after client reopen or server restart), without needing host re-approval.
+   */
+  verifyReconnectChallenge(params: {
+    readonly challengeId: string;
+    readonly proof: PasskeyProof;
+    readonly clientIp: string;
+    readonly policy: SecurityPolicy;
+  }):
+    | {
+        readonly ok: true;
+        readonly sessionToken: string;
+        readonly session: PairedSessionView;
+        readonly credentialId: string;
+        readonly publicKeySpki: string;
+      }
+    | { readonly ok: false; readonly reason: string } {
+    this.pruneExpired();
+    const entry = this.reconnectChallenges.get(params.challengeId);
+    if (!entry || entry.used) {
+      return { ok: false, reason: 'Reconnect challenge not found or already consumed.' };
+    }
+    const dev = params.proof?.credentialId ? this.registeredByCredId.get(params.proof.credentialId) : undefined;
+    if (!dev) {
+      return {
+        ok: false,
+        reason: 'This device Passkey is not registered on the proxy server. Complete mutual pairing first.'
+      };
+    }
+
+    const checked = verifyPasskeyProof({
+      proof: params.proof,
+      expectedChallenge: entry.challenge,
+      expectedCredentialId: dev.credentialId,
+      expectedPublicKeySpki: dev.publicKeySpki
+    });
+    if (!checked.ok) return checked;
+
+    entry.used = true;
+    const now = Date.now();
+    dev.clientIp = params.clientIp;
+    dev.lastConnectedAt = now;
+    this.persistRegisteredDevices();
+
+    const sessionId = `sess-${randomUUID()}`;
+    const token = toBase64Url(randomBytes(32));
+    const ttlMs = Math.max(1, params.policy.sessionTtlMinutes) * 60_000;
+    const session: InternalSession = {
+      id: sessionId,
+      token,
+      clientLabel: dev.clientLabel,
+      clientIp: params.clientIp,
+      credentialId: dev.credentialId,
+      publicKeySpki: dev.publicKeySpki,
+      createdAt: now,
+      expiresAt: now + ttlMs
+    };
+    this.sessionsByToken.set(token, session);
+    this.sessionsById.set(sessionId, session);
+    return {
+      ok: true,
+      sessionToken: token,
+      session: this.toPublicSession(session),
+      credentialId: dev.credentialId,
+      publicKeySpki: dev.publicKeySpki
+    };
   }
 
   private loadPinnedHostPasskey(): void {
@@ -266,6 +463,9 @@ export class PasskeyAuthManager {
         this.sessionsByToken.delete(token);
         this.sessionsById.delete(s.id);
       }
+    }
+    for (const [id, rc] of this.reconnectChallenges) {
+      if (rc.expiresAt <= now || rc.used) this.reconnectChallenges.delete(id);
     }
     for (const [id, c] of this.writeChallenges) {
       if (c.expiresAt <= now || c.used) this.writeChallenges.delete(id);
@@ -446,6 +646,12 @@ export class PasskeyAuthManager {
     };
     this.sessionsByToken.set(token, session);
     this.sessionsById.set(sessionId, session);
+    this.upsertRegisteredDevice({
+      clientLabel: p.clientLabel,
+      clientIp: p.clientIp,
+      credentialId: p.clientCredentialId,
+      publicKeySpki: p.clientPublicKeySpki
+    });
     p.status = 'paired';
     p.sessionId = sessionId;
     p.sessionToken = token;

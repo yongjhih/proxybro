@@ -111,8 +111,9 @@ export function TrafficTable({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         role="row"
-        className="grid grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_92px_62px] items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground max-lg:grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_62px] max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]"
+        className="grid grid-cols-[44px_56px_56px_minmax(0,1fr)_108px_82px_88px_60px] items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground max-lg:grid-cols-[44px_56px_56px_minmax(0,1fr)_108px_82px_60px] max-md:grid-cols-[36px_50px_50px_minmax(0,1fr)_54px]"
       >
+        <span>#</span>
         <span>{messages.colStatus}</span>
         <span>{messages.colMethod}</span>
         <span>{messages.colUrl}</span>
@@ -132,9 +133,10 @@ export function TrafficTable({
       >
         <div style={{ height: `${totalHeight}px`, position: 'relative' }}>
           <div style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
-            {visibleSlice.map((record) => {
+            {visibleSlice.map((record, sliceIdx) => {
               const selected = record.id === selectedId;
               const isStream = record.kind === 'ws' || record.kind === 'sse';
+              const displayNum = record.seq ?? records.length - (startIndex + sliceIdx);
               const leftPct = Math.max(0, Math.min(92, ((record.timing.startedAt - tableMinTs) / tableSpanMs) * 100));
               const widthPct = Math.max(
                 4,
@@ -154,13 +156,20 @@ export function TrafficTable({
                   onClick={() => onSelect(record)}
                   style={{ height: `${ROW_HEIGHT}px` }}
                   className={cn(
-                    'grid w-full grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_92px_62px] items-center gap-2 border-b border-border/60 px-3 text-left text-xs transition-colors max-lg:grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_62px] max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]',
+                    'grid w-full grid-cols-[44px_56px_56px_minmax(0,1fr)_108px_82px_88px_60px] items-center gap-2 border-b border-border/60 px-3 text-left text-xs transition-colors max-lg:grid-cols-[44px_56px_56px_minmax(0,1fr)_108px_82px_60px] max-md:grid-cols-[36px_50px_50px_minmax(0,1fr)_54px]',
                     selected
                       ? 'bg-accent text-accent-foreground'
                       : 'hover:bg-muted/60 text-foreground',
                     record.archived && 'opacity-55'
                   )}
                 >
+                  <span
+                    data-testid="traffic-row-seq"
+                    className="font-mono text-[11px] text-muted-foreground tabular-nums"
+                  >
+                    #{displayNum}
+                  </span>
+
                   <span className={cn('font-mono font-semibold tabular-nums', statusColorClass(record))}>
                     {record.error ? 'ERR' : (record.status ?? '…')}
                   </span>

@@ -31,6 +31,7 @@ import {
 } from '@proxybro/client';
 import {
   ActivityIcon,
+  ArchiveIcon,
   CheckIcon,
   DownloadIcon,
   FingerprintIcon,
@@ -42,10 +43,12 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PanelLeftIcon,
+  PlayIcon,
   RadioIcon,
   SearchIcon,
   SlidersHorizontalIcon,
   SunIcon,
+  Trash2Icon,
   WifiIcon,
   WifiOffIcon
 } from 'lucide-react';
@@ -79,6 +82,7 @@ import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/co
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
 import { cn } from '@/lib/utils';
 import {
+  assertDiscoverablePasskey,
   assertExistingPasskey,
   registerAndSignPasskey,
   type LocalPasskeyIdentity
@@ -120,6 +124,7 @@ function BrandMark() {
 interface PendingWriteRetry {
   readonly mode: 'remote-write' | 'host-write';
   readonly actionLabel: string;
+  readonly error?: string;
   readonly run: (token: string) => Promise<void>;
 }
 
@@ -130,6 +135,7 @@ export function App() {
   const [sessionToken, setSessionToken] = useState<string>('');
   const [hostWriteToken, setHostWriteToken] = useState<string>('');
   const [isLoopbackHost, setIsLoopbackHost] = useState(!boot.isHosted);
+  const [hasRegisteredDevices, setHasRegisteredDevices] = useState(false);
   const [connected, setConnected] = useState(false);
 
   const [locale, setLocale] = useState<Locale>(() =>
@@ -164,6 +170,7 @@ export function App() {
   const [drawerTab, setDrawerTab] = useState<'mocks' | 'headers' | 'streams' | 'security' | 'settings'>('mocks');
   const [mockDraft, setMockDraft] = useState<MockDraft | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [simulating, setSimulating] = useState(false);
 
   // Mutual Passkey & Per-Write Passkey states (kept strictly in memory)
   const [hostPendingPairing, setHostPendingPairing] = useState<PairingRequestView | null>(null);
@@ -202,6 +209,7 @@ export function App() {
       const health = await client.health();
       if (!health.ok) throw new Error('Proxy unavailable');
       setIsLoopbackHost(health.isLoopback);
+      setHasRegisteredDevices(Boolean(health.hasRegisteredDevices));
 
       if (!health.authorized) {
         setConnected(false);
@@ -213,7 +221,7 @@ export function App() {
 
       setConnected(true);
       const [recRes, mList, hList, sList, cfg] = await Promise.all([
-        client.listRecords(undefined, 2000),
+        client.listRecords({ includeArchived: true }, 2000),
         client.listMocks(),
         client.listHeaderRules(),
         client.listStreamRules(),
@@ -283,6 +291,8 @@ export function App() {
           scheduleFlush();
         } else if (eventType === 'record_delete' && typeof parsed.id === 'string') {
           setRecords((prev) => prev.filter((r) => r.id !== parsed.id));
+        } else if (eventType === 'records_bulk_updated') {
+          void client.listRecords({ includeArchived: true }, 2000).then((res) => setRecords(res.records)).catch(() => {});
         } else if (eventType === 'rules_updated') {
           void Promise.all([client.listMocks(), client.listHeaderRules(), client.listStreamRules()]).then(
             ([m, h, s]) => {
@@ -312,17 +322,28 @@ export function App() {
       }
     };
 
-    void (async () => {
+    let cancelled = false;
+    let reconnectTimer: number | null = null;
+
+    const connectSse = async () => {
       try {
         const res = await fetch(`${proxyUrl.replace(/\/$/, '')}/api/events`, {
           headers: client.buildHeaders(),
           signal: controller.signal
         });
-        if (!res.ok || !res.body) return;
+        if (!res.ok || !res.body) throw new Error('SSE stream unavailable');
+        if (isLoopbackHost) {
+          void Promise.all([client.listPendingPairings(), client.listPendingSecurityChanges()])
+            .then(([p, sc]) => {
+              if (p.length > 0) setHostPendingPairing(p[0] ?? null);
+              if (sc.length > 0) setHostPendingSecChange(sc[0] ?? null);
+            })
+            .catch(() => {});
+        }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
-        while (true) {
+        while (!cancelled) {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
@@ -341,11 +362,18 @@ export function App() {
       } catch {
         // aborted or disconnected
       }
-    })();
+      if (!cancelled) {
+        reconnectTimer = window.setTimeout(() => void connectSse(), 2000);
+      }
+    };
+
+    void connectSse();
 
     return () => {
+      cancelled = true;
       controller.abort();
       if (flushTimer !== null) window.clearTimeout(flushTimer);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
   }, [connected, proxyUrl, client, isLoopbackHost]);
 
@@ -369,11 +397,51 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [remotePairing, remotePollSecret, client]);
 
+  const verifyHostWriteOnce = useCallback(
+    async (actionLabel: string): Promise<string> => {
+      const ch = await client.requestHostChallenge(actionLabel);
+      const knownIdentity =
+        hostPasskeyIdentity ??
+        (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
+          ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
+          : null);
+      let proof;
+      if (knownIdentity) {
+        setHostPasskeyIdentity(knownIdentity);
+        proof = await assertExistingPasskey(ch.challenge, knownIdentity);
+      } else {
+        const reg = await registerAndSignPasskey(ch.challenge, 'proxybro Host');
+        setHostPasskeyIdentity(reg.identity);
+        proof = reg.proof;
+      }
+      const ver = await client.verifyHostChallenge(ch.challengeId, proof);
+      setHostWriteToken(ver.hostWriteToken);
+      client.setHostWriteToken(ver.hostWriteToken);
+      return ver.hostWriteToken;
+    },
+    [client, hostPasskeyIdentity]
+  );
+
+  const verifyRemoteWriteOnce = useCallback(
+    async (actionLabel: string): Promise<string> => {
+      if (!clientPasskeyIdentity) {
+        throw new Error('Please pair this device with Passkey first.');
+      }
+      const ch = await client.requestWriteChallenge(actionLabel);
+      const proof = await assertExistingPasskey(ch.challenge, clientPasskeyIdentity);
+      const ver = await client.verifyWriteChallenge(ch.challengeId, proof);
+      return ver.writeToken;
+    },
+    [client, clientPasskeyIdentity]
+  );
+
   /**
    * Executes a server write:
-   * - On localhost: reading requires no auth; first write triggers ONE Host Passkey
-   *   verification (cached in `hostWriteToken` for the session).
-   * - On non-loopback remote devices: triggers Client Passkey verification when required.
+   * - On localhost: reading requires no auth; first write directly pops the OS/browser
+   *   Host Passkey sheet (no extra intermediate modal button!) and caches `hostWriteToken`.
+   * - On non-loopback remote devices: directly pops this device's Passkey sheet.
+   * - Only falls back to `WritePasskeyPromptDialog` if the browser blocks or cancels
+   *   the direct Passkey ceremony so the user can see the reason and retry.
    */
   const executeWithWritePasskey = useCallback(
     async (actionLabel: string, fn: (writeToken?: string, hostToken?: string) => Promise<void>) => {
@@ -381,29 +449,43 @@ export function App() {
         await fn(undefined, hostWriteToken || undefined);
       } catch (err) {
         if (err instanceof HostPasskeyRequiredError) {
-          setPendingWriteRetry({
-            mode: 'host-write',
-            actionLabel,
-            run: async (newHostToken: string) => {
-              await fn(undefined, newHostToken);
-            }
-          });
-          return;
+          try {
+            const newHostToken = await verifyHostWriteOnce(actionLabel);
+            await fn(undefined, newHostToken);
+            return;
+          } catch (passkeyErr) {
+            setPendingWriteRetry({
+              mode: 'host-write',
+              actionLabel,
+              error: passkeyErr instanceof Error ? passkeyErr.message : String(passkeyErr),
+              run: async (newHostToken: string) => {
+                await fn(undefined, newHostToken);
+              }
+            });
+            return;
+          }
         }
         if (err instanceof WritePasskeyRequiredError) {
-          setPendingWriteRetry({
-            mode: 'remote-write',
-            actionLabel,
-            run: async (writeToken: string) => {
-              await fn(writeToken, undefined);
-            }
-          });
-          return;
+          try {
+            const writeToken = await verifyRemoteWriteOnce(actionLabel);
+            await fn(writeToken, undefined);
+            return;
+          } catch (passkeyErr) {
+            setPendingWriteRetry({
+              mode: 'remote-write',
+              actionLabel,
+              error: passkeyErr instanceof Error ? passkeyErr.message : String(passkeyErr),
+              run: async (writeToken: string) => {
+                await fn(writeToken, undefined);
+              }
+            });
+            return;
+          }
         }
         throw err;
       }
     },
-    [hostWriteToken]
+    [hostWriteToken, verifyHostWriteOnce, verifyRemoteWriteOnce]
   );
 
   const handleSelectNetworkProfile = useCallback(
@@ -433,6 +515,42 @@ export function App() {
     () => records.filter((r) => matchesViewFilter(r, view)),
     [records, view]
   );
+
+  const activeFilteredIds = useMemo(
+    () => filteredRecords.filter((r) => !r.archived).map((r) => r.id),
+    [filteredRecords]
+  );
+
+  const archivedCount = useMemo(
+    () => records.filter((r) => r.archived).length,
+    [records]
+  );
+
+  const handleArchiveCurrentList = useCallback(async () => {
+    if (activeFilteredIds.length === 0) return;
+    if (!connected) {
+      const idSet = new Set(activeFilteredIds);
+      setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: true } : r)));
+      return;
+    }
+    await executeWithWritePasskey('POST /api/records/archive', async (wt) => {
+      await client.archiveRecords(activeFilteredIds, true, wt);
+      const idSet = new Set(activeFilteredIds);
+      setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: true } : r)));
+    });
+  }, [activeFilteredIds, connected, client, executeWithWritePasskey]);
+
+  const handleDeleteArchivedAll = useCallback(async () => {
+    if (archivedCount === 0) return;
+    if (!connected) {
+      setRecords((prev) => prev.filter((r) => !r.archived));
+      return;
+    }
+    await executeWithWritePasskey('DELETE /api/records/archived', async (wt) => {
+      await client.deleteArchivedRecords(undefined, wt);
+      setRecords((prev) => prev.filter((r) => !r.archived));
+    });
+  }, [archivedCount, connected, client, executeWithWritePasskey]);
 
   const sidebar = useMemo(
     () =>
@@ -594,6 +712,59 @@ export function App() {
             <Button
               size="sm"
               variant="outline"
+              disabled={simulating}
+              data-testid="simulate-traffic-btn"
+              onClick={async () => {
+                setSimulating(true);
+                try {
+                  if (!connected) {
+                    const now = Date.now();
+                    setRecords((prev) => [
+                      {
+                        id: `sim-preview-${now}`,
+                        kind: 'https',
+                        method: 'POST',
+                        url: 'https://api.example.test/v1/sim-ping',
+                        scheme: 'https',
+                        host: 'api.example.test',
+                        path: '/v1/sim-ping',
+                        query: '',
+                        status: 200,
+                        contentType: 'application/json',
+                        requestHeaders: { host: 'api.example.test' },
+                        responseHeaders: { 'content-type': 'application/json' },
+                        responseBody: {
+                          encoding: 'utf8',
+                          content: '{"simulated":true}',
+                          byteLength: 18,
+                          truncated: false
+                        },
+                        client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
+                        timing: { startedAt: now, waitingMs: 42, downloadingMs: 18, totalMs: 60 },
+                        archived: false,
+                        mutations: []
+                      },
+                      ...prev
+                    ]);
+                  } else {
+                    await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {
+                      await client.simulateTraffic(1, wt);
+                    });
+                  }
+                } finally {
+                  setSimulating(false);
+                }
+              }}
+              title={t.simulateTraffic}
+              className="max-sm:px-2"
+            >
+              <PlayIcon data-icon="inline-start" />
+              <span className="max-lg:hidden">{simulating ? t.simulatingTraffic : t.simulateTraffic}</span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
               nativeButton={false}
               render={<a href={`${proxyUrl || ''}/ca.pem`} download="proxybro-ca.pem" />}
               title={t.caDownload}
@@ -705,14 +876,43 @@ export function App() {
             ))}
           </ToggleGroup>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2.5 pl-2">
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+            {activeFilteredIds.length > 0 && (
+              <Button
+                size="xs"
+                variant="outline"
+                data-testid="archive-list-btn"
+                onClick={() => void handleArchiveCurrentList()}
+              >
+                <ArchiveIcon data-icon="inline-start" />
+                {t.archiveCurrentList} ({activeFilteredIds.length})
+              </Button>
+            )}
+
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Switch
+                id="toggle-show-archived"
+                aria-label={t.showArchived}
                 checked={view.includeArchived}
                 onCheckedChange={(checked) => setView((v) => ({ ...v, includeArchived: Boolean(checked) }))}
               />
-              <span>{t.showArchived}</span>
-            </label>
+              <label htmlFor="toggle-show-archived" className="cursor-pointer select-none">
+                {t.showArchived}
+                {archivedCount > 0 ? ` (${archivedCount})` : ''}
+              </label>
+            </div>
+
+            {view.includeArchived && archivedCount > 0 && (
+              <Button
+                size="xs"
+                variant="destructive"
+                data-testid="delete-archived-btn"
+                onClick={() => void handleDeleteArchivedAll()}
+              >
+                <Trash2Icon data-icon="inline-start" />
+                {t.deleteArchivedAll} ({archivedCount})
+              </Button>
+            )}
 
             {(view.query ||
               view.clients.length > 0 ||
@@ -931,6 +1131,49 @@ export function App() {
                 {...(selectedRecord ? { record: selectedRecord } : {})}
                 messages={t}
                 onCreateMockFromRecord={handleCreateMockFromRecord}
+                onSaveDirectMock={async (rec, { body, status }) => {
+                  const contentType =
+                    rec.contentType ??
+                    (typeof rec.responseHeaders['content-type'] === 'string'
+                      ? rec.responseHeaders['content-type']
+                      : 'application/json; charset=utf-8');
+                  const payload = {
+                    name: `Mock ${rec.method} ${rec.path}`,
+                    method: rec.method,
+                    urlPattern: `${rec.scheme}://${rec.host}${rec.path}${rec.query ? `?${rec.query}` : ''}`,
+                    action: 'respond',
+                    status,
+                    headers: { 'content-type': contentType },
+                    body,
+                    clientScope: { mode: 'selected', clients: [rec.client.id] }
+                  };
+                  if (!connected) {
+                    const now = Date.now();
+                    setMocks((prev) => [
+                      {
+                        id: `mock-local-${now}`,
+                        name: payload.name,
+                        enabled: true,
+                        method: payload.method,
+                        urlPattern: payload.urlPattern,
+                        clientScope: { mode: 'selected', clients: [rec.client.id] },
+                        action: 'respond',
+                        status,
+                        headers: payload.headers,
+                        body,
+                        hitCount: 0,
+                        createdAt: now,
+                        updatedAt: now
+                      },
+                      ...prev
+                    ]);
+                    return;
+                  }
+                  await executeWithWritePasskey(`POST /api/mocks (${rec.path})`, async (wt) => {
+                    await client.createMock(payload, wt);
+                    setMocks(await client.listMocks());
+                  });
+                }}
                 onResend={(rec) => {
                   if (!connected) return;
                   void executeWithWritePasskey(`POST /api/records/${rec.id}/resend`, async (wt) => {
@@ -979,7 +1222,7 @@ export function App() {
               />
             ) : (
               <AiChatPane
-                records={records}
+                records={filteredRecords}
                 mocks={mocks}
                 {...(selectedRecord ? { selectedRecord } : {})}
                 connected={connected}
@@ -1121,27 +1364,6 @@ export function App() {
               }));
               return;
             }
-            const ensureHostToken = async (action: string) => {
-              const ch = await client.requestHostChallenge(action);
-              const knownIdentity =
-                hostPasskeyIdentity ??
-                (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
-                  ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
-                  : null);
-              let proof;
-              if (knownIdentity) {
-                setHostPasskeyIdentity(knownIdentity);
-                proof = await assertExistingPasskey(ch.challenge, knownIdentity);
-              } else {
-                const reg = await registerAndSignPasskey(ch.challenge, 'proxybro Host');
-                setHostPasskeyIdentity(reg.identity);
-                proof = reg.proof;
-              }
-              const ver = await client.verifyHostChallenge(ch.challengeId, proof);
-              setHostWriteToken(ver.hostWriteToken);
-              client.setHostWriteToken(ver.hostWriteToken);
-              return ver.hostWriteToken;
-            };
             try {
               const updated = await client.updateSettings({
                 security: { ...settings.security, ...patch }
@@ -1149,7 +1371,7 @@ export function App() {
               setSettings(updated);
             } catch (err) {
               if (err instanceof HostPasskeyRequiredError) {
-                const hostToken = await ensureHostToken('update_security_policy');
+                const hostToken = await verifyHostWriteOnce('update_security_policy');
                 const updated = await client.updateSettings(
                   { security: { ...settings.security, ...patch } },
                   undefined,
@@ -1159,11 +1381,10 @@ export function App() {
                 return;
               }
               if (err instanceof MutualPasskeySecurityChangeRequiredError) {
-                if (!clientPasskeyIdentity) {
-                  throw new Error('Mutual Passkey pairing is required before requesting remote security changes.');
-                }
                 const change = await client.startSecurityChange('update_security_policy', patch);
-                const proof = await assertExistingPasskey(change.clientChallenge, clientPasskeyIdentity);
+                const proof = clientPasskeyIdentity
+                  ? await assertExistingPasskey(change.clientChallenge, clientPasskeyIdentity)
+                  : await assertDiscoverablePasskey(change.clientChallenge);
                 await client.clientVerifySecurityChange(change.changeId, proof);
                 return;
               }
@@ -1176,22 +1397,8 @@ export function App() {
               await client.revokeSession(sessionId);
             } catch (err) {
               if (err instanceof HostPasskeyRequiredError) {
-                const ch = await client.requestHostChallenge(`revoke_session:${sessionId}`);
-                const knownIdentity =
-                  hostPasskeyIdentity ??
-                  (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
-                    ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
-                    : null);
-                const proof = knownIdentity
-                  ? await assertExistingPasskey(ch.challenge, knownIdentity)
-                  : await registerAndSignPasskey(ch.challenge, 'proxybro Host').then((r) => {
-                      setHostPasskeyIdentity(r.identity);
-                      return r.proof;
-                    });
-                const ver = await client.verifyHostChallenge(ch.challengeId, proof);
-                setHostWriteToken(ver.hostWriteToken);
-                client.setHostWriteToken(ver.hostWriteToken);
-                await client.revokeSession(sessionId, ver.hostWriteToken);
+                const hostToken = await verifyHostWriteOnce(`revoke_session:${sessionId}`);
+                await client.revokeSession(sessionId, hostToken);
               } else {
                 throw err;
               }
@@ -1267,12 +1474,28 @@ export function App() {
           }}
         />
 
-        {/* Remote Client Mutual Passkey Pairing Dialog */}
+        {/* Remote Client Mutual Passkey Pairing & Registered-Device Reconnect Dialog */}
         <RemotePairingDialog
           open={remotePairOpen}
           onOpenChange={setRemotePairOpen}
           activePairing={remotePairing}
+          hasRegisteredDevices={hasRegisteredDevices}
           messages={t}
+          onReconnectPasskey={async () => {
+            const ch = await client.startReconnect();
+            const proof = clientPasskeyIdentity
+              ? await assertExistingPasskey(ch.challenge, clientPasskeyIdentity)
+              : await assertDiscoverablePasskey(ch.challenge);
+            const res = await client.verifyReconnect(ch.challengeId, proof);
+            setClientPasskeyIdentity({
+              credentialId: res.credentialId,
+              publicKeySpki: res.publicKeySpki
+            });
+            setSessionToken(res.sessionToken);
+            setRemotePairOpen(false);
+            setRemotePairing(null);
+            setRemotePollSecret('');
+          }}
           onStartPairing={async (clientLabel) => {
             const { pairing: p, pollSecret } = await client.startPairing(clientLabel);
             setRemotePairing(p);
@@ -1298,48 +1521,26 @@ export function App() {
           }}
         />
 
-        {/* Per-Write Client Passkey OR Localhost One-Time Host Passkey Prompt */}
+        {/* Fallback Retry Dialog (only shown if direct Passkey trigger failed or was cancelled) */}
         <WritePasskeyPromptDialog
           open={Boolean(pendingWriteRetry)}
           mode={pendingWriteRetry?.mode ?? 'remote-write'}
           actionLabel={pendingWriteRetry?.actionLabel ?? ''}
+          initialError={pendingWriteRetry?.error ?? null}
           messages={t}
           onCancel={() => setPendingWriteRetry(null)}
           onConfirm={async () => {
             if (!pendingWriteRetry) return;
             const retry = pendingWriteRetry;
             if (retry.mode === 'host-write') {
-              const ch = await client.requestHostChallenge(retry.actionLabel);
-              const knownIdentity =
-                hostPasskeyIdentity ??
-                (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
-                  ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
-                  : null);
-              let proof;
-              if (knownIdentity) {
-                setHostPasskeyIdentity(knownIdentity);
-                proof = await assertExistingPasskey(ch.challenge, knownIdentity);
-              } else {
-                const reg = await registerAndSignPasskey(ch.challenge, 'proxybro Host');
-                setHostPasskeyIdentity(reg.identity);
-                proof = reg.proof;
-              }
-              const ver = await client.verifyHostChallenge(ch.challengeId, proof);
-              setHostWriteToken(ver.hostWriteToken);
-              client.setHostWriteToken(ver.hostWriteToken);
+              const newHostToken = await verifyHostWriteOnce(retry.actionLabel);
               setPendingWriteRetry(null);
-              await retry.run(ver.hostWriteToken);
+              await retry.run(newHostToken);
               return;
             }
-
-            if (!clientPasskeyIdentity) {
-              throw new Error('Please pair this device with Passkey first.');
-            }
-            const ch = await client.requestWriteChallenge(retry.actionLabel);
-            const proof = await assertExistingPasskey(ch.challenge, clientPasskeyIdentity);
-            const ver = await client.verifyWriteChallenge(ch.challengeId, proof);
+            const writeToken = await verifyRemoteWriteOnce(retry.actionLabel);
             setPendingWriteRetry(null);
-            await retry.run(ver.writeToken);
+            await retry.run(writeToken);
           }}
         />
       </div>

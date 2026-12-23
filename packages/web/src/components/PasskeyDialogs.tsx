@@ -106,7 +106,9 @@ interface RemotePairingDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly activePairing: PairingRequestView | null;
+  readonly hasRegisteredDevices?: boolean;
   readonly messages: AppMessages;
+  readonly onReconnectPasskey?: () => Promise<void>;
   readonly onStartPairing: (clientLabel: string) => Promise<void>;
   readonly onVerifyClientPasskey: (pairing: PairingRequestView) => Promise<void>;
 }
@@ -115,7 +117,9 @@ export function RemotePairingDialog({
   open,
   onOpenChange,
   activePairing,
+  hasRegisteredDevices = false,
   messages,
+  onReconnectPasskey,
   onStartPairing,
   onVerifyClientPasskey
 }: RemotePairingDialogProps) {
@@ -136,6 +140,30 @@ export function RemotePairingDialog({
 
         {!activePairing ? (
           <div className="flex flex-col gap-3">
+            {hasRegisteredDevices && onReconnectPasskey && (
+              <div className="flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3">
+                <p className="text-xs text-muted-foreground">{messages.remotePairReconnectHint}</p>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await onReconnectPasskey();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : String(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <FingerprintIcon data-icon="inline-start" />
+                  {messages.remotePairReconnect}
+                </Button>
+              </div>
+            )}
+
             <label className="flex flex-col gap-1 text-xs">
               <span>{messages.pairDeviceLabel}</span>
               <Input value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -143,6 +171,7 @@ export function RemotePairingDialog({
             {error && <p className="text-xs text-destructive">{error}</p>}
             <Button
               size="sm"
+              variant={hasRegisteredDevices ? 'outline' : 'default'}
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -179,12 +208,12 @@ export function RemotePairingDialog({
               <p className="rounded-md border bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
                 {messages.pairOpenHostHint}{' '}
                 <a
-                  href="http://127.0.0.1:8888/"
+                  href="http://localhost:8888/"
                   target="_blank"
                   rel="noreferrer"
                   className="font-mono font-medium text-primary underline"
                 >
-                  http://127.0.0.1:8888/
+                  http://localhost:8888/
                 </a>
               </p>
             )}
@@ -232,6 +261,7 @@ interface WritePasskeyPromptProps {
   readonly open: boolean;
   readonly mode?: 'remote-write' | 'host-write';
   readonly actionLabel: string;
+  readonly initialError?: string | null;
   readonly messages: AppMessages;
   readonly onConfirm: () => Promise<void>;
   readonly onCancel: () => void;
@@ -241,12 +271,15 @@ export function WritePasskeyPromptDialog({
   open,
   mode = 'remote-write',
   actionLabel,
+  initialError = null,
   messages,
   onConfirm,
   onCancel
 }: WritePasskeyPromptProps) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+
+  const displayedError = error ?? initialError;
 
   const isHost = mode === 'host-write';
   const title = isHost ? messages.hostWritePasskeyTitle : messages.writePasskeyTitle;
@@ -268,7 +301,7 @@ export function WritePasskeyPromptDialog({
           {actionLabel}
         </div>
 
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {displayedError && <p className="text-xs text-destructive">{displayedError}</p>}
 
         <DialogFooter>
           <Button variant="outline" size="sm" disabled={busy} onClick={onCancel}>

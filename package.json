@@ -15,6 +15,7 @@
     "build": "npm run build --workspaces --if-present",
     "serve": "node packages/cli/dist/index.js start",
     "start": "node packages/cli/dist/index.js start",
+    "sim": "node packages/cli/dist/index.js sim",
     "build:docs-app": "npm --workspace=@proxybro/web run build && node -e \"const fs=require('node:fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('packages/web/dist','docs/app',{recursive:true});\"",
     "typecheck": "tsc -b packages/core packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/web run typecheck",
     "test": "vitest run",

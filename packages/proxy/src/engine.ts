@@ -813,7 +813,13 @@ export class ProxyEngine {
     const startedAt = Date.now();
     const hostHeader = req.headers.host ?? ctx.defaultHost ?? '';
     const rawPath = req.url ?? '/';
-    const fullUrl = `${ctx.scheme}://${hostHeader}${rawPath.startsWith('/') ? rawPath : `/${rawPath}`}`;
+    let fullUrl: string;
+    if (/^(https?|wss?):\/\//i.test(rawPath)) {
+      const abs = new URL(rawPath);
+      fullUrl = `${ctx.scheme}://${abs.host}${abs.pathname}${abs.search}`;
+    } else {
+      fullUrl = `${ctx.scheme}://${hostHeader}${rawPath.startsWith('/') ? rawPath : `/${rawPath}`}`;
+    }
     const parsed = new URL(fullUrl);
     const clientIp = ctx.clientIp ?? clientSocket.remoteAddress;
 

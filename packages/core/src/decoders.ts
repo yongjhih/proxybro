@@ -146,3 +146,178 @@ export function tryDecodeBase64Text(input: string): string | null {
   if (!bytes || bytes.length === 0) return null;
   return isPrintableUtf8(bytes);
 }
+
+export function protobufFieldsToObject(fields: readonly ProtobufField[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    const key = `#${f.fieldNumber}`;
+    const val = Array.isArray(f.value)
+      ? protobufFieldsToObject(f.value as readonly ProtobufField[])
+      : f.value;
+    if (key in out) {
+      const existing = out[key];
+      out[key] = Array.isArray(existing) ? [...existing, val] : [existing, val];
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export type RejsonKind = 'json-string' | 'jwt' | 'base64-json' | 'base64-protobuf' | 'url-json' | 'protobuf';
+
+export interface RejsonResult {
+  readonly value: unknown;
+  readonly decodedCount: number;
+  readonly kinds: readonly RejsonKind[];
+}
+
+function tryDecodeJwt(input: string): { header: unknown; payload: unknown; signature: string } | null {
+  const parts = input.split('.');
+  if (parts.length !== 3) return null;
+  if (!parts[0] || !parts[1] || !/^[A-Za-z0-9_-]+$/.test(parts[0]) || !/^[A-Za-z0-9_-]+$/.test(parts[1])) {
+    return null;
+  }
+  const hBytes = decodeBase64ToBytes(parts[0]);
+  const pBytes = decodeBase64ToBytes(parts[1]);
+  if (!hBytes || !pBytes) return null;
+  const hText = isPrintableUtf8(hBytes);
+  const pText = isPrintableUtf8(pBytes);
+  if (!hText || !pText) return null;
+  try {
+    const header = JSON.parse(hText) as unknown;
+    const payload = JSON.parse(pText) as unknown;
+    if (typeof header !== 'object' || header === null || typeof payload !== 'object' || payload === null) {
+      return null;
+    }
+    return { header, payload, signature: parts[2] ?? '' };
+  } catch {
+    return null;
+  }
+}
+
+function isConfidentProtobuf(fields: readonly ProtobufField[] | null): fields is readonly ProtobufField[] {
+  if (!fields || fields.length === 0) return false;
+  return fields.every((f) => f.fieldNumber >= 1 && f.fieldNumber <= 10_000);
+}
+
+/**
+ * ReJSON recursive decoder: walks JSON objects/arrays/strings and automatically
+ * expands nested JSON strings, JWTs, URL-encoded JSON, Base64-encoded JSON,
+ * and Base64-encoded schema-less Protobuf payloads up to depth 8.
+ */
+export function deepDecodeJson(input: unknown, maxDepth = 8): RejsonResult {
+  const kinds = new Set<RejsonKind>();
+  let decodedCount = 0;
+
+  const walk = (val: unknown, depth: number): unknown => {
+    if (depth >= maxDepth) return val;
+
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed.length < 2) return val;
+
+      // 1. Nested JSON string ("{...}" or "[...]")
+      if (
+        (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+        (trimmed.startsWith('[') && trimmed.endsWith(']'))
+      ) {
+        try {
+          const parsed = JSON.parse(trimmed) as unknown;
+          if (typeof parsed === 'object' && parsed !== null) {
+            decodedCount += 1;
+            kinds.add('json-string');
+            return walk(parsed, depth + 1);
+          }
+        } catch {
+          // not valid JSON
+        }
+      }
+
+      // 2. JWT (header.payload.signature)
+      if (trimmed.includes('.')) {
+        const jwt = tryDecodeJwt(trimmed);
+        if (jwt) {
+          decodedCount += 1;
+          kinds.add('jwt');
+          return {
+            __rejson: 'jwt',
+            header: walk(jwt.header, depth + 1),
+            payload: walk(jwt.payload, depth + 1),
+            signature: jwt.signature
+          };
+        }
+      }
+
+      // 3. URL-encoded JSON (%7B...%7D or %5B...%5D)
+      if (/^%(?:7[Bb]|5[Bb])/.test(trimmed)) {
+        try {
+          const unescaped = decodeURIComponent(trimmed);
+          const parsed = JSON.parse(unescaped) as unknown;
+          if (typeof parsed === 'object' && parsed !== null) {
+            decodedCount += 1;
+            kinds.add('url-json');
+            return walk(parsed, depth + 1);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      // 4. Base64 / Base64URL encoded JSON or Protobuf
+      if (trimmed.length >= 12 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(trimmed)) {
+        const bytes = decodeBase64ToBytes(trimmed);
+        if (bytes && bytes.length >= 2) {
+          const utf8 = isPrintableUtf8(bytes);
+          if (utf8) {
+            const uTrim = utf8.trim();
+            if (
+              (uTrim.startsWith('{') && uTrim.endsWith('}')) ||
+              (uTrim.startsWith('[') && uTrim.endsWith(']'))
+            ) {
+              try {
+                const parsed = JSON.parse(uTrim) as unknown;
+                if (typeof parsed === 'object' && parsed !== null) {
+                  decodedCount += 1;
+                  kinds.add('base64-json');
+                  return walk(parsed, depth + 1);
+                }
+              } catch {
+                // ignore
+              }
+            }
+          } else if (trimmed.endsWith('=') || trimmed.length >= 16) {
+            const proto = decodeProtobufSchemaless(bytes);
+            if (isConfidentProtobuf(proto)) {
+              decodedCount += 1;
+              kinds.add('base64-protobuf');
+              return {
+                __rejson: 'protobuf',
+                ...walk(protobufFieldsToObject(proto), depth + 1) as Record<string, unknown>
+              };
+            }
+          }
+        }
+      }
+
+      return val;
+    }
+
+    if (Array.isArray(val)) {
+      return val.map((item) => walk(item, depth + 1));
+    }
+
+    if (val !== null && typeof val === 'object') {
+      const next: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+        next[k] = walk(v, depth + 1);
+      }
+      return next;
+    }
+
+    return val;
+  };
+
+  const value = walk(input, 0);
+  return { value, decodedCount, kinds: [...kinds] };
+}

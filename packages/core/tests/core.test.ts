@@ -9,6 +9,7 @@ import {
   createEmptyViewState,
   decodeProtobufSchemaless,
   decodeViewParams,
+  deepDecodeJson,
   isSensitiveFieldName,
   isSensitiveHeader,
   maskSecretValue,
@@ -208,6 +209,39 @@ describe('decoders, secrets, and recipes', () => {
     ]);
 
     expect(tryDecodeBase64Text('eyJ1c2VyIjoicHJveHlicm8ifQ==')).toBe('{"user":"proxybro"}');
+  });
+
+  it('recursively decodes nested JSON strings, JWTs, URL-encoded JSON, Base64 JSON, and Base64 Protobuf (ReJSON)', () => {
+    const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: 'u1', nested: JSON.stringify({ role: 'qa' }) })).toString(
+      'base64url'
+    );
+    const jwt = `${header}.${payload}.sig`;
+    const protoB64 = Buffer.from([0x08, 0x96, 0x01, 0x12, 0x05, 0x68, 0x65, 0x6c, 0x6c, 0x6f]).toString('base64');
+    const urlEncoded = encodeURIComponent(JSON.stringify({ escaped: true }));
+
+    const result = deepDecodeJson({
+      nestedStr: JSON.stringify({ inner: JSON.stringify({ ok: 1 }) }),
+      token: jwt,
+      b64Json: Buffer.from(JSON.stringify({ region: 'ap-east-1' })).toString('base64'),
+      b64Proto: protoB64,
+      urlJson: urlEncoded
+    });
+
+    expect(result.decodedCount).toBeGreaterThanOrEqual(6);
+    expect(result.kinds).toContain('json-string');
+    expect(result.kinds).toContain('jwt');
+    expect(result.kinds).toContain('base64-json');
+    expect(result.kinds).toContain('base64-protobuf');
+    expect(result.kinds).toContain('url-json');
+
+    const val = result.value as Record<string, unknown>;
+    expect(val.nestedStr).toEqual({ inner: { ok: 1 } });
+    expect((val.token as { __rejson: string; payload: { nested: { role: string } } }).__rejson).toBe('jwt');
+    expect((val.token as { payload: { nested: { role: string } } }).payload.nested.role).toBe('qa');
+    expect(val.b64Json).toEqual({ region: 'ap-east-1' });
+    expect(val.b64Proto).toEqual({ __rejson: 'protobuf', '#1': 150, '#2': 'hello' });
+    expect(val.urlJson).toEqual({ escaped: true });
   });
 
   it('detects and masks sensitive headers and fields', () => {

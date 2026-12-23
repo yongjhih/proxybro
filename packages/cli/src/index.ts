@@ -71,14 +71,16 @@ export function formatHelp(dataDir = '~/.proxybro'): string {
     '  proxybro status [--json]',
     '  proxybro list [query] [--client <id>] [--archived] [--limit 50] [--json]',
     '  proxybro get <record-id> [--json]',
-    '  proxybro archive <record-id> [--undo]',
-    '  proxybro delete <record-id>',
+    '  proxybro archive [record-id] [--undo]         # archive current list (or one record)',
+    '  proxybro delete --archived | <archived-id>    # delete archived records to free space',
     '  proxybro resend <record-id> [--method M] [--url U] [--body B]',
     '  proxybro mock list|add|delete ...',
     '  proxybro header list|add|delete ...',
     '  proxybro stream rules|add-rule|send|close ...',
     '  proxybro device list|approve ...',
-    '  proxybro recipe <failures|slowest|endpoints|mocks|changes> [--limit 20] [--json]',
+    '  proxybro slow <list|set <id>|custom|off>',
+  '  proxybro sim [--rounds 1] [--interval <ms>]',
+  '  proxybro recipe <failures|slowest|endpoints|mocks|changes> [--limit 20] [--json]',
     '  proxybro focus [query] [--id <record-id>]'
   ].join('\n');
 }
@@ -151,10 +153,13 @@ export async function runCli(
       bindHost,
       port,
       webDistDir,
-      ...(!flags.has('no-open') ? { onHostAttentionNeeded: (url) => openBrowserUrl(url) } : {})
+      onHostAttentionNeeded: (url) => openBrowserUrl(url)
     });
     const started = await server.start();
-    const displayHost = started.host === '0.0.0.0' || started.host === '::' ? '127.0.0.1' : started.host;
+    const displayHost =
+      started.host === '0.0.0.0' || started.host === '::' || started.host === '127.0.0.1' || started.host === '::1'
+        ? 'localhost'
+        : started.host;
     const appUrl = `http://${displayHost}:${started.port}/`;
     io.stdout(
       `proxybro listening on http://${started.host}:${started.port}\n` +
@@ -209,7 +214,8 @@ export async function runCli(
         io.stdout(JSON.stringify(res, null, 2));
       } else {
         const lines = res.records.map(
-          (r) => `${r.id.slice(0, 8)}  ${r.client.id}  ${r.method.padEnd(6)}  ${String(r.status ?? 'ERR').padEnd(4)}  ${r.timing.totalMs}ms  ${r.url}`
+          (r) =>
+            `${(r.seq !== undefined ? `#${r.seq}` : r.id.slice(0, 8)).padEnd(6)}  ${r.id.slice(0, 8)}  ${r.client.id}  ${r.method.padEnd(6)}  ${String(r.status ?? 'ERR').padEnd(4)}  ${r.timing.totalMs}ms  ${r.url}`
         );
         io.stdout(lines.length > 0 ? lines.join('\n') : 'No matching records.');
       }
@@ -229,15 +235,28 @@ export async function runCli(
 
     if (cmd === 'archive') {
       const id = positional[1];
-      if (!id) return 1;
-      const rec = await client.archiveRecord(id, !flags.has('undo'));
+      const archived = !flags.has('undo');
+      if (!id) {
+        const res = await client.archiveRecords(undefined, archived);
+        io.stdout(asJson ? JSON.stringify(res) : `Archived ${res.count} record(s) (archived=${archived})`);
+        return 0;
+      }
+      const rec = await client.archiveRecord(id, archived);
       io.stdout(asJson ? JSON.stringify(rec) : `${rec.id} archived=${rec.archived}`);
       return 0;
     }
 
     if (cmd === 'delete') {
+      if (flags.has('archived')) {
+        const res = await client.deleteArchivedRecords();
+        io.stdout(JSON.stringify(res));
+        return 0;
+      }
       const id = positional[1];
-      if (!id) return 1;
+      if (!id) {
+        io.stderr('Usage: proxybro delete --archived | proxybro delete <archived-record-id>');
+        return 1;
+      }
       const res = await client.deleteRecord(id);
       io.stdout(JSON.stringify(res));
       return 0;
@@ -446,6 +465,22 @@ export async function runCli(
       }
       io.stderr('Usage: proxybro slow <list|off|set <profile-id>|custom --latency <ms> --down <bps> --up <bps>>');
       return 1;
+    }
+
+    if (cmd === 'sim' || cmd === 'demo') {
+      const rounds = Math.max(1, Number(flagOne(flags, 'rounds') ?? 1));
+      const intervalMs = flagOne(flags, 'interval') ? Math.max(500, Number(flagOne(flags, 'interval'))) : 0;
+      if (intervalMs > 0) {
+        io.stdout(`Streaming simulated traffic every ${intervalMs}ms (Ctrl-C to stop)...`);
+        while (true) {
+          const res = await client.simulateTraffic(rounds);
+          io.stdout(`Sent ${res.sent} simulated requests (${res.kinds.join(', ')})`);
+          await new Promise((r) => setTimeout(r, intervalMs));
+        }
+      }
+      const res = await client.simulateTraffic(rounds);
+      io.stdout(JSON.stringify(res, null, 2));
+      return 0;
     }
 
     if (cmd === 'focus') {

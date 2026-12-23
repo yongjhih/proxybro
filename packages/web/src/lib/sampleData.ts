@@ -9,6 +9,7 @@ const now = Date.now();
 export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
   {
     id: 'sample-1',
+    seq: 1,
     kind: 'https',
     method: 'GET',
     url: 'https://api.example.test/v2/feed?cursor=0',
@@ -43,6 +44,7 @@ export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
   },
   {
     id: 'sample-2',
+    seq: 2,
     kind: 'https',
     method: 'POST',
     url: 'https://api.example.test/v1/checkout',
@@ -77,6 +79,7 @@ export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
   },
   {
     id: 'sample-3',
+    seq: 3,
     kind: 'ws',
     method: 'GET',
     url: 'wss://stream.example.test/v1/prices',

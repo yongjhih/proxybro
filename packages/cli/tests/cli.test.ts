@@ -134,6 +134,19 @@ describe('@proxybro/cli end-to-end commands', () => {
       });
       const mcpListJson = (await mcpList.json()) as { result: { content: { text: string }[] } };
       expect(mcpListJson.result.content[0]?.text).toContain('"activeNetworkProfileId": "fast-3g"');
+
+      // Built-in traffic simulator via CLI -> bulk archive list -> delete archived
+      const simCli = await capture(['sim', '--rounds', '1']);
+      expect(simCli.code).toBe(0);
+      expect(JSON.parse(simCli.stdout).sent).toBe(8);
+
+      const archAll = await capture(['archive', '--json']);
+      expect(archAll.code).toBe(0);
+      expect(JSON.parse(archAll.stdout).count).toBeGreaterThanOrEqual(8);
+
+      const delArch = await capture(['delete', '--archived']);
+      expect(delArch.code).toBe(0);
+      expect(JSON.parse(delArch.stdout).deleted).toBeGreaterThanOrEqual(8);
     } finally {
       await server.stop();
     }

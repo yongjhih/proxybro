@@ -52,6 +52,9 @@ proxybro recipe changes
 proxybro list "api.example.com -health body:timeout" --client lan:192.168.1.42
 proxybro get <record-id>
 proxybro resend <record-id> --header "x-debug: 1"
+# Bulk-archive current traffic list to refocus, and purge archived items to free space
+proxybro archive
+proxybro delete --archived
 ```
 
 ### 4. Mocks, Forward (`forwardTo`), and Request Headers
@@ -101,7 +104,17 @@ proxybro slow custom --name "Elevator" --latency 900 --down 32000 --up 16000
 proxybro slow off
 ```
 
-### 7. USB & LAN Device Management
+### 7. Simulated Traffic Generator (Verification)
+
+```bash
+# Send 1 round of diverse simulated traffic (gzip, brotli, 404, 503, slow, Protobuf, SSE, WS)
+proxybro sim
+# Send multiple rounds or continuous stream every 3s
+proxybro sim --rounds 3
+proxybro sim --interval 3000
+```
+
+### 8. USB & LAN Device Management
 
 ```bash
 proxybro device list

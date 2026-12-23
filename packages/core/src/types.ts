@@ -56,6 +56,7 @@ export interface StreamFrame {
 
 export interface TrafficRecord {
   readonly id: string;
+  readonly seq?: number;
   readonly kind: TrafficKind;
   readonly method: string;
   readonly url: string;
@@ -177,8 +178,8 @@ export interface SecurityPolicy {
 export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
   requireRemoteAuth: true,
   requireMutualPasskey: true,
-  requireWritePasskey: true,
-  requireLoopbackWritePasskey: true,
+  requireWritePasskey: false,
+  requireLoopbackWritePasskey: false,
   requireHostPasskeyForSecurityWrites: true,
   allowRemoteSecurityViaMutualPasskey: true,
   writePasskeyGraceSeconds: 0,
@@ -232,6 +233,15 @@ export interface PairedSessionView {
   readonly createdAt: number;
   readonly expiresAt: number;
   readonly lastWriteAuthAt?: number;
+}
+
+export interface RegisteredDeviceView {
+  readonly id: string;
+  readonly clientLabel: string;
+  readonly clientIp: string;
+  readonly credentialId: string;
+  readonly registeredAt: number;
+  readonly lastConnectedAt: number;
 }
 
 export interface ProxySettings {

@@ -37,16 +37,29 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
         expect(await caRes.text()).toContain('BEGIN CERTIFICATE');
       }
 
-      // 2. Cross-origin hosted page requires API key
-      const unauth = await fetch(`${baseUrl}/api/mocks`, {
+      // 1b. Browser HTML navigation to 127.0.0.1 redirects 302 -> localhost so WebAuthn Passkey RP ID is valid
+      const htmlRedirect = await fetch(`${baseUrl}/`, {
+        headers: { accept: 'text/html' },
+        redirect: 'manual'
+      });
+      expect(htmlRedirect.status).toBe(302);
+      expect(htmlRedirect.headers.get('location')).toBe(`http://localhost:${port}/`);
+
+      // 2. Untrusted cross-origin page requires API key; official hosted App on loopback connects directly
+      const untrustedUnauth = await fetch(`${baseUrl}/api/mocks`, {
+        headers: { origin: 'https://untrusted.example.test' }
+      });
+      expect(untrustedUnauth.status).toBe(401);
+
+      const untrustedWithKey = await fetch(`${baseUrl}/api/mocks`, {
+        headers: { origin: 'https://untrusted.example.test', 'x-proxybro-key': server1.apiKey }
+      });
+      expect(untrustedWithKey.status).toBe(200);
+
+      const officialHostedLoopback = await fetch(`${baseUrl}/api/mocks`, {
         headers: { origin: 'https://yongjhih.github.io' }
       });
-      expect(unauth.status).toBe(401);
-
-      const authOk = await fetch(`${baseUrl}/api/mocks`, {
-        headers: { origin: 'https://yongjhih.github.io', 'x-proxybro-key': server1.apiKey }
-      });
-      expect(authOk.status).toBe(200);
+      expect(officialHostedLoopback.status).toBe(200);
 
       // 3. No silent widening: empty client scope refused with 400
       const badMock = await fetch(`${baseUrl}/api/mocks`, {
@@ -130,6 +143,41 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       });
       const recipeJson = (await recipeRpc.json()) as { result: { content: { text: string }[] } };
       expect(recipeJson.result.content[0]?.text).toContain('http://demo.test/items/1');
+
+      // 6b. Built-in traffic simulator generates HTTP 200/404/503, Protobuf, SSE, and WS traffic
+      const simRes = await fetch(`${baseUrl}/api/sim/traffic`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ rounds: 1 })
+      });
+      expect(simRes.status).toBe(200);
+      const simJson = (await simRes.json()) as { ok: boolean; sent: number };
+      expect(simJson.ok).toBe(true);
+      expect(simJson.sent).toBe(8);
+
+      const recsRes = await fetch(`${baseUrl}/api/records?limit=50`);
+      const recsJson = (await recsRes.json()) as { records: { kind: string; status?: number; path: string }[] };
+      expect(recsJson.records.some((r) => r.path === '/v1/checkout' && r.status === 503)).toBe(true);
+      expect(recsJson.records.some((r) => r.path === '/v1/proto-event' && r.status === 200)).toBe(true);
+      expect(recsJson.records.some((r) => r.kind === 'sse')).toBe(true);
+      expect(recsJson.records.some((r) => r.kind === 'ws')).toBe(true);
+
+      // 6c. Deleting an unarchived record is refused; bulk archive -> delete archived works
+      const firstId = recsJson.records[0]!.id;
+      const badDel = await fetch(`${baseUrl}/api/records/${firstId}`, { method: 'DELETE' });
+      expect(badDel.status).toBe(400);
+
+      const bulkArch = await fetch(`${baseUrl}/api/records/archive`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ archived: true })
+      });
+      expect(bulkArch.status).toBe(200);
+      expect(((await bulkArch.json()) as { count: number }).count).toBeGreaterThanOrEqual(8);
+
+      const purgeArch = await fetch(`${baseUrl}/api/records/archived`, { method: 'DELETE' });
+      expect(purgeArch.status).toBe(200);
+      expect(((await purgeArch.json()) as { deleted: number }).deleted).toBeGreaterThanOrEqual(8);
     } finally {
       await server1.stop();
     }

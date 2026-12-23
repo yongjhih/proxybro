@@ -1,11 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  decodeBase64ToBytes,
-  decodeProtobufSchemaless,
   isSensitiveHeader,
   maskSecretValue,
-  tryDecodeBase64Text,
-  type BodySnapshot,
   type StreamCloseMode,
   type TrafficRecord
 } from '@proxybro/core';
@@ -20,6 +16,7 @@ import {
   Trash2Icon,
   UnplugIcon
 } from 'lucide-react';
+import { BodyViewerEditor } from '@/components/BodyViewerEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,34 +28,15 @@ interface RecordInspectorProps {
   readonly record?: TrafficRecord;
   readonly messages: AppMessages;
   readonly onCreateMockFromRecord: (record: TrafficRecord) => void;
+  readonly onSaveDirectMock?: (
+    record: TrafficRecord,
+    params: { readonly body: string; readonly status: number }
+  ) => Promise<void>;
   readonly onResend: (record: TrafficRecord) => void;
   readonly onToggleArchive: (record: TrafficRecord) => void;
   readonly onDelete: (record: TrafficRecord) => void;
   readonly onSendStream: (recordId: string, direction: 'in' | 'out', data: string) => void;
   readonly onCloseStream: (recordId: string, mode: StreamCloseMode) => void;
-}
-
-function formatBodyPretty(body: BodySnapshot): {
-  pretty: string;
-  protobufJson: string | null;
-  base64Text: string | null;
-} {
-  let pretty = body.content;
-  if (body.encoding === 'utf8') {
-    try {
-      pretty = JSON.stringify(JSON.parse(body.content), null, 2);
-    } catch {
-      pretty = body.content;
-    }
-  }
-  const bytes = body.encoding === 'base64' ? decodeBase64ToBytes(body.content) : null;
-  const proto = bytes ? decodeProtobufSchemaless(bytes) : null;
-  const base64Text = body.encoding === 'utf8' ? tryDecodeBase64Text(body.content) : null;
-  return {
-    pretty,
-    protobufJson: proto ? JSON.stringify(proto, null, 2) : null,
-    base64Text
-  };
 }
 
 function HeaderSection({
@@ -112,67 +90,11 @@ function HeaderSection({
   );
 }
 
-function BodyBlock({
-  title,
-  body,
-  messages
-}: {
-  title: string;
-  body?: BodySnapshot;
-  messages: AppMessages;
-}) {
-  const formatted = useMemo(() => (body ? formatBodyPretty(body) : null), [body]);
-  if (!body || !formatted) {
-    return (
-      <div className="flex flex-col gap-1">
-        <h3 className="text-xs font-semibold text-foreground">{title}</h3>
-        <p className="text-xs text-muted-foreground">{messages.noBody}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-foreground">{title}</h3>
-        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-          {body.byteLength.toLocaleString()} B{body.truncated ? ' (truncated)' : ''}
-        </span>
-      </div>
-
-      {formatted.protobufJson && (
-        <div className="flex flex-col gap-1">
-          <Badge variant="secondary" className="w-fit text-[11px]">
-            {messages.bodyDecodedProtobuf}
-          </Badge>
-          <pre className="max-h-60 overflow-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs text-foreground">
-            {formatted.protobufJson}
-          </pre>
-        </div>
-      )}
-
-      {formatted.base64Text && (
-        <div className="flex flex-col gap-1">
-          <Badge variant="secondary" className="w-fit text-[11px]">
-            {messages.bodyDecodedBase64}
-          </Badge>
-          <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs text-foreground">
-            {formatted.base64Text}
-          </pre>
-        </div>
-      )}
-
-      <pre className="max-h-72 overflow-auto rounded-md border bg-card p-2.5 font-mono text-xs whitespace-pre-wrap break-words text-foreground">
-        {formatted.pretty}
-      </pre>
-    </div>
-  );
-}
-
 export function RecordInspector({
   record,
   messages,
   onCreateMockFromRecord,
+  onSaveDirectMock,
   onResend,
   onToggleArchive,
   onDelete,
@@ -180,6 +102,13 @@ export function RecordInspector({
   onCloseStream
 }: RecordInspectorProps) {
   const [injectText, setInjectText] = useState('');
+  const isStreamRecord = record?.kind === 'ws' || record?.kind === 'sse';
+  const [activeTab, setActiveTab] = useState<string>(isStreamRecord ? 'stream' : 'body');
+
+  useEffect(() => {
+    if (!record) return;
+    setActiveTab(record.kind === 'ws' || record.kind === 'sse' ? 'stream' : 'body');
+  }, [record?.id, record?.kind]);
 
   if (!record) {
     return (
@@ -200,6 +129,11 @@ export function RecordInspector({
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
+              {record.seq !== undefined && (
+                <Badge variant="outline" data-testid="inspector-record-seq" className="font-mono text-[11px] text-primary tabular-nums">
+                  #{record.seq}
+                </Badge>
+              )}
               <Badge variant="secondary" className="font-mono text-[11px]">
                 {record.method}
               </Badge>
@@ -223,23 +157,27 @@ export function RecordInspector({
             <RefreshCwIcon data-icon="inline-start" />
             {messages.actionResend}
           </Button>
-          <Button size="xs" variant="outline" onClick={() => onToggleArchive(record)}>
-            <ArchiveIcon data-icon="inline-start" />
-            {record.archived ? messages.actionUnarchive : messages.actionArchive}
-          </Button>
-          <Button size="xs" variant="destructive" onClick={() => onDelete(record)}>
-            <Trash2Icon data-icon="inline-start" />
-            {messages.actionDelete}
-          </Button>
+          {record.archived && (
+            <>
+              <Button size="xs" variant="outline" onClick={() => onToggleArchive(record)}>
+                <ArchiveIcon data-icon="inline-start" />
+                {messages.actionUnarchive}
+              </Button>
+              <Button size="xs" variant="destructive" onClick={() => onDelete(record)}>
+                <Trash2Icon data-icon="inline-start" />
+                {messages.actionDelete}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
-      <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col gap-0">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-0">
         <div className="border-b px-3 py-1.5">
           <TabsList>
-            <TabsTrigger value="overview">{messages.tabOverview}</TabsTrigger>
-            <TabsTrigger value="headers">{messages.tabHeaders}</TabsTrigger>
             <TabsTrigger value="body">{messages.tabBody}</TabsTrigger>
+            <TabsTrigger value="headers">{messages.tabHeaders}</TabsTrigger>
+            <TabsTrigger value="overview">{messages.tabOverview}</TabsTrigger>
             {isStream && <TabsTrigger value="stream">{messages.tabStream}</TabsTrigger>}
             <TabsTrigger value="mutations">
               {messages.tabMutations} ({record.mutations.length})
@@ -307,9 +245,23 @@ export function RecordInspector({
 
         <TabsContent value="body" className="min-h-0 flex-1 overflow-y-auto p-3">
           <div className="flex flex-col gap-4">
-            <BodyBlock title={messages.responseBody} body={record.responseBody} messages={messages} />
+            <BodyViewerEditor
+              title={messages.responseBody}
+              {...(record.responseBody ? { body: record.responseBody } : {})}
+              editable={true}
+              defaultStatus={record.status ?? 200}
+              messages={messages}
+              {...(onSaveDirectMock
+                ? { onSaveDirectMock: (params) => onSaveDirectMock(record, params) }
+                : {})}
+            />
             <Separator />
-            <BodyBlock title={messages.requestBody} body={record.requestBody} messages={messages} />
+            <BodyViewerEditor
+              title={messages.requestBody}
+              {...(record.requestBody ? { body: record.requestBody } : {})}
+              editable={false}
+              messages={messages}
+            />
           </div>
         </TabsContent>
 

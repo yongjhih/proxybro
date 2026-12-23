@@ -11,6 +11,7 @@ import {
   type ProxySettings,
   type RecipeName,
   type RecipeResult,
+  type RegisteredDeviceView,
   type SecurityChangeRequestView,
   type SecurityPolicy,
   type SidebarSummary,
@@ -35,6 +36,7 @@ export interface HealthResponse {
   readonly isLoopback: boolean;
   readonly authorized: boolean;
   readonly hostWriteAuthorized?: boolean;
+  readonly hasRegisteredDevices?: boolean;
   readonly authMode: 'loopback' | 'passkey-session' | 'api-key' | 'open' | 'none';
   readonly security: SecurityPolicy;
   readonly recordCount: number;
@@ -159,6 +161,39 @@ export class ProxybroClient {
 
   health(): Promise<HealthResponse> {
     return this.request<HealthResponse>('/api/health');
+  }
+
+  // 1-step Passkey reconnect for already-registered remote devices
+  startReconnect(): Promise<{ ok: true; challengeId: string; challenge: string; expiresAt: number }> {
+    return this.request('/api/auth/reconnect/start', { method: 'POST', body: '{}' });
+  }
+
+  verifyReconnect(
+    challengeId: string,
+    proof: PasskeyProof
+  ): Promise<{
+    ok: true;
+    sessionToken: string;
+    session: PairedSessionView;
+    credentialId: string;
+    publicKeySpki: string;
+  }> {
+    return this.request('/api/auth/reconnect/verify', {
+      method: 'POST',
+      body: JSON.stringify({ challengeId, proof })
+    });
+  }
+
+  async listRegisteredDevices(): Promise<readonly RegisteredDeviceView[]> {
+    const res = await this.request<{ devices: RegisteredDeviceView[] }>('/api/auth/registered-devices');
+    return res.devices;
+  }
+
+  revokeRegisteredDevice(deviceId: string, hostWriteToken?: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/auth/registered-devices/${encodeURIComponent(deviceId)}`, {
+      method: 'DELETE',
+      ...(hostWriteToken ? { headers: { 'x-proxybro-host-write-token': hostWriteToken } } : {})
+    });
   }
 
   // Mutual passkey pairing & write re-verification
@@ -339,6 +374,29 @@ export class ProxybroClient {
     return res.record;
   }
 
+  archiveRecords(
+    ids?: readonly string[],
+    archived = true,
+    writeToken?: string
+  ): Promise<{ ok: boolean; count: number; archived: boolean }> {
+    return this.request<{ ok: boolean; count: number; archived: boolean }>(
+      '/api/records/archive',
+      { method: 'POST', body: JSON.stringify({ ...(ids ? { ids } : {}), archived }) },
+      writeToken
+    );
+  }
+
+  deleteArchivedRecords(
+    ids?: readonly string[],
+    writeToken?: string
+  ): Promise<{ ok: boolean; deleted: number }> {
+    return this.request<{ ok: boolean; deleted: number }>(
+      '/api/records/archived',
+      { method: 'DELETE', ...(ids ? { body: JSON.stringify({ ids }) } : {}) },
+      writeToken
+    );
+  }
+
   deleteRecord(id: string, writeToken?: string): Promise<{ ok: boolean }> {
     return this.request<{ ok: boolean }>(
       `/api/records/${encodeURIComponent(id)}`,
@@ -509,6 +567,14 @@ export class ProxybroClient {
       );
     }
     return this.updateSettings({ activeNetworkProfileId: profileId }, writeToken);
+  }
+
+  simulateTraffic(rounds = 1, writeToken?: string): Promise<{ ok: true; sent: number; rounds: number; kinds: string[] }> {
+    return this.request(
+      '/api/sim/traffic',
+      { method: 'POST', body: JSON.stringify({ rounds }) },
+      writeToken
+    );
   }
 
   recipe(name: RecipeName, limit = 20): Promise<RecipeResult> {

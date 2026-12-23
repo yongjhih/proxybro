@@ -20,6 +20,10 @@ function normalizePathForGrouping(path: string): string {
     .join('/');
 }
 
+function recRef(r: TrafficRecord): string {
+  return r.seq !== undefined ? `#${r.seq}` : r.id;
+}
+
 export function runRecipe(
   recipe: RecipeName,
   records: readonly TrafficRecord[],
@@ -34,7 +38,7 @@ export function runRecipe(
       .slice(-limit)
       .reverse();
     const rows = failed.map((r) => [
-      r.id,
+      recRef(r),
       r.client.id,
       r.method,
       r.error ? `ERR: ${r.error}` : String(r.status),
@@ -46,7 +50,7 @@ export function runRecipe(
       summary: `${failed.length} failing request(s) found.`,
       table:
         rows.length > 0
-          ? formatMarkdownTable(['ID', 'Client', 'Method', 'Status', 'Time', 'URL'], rows)
+          ? formatMarkdownTable(['#', 'Client', 'Method', 'Status', 'Time', 'URL'], rows)
           : '_No failing requests._',
       rowCount: rows.length
     };
@@ -57,7 +61,7 @@ export function runRecipe(
       .sort((a, b) => b.timing.totalMs - a.timing.totalMs)
       .slice(0, limit);
     const rows = slowest.map((r) => [
-      r.id,
+      recRef(r),
       `${r.timing.totalMs}ms`,
       `${r.timing.waitingMs}ms`,
       `${r.timing.downloadingMs}ms`,
@@ -70,7 +74,7 @@ export function runRecipe(
       summary: `Top ${rows.length} slowest request(s).`,
       table:
         rows.length > 0
-          ? formatMarkdownTable(['ID', 'Total', 'Wait', 'Download', 'Method', 'Status', 'URL'], rows)
+          ? formatMarkdownTable(['#', 'Total', 'Wait', 'Download', 'Method', 'Status', 'URL'], rows)
           : '_No recorded requests._',
       rowCount: rows.length
     };
@@ -135,7 +139,7 @@ export function runRecipe(
   // changes
   const mutated = active.filter((r) => r.mutations.length > 0).slice(-limit).reverse();
   const rows = mutated.map((r) => [
-    r.id,
+    recRef(r),
     r.client.id,
     r.method,
     r.url,
@@ -146,7 +150,7 @@ export function runRecipe(
     summary: `${mutated.length} mutated traffic record(s).`,
     table:
       rows.length > 0
-        ? formatMarkdownTable(['ID', 'Client', 'Method', 'URL', 'Changes'], rows)
+        ? formatMarkdownTable(['#', 'Client', 'Method', 'URL', 'Changes'], rows)
         : '_No traffic mutations recorded._',
     rowCount: rows.length
   };

@@ -9,6 +9,7 @@ import {
   type ViewState
 } from '@proxybro/core';
 import type { ProxyEngine } from '@proxybro/proxy';
+import { runTrafficSimulation } from './sim.js';
 import type { ProxybroStore } from './store.js';
 
 export interface JsonRpcRequest {
@@ -255,20 +256,31 @@ const ALL_TOOLS: readonly McpToolDef[] = [
   },
   {
     name: 'archive_record',
-    description: 'Archive or unarchive a traffic record (hides without deleting).',
+    description: 'Archive or unarchive traffic records (pass id for one record, or omit id to archive the whole active list without deleting).',
     readOnly: false,
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string' },
+        ids: { type: 'array', items: { type: 'string' } },
         archived: { type: 'boolean' }
-      },
-      required: ['id']
+      }
+    }
+  },
+  {
+    name: 'delete_archived_records',
+    description: 'Explicitly delete archived traffic records to free space (only deletes already-archived items).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' } }
+      }
     }
   },
   {
     name: 'delete_record',
-    description: 'Explicitly delete a traffic record by ID.',
+    description: 'Explicitly delete an already-archived traffic record by ID.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -290,6 +302,17 @@ const ALL_TOOLS: readonly McpToolDef[] = [
       },
       required: ['id']
     }
+  },
+  {
+    name: 'simulate_traffic',
+    description: 'Generate a self-contained burst of simulated HTTP (200 gzip/brotli, 404, 503, slow), Protobuf, SSE, and WebSocket traffic through proxybro for live verification.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rounds: { type: 'number' }
+      }
+    }
   }
 ];
 
@@ -310,6 +333,7 @@ export async function handleMcpRequest(
   ctx: {
     readonly store: ProxybroStore;
     readonly engine: ProxyEngine;
+    readonly proxyPort?: number;
     readonly readOnly: boolean;
     readonly callerClientIp?: string;
   }
@@ -557,13 +581,31 @@ export async function handleMcpRequest(
     }
 
     if (name === 'archive_record') {
-      const updated = ctx.store.setRecordArchived(String(args.id ?? ''), args.archived !== false);
-      if (!updated) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
-      return { jsonrpc: '2.0', id, result: toolResult(updated) };
+      const archived = args.archived !== false;
+      if (typeof args.id === 'string' && args.id.trim()) {
+        const updated = ctx.store.setRecordArchived(args.id, archived);
+        if (!updated) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
+        return { jsonrpc: '2.0', id, result: toolResult(updated) };
+      }
+      const ids = Array.isArray(args.ids) ? args.ids.map(String) : undefined;
+      const count = ctx.store.archiveRecords(ids, archived);
+      return { jsonrpc: '2.0', id, result: toolResult({ ok: true, count, archived }) };
+    }
+
+    if (name === 'delete_archived_records') {
+      const ids = Array.isArray(args.ids) ? args.ids.map(String) : undefined;
+      const deleted = ctx.store.deleteArchivedRecords(ids);
+      return { jsonrpc: '2.0', id, result: toolResult({ ok: true, deleted }) };
     }
 
     if (name === 'delete_record') {
-      const ok = ctx.store.deleteRecord(String(args.id ?? ''));
+      const targetId = String(args.id ?? '');
+      const rec = ctx.store.getRecord(targetId);
+      if (!rec) return { jsonrpc: '2.0', id, result: toolResult('Record not found', true) };
+      if (!rec.archived) {
+        return { jsonrpc: '2.0', id, result: toolResult('Archive the record before deleting it.', true) };
+      }
+      const ok = ctx.store.deleteRecord(targetId);
       return { jsonrpc: '2.0', id, result: toolResult({ ok }, !ok) };
     }
 
@@ -577,6 +619,15 @@ export async function handleMcpRequest(
         ...(ctx.callerClientIp ? { callerClientIp: ctx.callerClientIp } : {})
       });
       return { jsonrpc: '2.0', id, result: toolResult(resent) };
+    }
+
+    if (name === 'simulate_traffic') {
+      if (!ctx.proxyPort) {
+        return { jsonrpc: '2.0', id, result: toolResult('Proxy port unavailable for simulation', true) };
+      }
+      const rounds = typeof args.rounds === 'number' ? args.rounds : 1;
+      const result = await runTrafficSimulation({ proxyHost: '127.0.0.1', proxyPort: ctx.proxyPort, rounds });
+      return { jsonrpc: '2.0', id, result: toolResult(result) };
     }
   }
 

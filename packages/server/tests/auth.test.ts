@@ -160,13 +160,52 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       });
       expect(rogueVer.status).toBe(403);
 
-      // 6. Remote phone can now READ traffic records with x-proxybro-session
+      // 6. Remote phone can READ and perform normal writes with x-proxybro-session (default: only security writes require Passkey)
       const readOk = await fetch(`${baseUrl}/api/records`, {
         headers: { ...remoteHeaders, 'x-proxybro-session': sessionToken }
       });
       expect(readOk.status).toBe(200);
 
-      // 7. Remote phone WRITE without fresh write passkey is rejected with 403 WRITE_PASSKEY_REQUIRED
+      const normalRemoteWriteOk = await fetch(`${baseUrl}/api/mocks`, {
+        method: 'POST',
+        headers: {
+          ...remoteHeaders,
+          'content-type': 'application/json',
+          'x-proxybro-session': sessionToken
+        },
+        body: JSON.stringify({
+          method: 'GET',
+          urlPattern: 'https://api.example.com/v1/default-ok',
+          action: 'respond',
+          status: 200,
+          body: '{"ok":true}'
+        })
+      });
+      expect(normalRemoteWriteOk.status).toBe(201);
+
+      // 7. When strict `requireWritePasskey` is enabled via Host Passkey security write, remote writes require fresh Client Passkey
+      const enableStrictCh = await fetch(`${baseUrl}/api/auth/host-challenge`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'enable_strict_write_passkey' })
+      });
+      const { challengeId: strictChId, challenge: strictCh } = (await enableStrictCh.json()) as {
+        challengeId: string;
+        challenge: string;
+      };
+      const strictVer = await fetch(`${baseUrl}/api/auth/host-verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: strictChId, proof: hostKey.signChallenge(strictCh) })
+      });
+      const { hostWriteToken: strictHostToken } = (await strictVer.json()) as { hostWriteToken: string };
+      const strictEnableRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', 'x-proxybro-host-write-token': strictHostToken },
+        body: JSON.stringify({ security: { requireWritePasskey: true } })
+      });
+      expect(strictEnableRes.status).toBe(200);
+
       const writeBlocked = await fetch(`${baseUrl}/api/mocks`, {
         method: 'POST',
         headers: {
@@ -373,29 +412,25 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
     }
   });
 
-  it('allows unauthenticated reads on localhost and requires only ONE Host Passkey verification for localhost browser writes', async () => {
+  it('allows unauthenticated reads and normal writes on localhost, requiring Host Passkey only for security writes by default', async () => {
     const server = new ProxybroServer({
       ...createDefaultServerConfig(makeTempDir()),
       port: 0
     });
     const { port } = await server.start();
     const baseUrl = `http://127.0.0.1:${port}`;
-    const localhostBrowserHeaders = { origin: `http://127.0.0.1:${port}` };
+    const localhostBrowserHeaders = { origin: `http://localhost:${port}` };
     const hostKey = makeSyntheticPasskeyDevice('localhost-host-cred-1');
 
     try {
-      // 1. Localhost reads require ZERO auth (no key, no session, no passkey)
+      // 1. Localhost reads & normal debugging writes require ZERO auth by default
       const healthRes = await fetch(`${baseUrl}/api/health`, { headers: localhostBrowserHeaders });
       expect(healthRes.status).toBe(200);
       const healthJson = (await healthRes.json()) as { authorized: boolean; isLoopback: boolean };
       expect(healthJson.isLoopback).toBe(true);
       expect(healthJson.authorized).toBe(true);
 
-      const recordsRes = await fetch(`${baseUrl}/api/records`, { headers: localhostBrowserHeaders });
-      expect(recordsRes.status).toBe(200);
-
-      // 2. First localhost browser write requires ONE Host Passkey verification
-      const firstBlocked = await fetch(`${baseUrl}/api/mocks`, {
+      const normalMockWrite = await fetch(`${baseUrl}/api/mocks`, {
         method: 'POST',
         headers: { ...localhostBrowserHeaders, 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -405,14 +440,29 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
           status: 200
         })
       });
-      expect(firstBlocked.status).toBe(403);
-      expect(((await firstBlocked.json()) as { error: string }).error).toBe('HOST_PASSKEY_REQUIRED');
+      expect(normalMockWrite.status).toBe(201);
 
-      // 3. Complete Host Passkey challenge ONCE
+      const normalSlowWrite = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { ...localhostBrowserHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ activeNetworkProfileId: 'slow-3g' })
+      });
+      expect(normalSlowWrite.status).toBe(200);
+
+      // 2. Localhost SECURITY management write requires Host Passkey verification
+      const secBlocked = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { ...localhostBrowserHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ security: { sessionTtlMinutes: 90 } })
+      });
+      expect(secBlocked.status).toBe(403);
+      expect(((await secBlocked.json()) as { error: string }).error).toBe('HOST_PASSKEY_REQUIRED');
+
+      // 3. Complete Host Passkey challenge ONCE -> subsequent security writes reuse session token
       const ch1 = await fetch(`${baseUrl}/api/auth/host-challenge`, {
         method: 'POST',
         headers: { ...localhostBrowserHeaders, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'localhost_write' })
+        body: JSON.stringify({ action: 'update_security_policy' })
       });
       const { challengeId, challenge } = (await ch1.json()) as { challengeId: string; challenge: string };
       const ver1 = await fetch(`${baseUrl}/api/auth/host-verify`, {
@@ -434,35 +484,173 @@ describe('Mutual Passkey Authentication, Write Passkey Re-Auth & Loopback-Only S
       expect(ch2Json.pinnedCredentialId).toBe(hostKey.credentialId);
       expect(ch2Json.pinnedPublicKeySpki).toBe(hostKey.publicKeySpki);
 
-      // 4. First AND second localhost writes BOTH succeed with the single hostWriteToken (no repeated prompt!)
-      const write1 = await fetch(`${baseUrl}/api/mocks`, {
-        method: 'POST',
-        headers: {
-          ...localhostBrowserHeaders,
-          'content-type': 'application/json',
-          'x-proxybro-host-write-token': hostWriteToken
-        },
-        body: JSON.stringify({
-          method: 'GET',
-          urlPattern: 'https://api.local.test/one',
-          action: 'respond',
-          status: 200
-        })
-      });
-      expect(write1.status).toBe(201);
-
-      const write2 = await fetch(`${baseUrl}/api/settings`, {
+      // 4. First AND second localhost security writes BOTH succeed with the single hostWriteToken
+      const sec1 = await fetch(`${baseUrl}/api/settings`, {
         method: 'PATCH',
         headers: {
           ...localhostBrowserHeaders,
           'content-type': 'application/json',
           'x-proxybro-host-write-token': hostWriteToken
         },
-        body: JSON.stringify({ activeNetworkProfileId: 'slow-3g' })
+        body: JSON.stringify({ security: { sessionTtlMinutes: 90 } })
       });
-      expect(write2.status).toBe(200);
+      expect(sec1.status).toBe(200);
+
+      const sec2 = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: {
+          ...localhostBrowserHeaders,
+          'content-type': 'application/json',
+          'x-proxybro-host-write-token': hostWriteToken
+        },
+        body: JSON.stringify({ security: { sessionTtlMinutes: 120 } })
+      });
+      expect(sec2.status).toBe(200);
     } finally {
       await server.stop();
+    }
+  });
+
+  it('persists registered remote devices across server restarts so reconnect needs only Client Passkey and normal writes need none', async () => {
+    const dataDir = makeTempDir();
+    const remoteHeaders = { origin: 'https://phone.remote.test' };
+    const hostKey = makeSyntheticPasskeyDevice('persist-host-cred');
+    const phoneKey = makeSyntheticPasskeyDevice('persist-phone-cred');
+    const rogueKey = makeSyntheticPasskeyDevice('unregistered-rogue-cred');
+
+    // Phase 1: First-time mutual registration
+    const server1 = new ProxybroServer({ ...createDefaultServerConfig(dataDir), port: 0 });
+    const { port: port1 } = await server1.start();
+    const base1 = `http://127.0.0.1:${port1}`;
+    let oldSessionToken = '';
+    try {
+      const startRes = await fetch(`${base1}/api/auth/pair/start`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ clientLabel: 'QA iPhone 16' })
+      });
+      const { pairing, pollSecret } = (await startRes.json()) as {
+        pairing: { pairId: string; hostChallenge: string; clientChallenge: string };
+        pollSecret: string;
+      };
+      await fetch(`${base1}/api/auth/pair/${pairing.pairId}/client-verify`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json', 'x-proxybro-pair-secret': pollSecret },
+        body: JSON.stringify({ proof: phoneKey.signChallenge(pairing.clientChallenge) })
+      });
+      await fetch(`${base1}/api/auth/pair/${pairing.pairId}/host-approve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approve: true, proof: hostKey.signChallenge(pairing.hostChallenge) })
+      });
+      const statusRes = await fetch(`${base1}/api/auth/pair/${pairing.pairId}/status`, {
+        headers: { ...remoteHeaders, 'x-proxybro-pair-secret': pollSecret }
+      });
+      oldSessionToken = ((await statusRes.json()) as { sessionToken: string }).sessionToken;
+      expect(oldSessionToken).toBeTruthy();
+    } finally {
+      await server1.stop();
+    }
+
+    // Phase 2: Server restarts on same dataDir -> old session expired, registered phone reconnects with Client Passkey ONLY!
+    const server2 = new ProxybroServer({ ...createDefaultServerConfig(dataDir), port: 0 });
+    const { port: port2 } = await server2.start();
+    const base2 = `http://127.0.0.1:${port2}`;
+    try {
+      const health = (await (await fetch(`${base2}/api/health`, { headers: remoteHeaders })).json()) as {
+        authorized: boolean;
+        hasRegisteredDevices: boolean;
+      };
+      expect(health.authorized).toBe(false);
+      expect(health.hasRegisteredDevices).toBe(true);
+
+      // Old session token is no longer valid after restart
+      const oldRead = await fetch(`${base2}/api/records`, {
+        headers: { ...remoteHeaders, 'x-proxybro-session': oldSessionToken }
+      });
+      expect(oldRead.status).toBe(401);
+
+      // Unregistered rogue device CANNOT reconnect
+      const chRogue = (await (
+        await fetch(`${base2}/api/auth/reconnect/start`, { method: 'POST', headers: remoteHeaders })
+      ).json()) as { challengeId: string; challenge: string };
+      const rogueVer = await fetch(`${base2}/api/auth/reconnect/verify`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: chRogue.challengeId, proof: rogueKey.signChallenge(chRogue.challenge) })
+      });
+      expect(rogueVer.status).toBe(403);
+
+      // Registered phone reconnects with ONLY its Client Passkey (zero host approval needed!)
+      const chPhone = (await (
+        await fetch(`${base2}/api/auth/reconnect/start`, { method: 'POST', headers: remoteHeaders })
+      ).json()) as { challengeId: string; challenge: string };
+      const phoneVer = await fetch(`${base2}/api/auth/reconnect/verify`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: chPhone.challengeId, proof: phoneKey.signChallenge(chPhone.challenge) })
+      });
+      expect(phoneVer.status).toBe(200);
+      const { sessionToken: freshSession } = (await phoneVer.json()) as { sessionToken: string };
+      expect(freshSession).toBeTruthy();
+
+      // Normal debugging write succeeds immediately with ZERO extra Passkey prompt
+      const normalWrite = await fetch(`${base2}/api/mocks`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json', 'x-proxybro-session': freshSession },
+        body: JSON.stringify({ method: 'GET', urlPattern: 'https://api.reconnect.test/ok', action: 'respond', status: 200 })
+      });
+      expect(normalWrite.status).toBe(201);
+
+      // Security-management write STILL requires Passkey flow
+      const secWrite = await fetch(`${base2}/api/settings`, {
+        method: 'PATCH',
+        headers: { ...remoteHeaders, 'content-type': 'application/json', 'x-proxybro-session': freshSession },
+        body: JSON.stringify({ security: { sessionTtlMinutes: 15 } })
+      });
+      expect(secWrite.status).toBe(403);
+      expect(((await secWrite.json()) as { error: string }).error).toBe('MUTUAL_PASSKEY_SECURITY_CHANGE_REQUIRED');
+
+      // Loopback host revoking registered device blocks future reconnects permanently
+      const regList = (await (await fetch(`${base2}/api/auth/registered-devices`)).json()) as {
+        devices: { id: string }[];
+      };
+      expect(regList.devices).toHaveLength(1);
+      const hCh = (await (
+        await fetch(`${base2}/api/auth/host-challenge`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'revoke_device' })
+        })
+      ).json()) as { challengeId: string; challenge: string };
+      const hVer = (await (
+        await fetch(`${base2}/api/auth/host-verify`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ challengeId: hCh.challengeId, proof: hostKey.signChallenge(hCh.challenge) })
+        })
+      ).json()) as { hostWriteToken: string };
+      const delRes = await fetch(`${base2}/api/auth/registered-devices/${regList.devices[0]!.id}`, {
+        method: 'DELETE',
+        headers: { 'x-proxybro-host-write-token': hVer.hostWriteToken }
+      });
+      expect(delRes.status).toBe(200);
+
+      // Revoked device can no longer reconnect
+      const chAfterRevoke = (await (
+        await fetch(`${base2}/api/auth/reconnect/start`, { method: 'POST', headers: remoteHeaders })
+      ).json()) as { challengeId: string; challenge: string };
+      const verAfterRevoke = await fetch(`${base2}/api/auth/reconnect/verify`, {
+        method: 'POST',
+        headers: { ...remoteHeaders, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          challengeId: chAfterRevoke.challengeId,
+          proof: phoneKey.signChallenge(chAfterRevoke.challenge)
+        })
+      });
+      expect(verAfterRevoke.status).toBe(403);
+    } finally {
+      await server2.stop();
     }
   });
 });
