@@ -196,27 +196,129 @@ function tokenizeJsonSyntax(text: string): readonly SyntaxToken[] {
   return parts;
 }
 
-function renderHighlightedTokens(tokens: readonly SyntaxToken[]) {
-  return tokens.map((tok, i) => {
-    if (tok.kind === 'plain') return <span key={i}>{tok.text}</span>;
-    const cls =
-      tok.kind === 'directive'
-        ? 'text-mutation font-semibold'
-        : tok.kind === 'key'
-          ? 'text-primary font-medium'
-          : tok.kind === 'string'
-            ? 'text-status-ok'
-            : tok.kind === 'number'
-              ? 'text-status-warn'
-              : tok.kind === 'boolean'
-                ? 'text-mutation font-medium'
-                : 'text-muted-foreground italic';
-    return (
-      <span key={i} className={cls}>
-        {tok.text}
+function tokenKindClass(kind: SyntaxToken['kind']): string | undefined {
+  if (kind === 'plain') return undefined;
+  return kind === 'directive'
+    ? 'text-mutation font-semibold'
+    : kind === 'key'
+      ? 'text-primary font-medium'
+      : kind === 'string'
+        ? 'text-status-ok'
+        : kind === 'number'
+          ? 'text-status-warn'
+          : kind === 'boolean'
+            ? 'text-mutation font-medium'
+            : 'text-muted-foreground italic';
+}
+
+function renderHighlightedTokens(
+  tokens: readonly SyntaxToken[],
+  options?: {
+    readonly cursorCol?: number;
+    readonly inlinePills?: readonly { readonly col: number; readonly node: React.ReactNode }[];
+  }
+) {
+  const cursorCol = options?.cursorCol;
+  const inlinePills = options?.inlinePills;
+
+  // Fast path: no cursor overlay and no inline pills
+  if (cursorCol === undefined && (!inlinePills || inlinePills.length === 0)) {
+    return tokens.map((tok, i) => {
+      const cls = tokenKindClass(tok.kind);
+      return cls ? (
+        <span key={i} className={cls}>
+          {tok.text}
+        </span>
+      ) : (
+        <span key={i}>{tok.text}</span>
+      );
+    });
+  }
+
+  // Always tokenize the FULL line first so Vim block cursor or inline ReJSON pills
+  // NEVER break quote/key/string boundaries and NEVER change syntax highlight colors!
+  const nodes: React.ReactNode[] = [];
+  let offset = 0;
+  let pillIdx = 0;
+  let cursorRendered = false;
+
+  const flushPillsAt = (pos: number) => {
+    if (!inlinePills) return;
+    while (pillIdx < inlinePills.length && inlinePills[pillIdx]!.col <= pos) {
+      nodes.push(inlinePills[pillIdx]!.node);
+      pillIdx += 1;
+    }
+  };
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i]!;
+    const cls = tokenKindClass(tok.kind);
+    const start = offset;
+    const end = start + tok.text.length;
+
+    // Collect split points strictly inside [start, end]
+    let segStart = start;
+    while (segStart < end) {
+      flushPillsAt(segStart);
+
+      if (cursorCol !== undefined && !cursorRendered && cursorCol === segStart) {
+        const ch = tok.text[segStart - start]!;
+        nodes.push(
+          <span
+            key={`cur-${i}-${segStart}`}
+            data-testid="vim-block-cursor"
+            className="rounded-[1px] bg-primary text-primary-foreground"
+          >
+            {ch}
+          </span>
+        );
+        cursorRendered = true;
+        segStart += 1;
+        continue;
+      }
+
+      let nextStop = end;
+      if (cursorCol !== undefined && !cursorRendered && cursorCol > segStart && cursorCol < nextStop) {
+        nextStop = cursorCol;
+      }
+      if (inlinePills && pillIdx < inlinePills.length) {
+        const pillCol = inlinePills[pillIdx]!.col;
+        if (pillCol > segStart && pillCol < nextStop) {
+          nextStop = pillCol;
+        }
+      }
+
+      const sliceText = tok.text.slice(segStart - start, nextStop - start);
+      nodes.push(
+        cls ? (
+          <span key={`tok-${i}-${segStart}`} className={cls}>
+            {sliceText}
+          </span>
+        ) : (
+          <span key={`tok-${i}-${segStart}`}>{sliceText}</span>
+        )
+      );
+      segStart = nextStop;
+    }
+
+    offset = end;
+  }
+
+  flushPillsAt(offset);
+
+  if (cursorCol !== undefined && !cursorRendered) {
+    nodes.push(
+      <span
+        key="cur-eol"
+        data-testid="vim-block-cursor"
+        className="inline-block rounded-[1px] bg-primary text-primary-foreground"
+      >
+        {'\u00A0'}
       </span>
     );
-  });
+  }
+
+  return nodes;
 }
 
 /**
@@ -456,25 +558,12 @@ export function BodyViewerEditor({
   );
 
   const renderLineWithOptionalBlockCursor = (line: string, lineIdx: number, showBlockCursor: boolean) => {
+    const tokens = line ? tokenizeJsonSyntax(line) : [];
     if (!showBlockCursor || cursorInfo.line - 1 !== lineIdx) {
-      return line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0';
+      return line ? renderHighlightedTokens(tokens) : '\u00A0';
     }
     const colIdx = Math.max(0, Math.min(line.length, cursorInfo.col - 1));
-    const before = line.slice(0, colIdx);
-    const cursorChar = colIdx < line.length ? line[colIdx]! : '\u00A0';
-    const after = colIdx < line.length ? line.slice(colIdx + 1) : '';
-    return (
-      <>
-        {before && renderHighlightedTokens(tokenizeJsonSyntax(before))}
-        <span
-          data-testid="vim-block-cursor"
-          className="inline-block rounded-[1px] bg-primary text-primary-foreground"
-        >
-          {cursorChar}
-        </span>
-        {after && renderHighlightedTokens(tokenizeJsonSyntax(after))}
-      </>
-    );
+    return renderHighlightedTokens(tokens, { cursorCol: colIdx });
   };
 
   /**
@@ -493,48 +582,28 @@ export function BodyViewerEditor({
     }
     if (!line) return '\u00A0';
 
+    const tokens = tokenizeJsonSyntax(line);
+
     if (allowInlinePill) {
       const lineAnn = inlineAnnByLine.get(lineIdx);
       if (lineAnn) {
         const col = Math.max(0, Math.min(line.length, lineAnn.insertCol));
-        const before = line.slice(0, col);
-        const after = line.slice(col);
-        return (
-          <>
-            {before && renderHighlightedTokens(tokenizeJsonSyntax(before))}
-            {renderInlineCodecPill(lineAnn, false)}
-            {after && renderHighlightedTokens(tokenizeJsonSyntax(after))}
-          </>
-        );
+        return renderHighlightedTokens(tokens, {
+          inlinePills: [{ col, node: renderInlineCodecPill(lineAnn, false) }]
+        });
       }
 
       if (lineIdx === 0 && singleLineInlinePills.length > 0) {
-        const nodes: React.ReactNode[] = [];
-        let cursor = 0;
-        for (const item of singleLineInlinePills) {
-          const col = Math.max(cursor, Math.min(line.length, item.col));
-          if (col > cursor) {
-            nodes.push(
-              <span key={`seg-${cursor}`}>
-                {renderHighlightedTokens(tokenizeJsonSyntax(line.slice(cursor, col)))}
-              </span>
-            );
-          }
-          nodes.push(renderInlineCodecPill(item.ann, false));
-          cursor = col;
-        }
-        if (cursor < line.length) {
-          nodes.push(
-            <span key={`seg-${cursor}`}>
-              {renderHighlightedTokens(tokenizeJsonSyntax(line.slice(cursor)))}
-            </span>
-          );
-        }
-        return nodes;
+        return renderHighlightedTokens(tokens, {
+          inlinePills: singleLineInlinePills.map((item) => ({
+            col: Math.max(0, Math.min(line.length, item.col)),
+            node: renderInlineCodecPill(item.ann, false)
+          }))
+        });
       }
     }
 
-    return renderHighlightedTokens(tokenizeJsonSyntax(line));
+    return renderHighlightedTokens(tokens);
   };
 
   const foldRanges = useMemo(() => computeFoldRanges(lines), [lines]);

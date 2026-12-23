@@ -311,4 +311,51 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.click(screen.getByTestId('body-revert-btn'));
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(sseRaw);
   });
+
+  it('preserves exact JSON syntax highlight colors when moving the Vim NORMAL block cursor inside keys and strings', () => {
+    const json = '{\n  "message": "hello world"\n}';
+    const body: BodySnapshot = {
+      encoding: 'utf8',
+      content: json,
+      byteLength: json.length,
+      truncated: false,
+      contentType: 'application/json'
+    };
+
+    render(
+      <BodyViewerEditor
+        title="Response Body"
+        body={body}
+        editable={true}
+        defaultStatus={200}
+        vimMode={true}
+        messages={MESSAGES.en}
+      />
+    );
+
+    const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    textarea.setSelectionRange(0, 0);
+    textarea.focus();
+
+    // Move down to line 2 (`  "message": "hello world"`) and into the middle of `"message"`
+    fireEvent.keyDown(textarea, { key: 'j' });
+    fireEvent.keyDown(textarea, { key: 'l' });
+    fireEvent.keyDown(textarea, { key: 'l' });
+    fireEvent.keyDown(textarea, { key: 'l' });
+    fireEvent.keyDown(textarea, { key: 'l' });
+
+    const cursorEl = screen.getByTestId('vim-block-cursor');
+    expect(cursorEl.textContent).toBe('e');
+
+    // The left and right parts of `"message":` must BOTH keep key highlight (`text-primary`),
+    // and `"hello world"` must keep string highlight (`text-status-ok`) — never broken by slicing!
+    const highlighted = screen.getByTestId('body-highlighted-code');
+    const spans = Array.from(highlighted.querySelectorAll('span'));
+    const leftKeyPart = spans.find((el) => el.textContent === '"m');
+    const rightKeyPart = spans.find((el) => el.textContent === 'ssage":');
+    const stringPart = spans.find((el) => el.textContent === '"hello world"');
+    expect(leftKeyPart?.className).toContain('text-primary');
+    expect(rightKeyPart?.className).toContain('text-primary');
+    expect(stringPart?.className).toContain('text-status-ok');
+  });
 });
