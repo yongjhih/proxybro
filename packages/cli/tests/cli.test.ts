@@ -42,7 +42,24 @@ describe('@proxybro/cli end-to-end commands', () => {
     try {
       const help = await capture(['help']);
       expect(help.code).toBe(0);
+      expect(help.stdout).toContain('proxybro serve');
       expect(help.stdout).toContain('proxybro start');
+
+      const pauseRes = await capture(['pause']);
+      expect(pauseRes.code).toBe(0);
+      expect(JSON.parse(pauseRes.stdout).recordingEnabled).toBe(false);
+
+      const resumeRes = await capture(['resume']);
+      expect(resumeRes.code).toBe(0);
+      expect(JSON.parse(resumeRes.stdout).recordingEnabled).toBe(true);
+
+      const mockOff = await capture(['mock', 'disable']);
+      expect(mockOff.code).toBe(0);
+      expect(JSON.parse(mockOff.stdout).mocksEnabled).toBe(false);
+
+      const mockOn = await capture(['mock', 'enable']);
+      expect(mockOn.code).toBe(0);
+      expect(JSON.parse(mockOn.stdout).mocksEnabled).toBe(true);
 
       const st = await capture(['status', '--json']);
       expect(st.code).toBe(0);

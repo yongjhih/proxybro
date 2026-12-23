@@ -27,12 +27,14 @@ Use this skill when debugging mobile or web network traffic, reproducing QA bugs
 
 ## Core CLI Workflows
 
-### 1. Start proxybro
+### 1. Start proxybro (`serve` / `start` / Docker Wrapper)
 
 ```bash
-proxybro start
-# Share on LAN (requires API key for remote API calls; localhost services remain blocked):
-proxybro start --host 0.0.0.0 --port 8888
+proxybro serve
+# Or via docker-wrapper (no host Node.js required):
+./scripts/proxybro-docker serve
+# Share on LAN (requires API key / Passkey for remote API calls; localhost services remain blocked):
+proxybro serve --host 0.0.0.0 --port 8888
 ```
 
 ### 2. Run Low-Token Recipes

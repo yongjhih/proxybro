@@ -381,6 +381,20 @@ function toolResult(payload: unknown, isError = false) {
   };
 }
 
+const MCP_FULL_INSTRUCTIONS = [
+  'You are connected directly to a live proxybro HTTP/HTTPS/WebSocket/SSE debugging proxy via MCP (no CLI or external skill installation required).',
+  'Operating rules:',
+  '1. Prefer calling `recipe` first (`failures`, `slowest`, `endpoints`, `mocks`, `changes`) for compact Markdown tables instead of dumping raw JSON.',
+  '2. When targeting one device/app, pass explicit `clientScope: { mode: "selected", clients: ["..."] }` — proxybro refuses empty client arrays rather than widening to all clients.',
+  '3. Use `create_mock` / `update_mock` / `set_mocks_enabled` to mock, block, or forwardTo staging; use `set_recording_enabled` to pause/resume capture; use `focus_app_view` to show filtered views in the user’s open browser App.',
+  '4. Verify every mutation by checking affected records or hit counts.'
+].join('\n');
+
+const MCP_READONLY_INSTRUCTIONS = [
+  'You are connected to proxybro read-only /app/mcp endpoint.',
+  'Use `recipe` (`failures`, `slowest`, `endpoints`, `mocks`, `changes`), `list_records`, `get_record`, `list_mocks`, and `focus_app_view` to inspect traffic and highlight records in the open browser App.'
+].join('\n');
+
 export async function handleMcpRequest(
   req: JsonRpcRequest,
   ctx: {
@@ -390,7 +404,12 @@ export async function handleMcpRequest(
     readonly readOnly: boolean;
     readonly callerClientIp?: string;
   }
-): Promise<JsonRpcResponse> {
+): Promise<JsonRpcResponse | null> {
+  // Streamable HTTP MCP notifications (e.g. notifications/initialized, notifications/cancelled) have no response body (HTTP 202)
+  if (typeof req.method === 'string' && req.method.startsWith('notifications/')) {
+    return null;
+  }
+
   const id = req.id ?? null;
   const availableTools = ctx.readOnly ? ALL_TOOLS.filter((t) => t.readOnly) : ALL_TOOLS;
 
@@ -402,13 +421,26 @@ export async function handleMcpRequest(
         protocolVersion: '2025-03-26',
         serverInfo: {
           name: ctx.readOnly ? 'proxybro-app-mcp' : 'proxybro-mcp',
-          version: '0.1.0'
+          version: '0.1.1'
         },
         capabilities: {
           tools: {}
-        }
+        },
+        instructions: ctx.readOnly ? MCP_READONLY_INSTRUCTIONS : MCP_FULL_INSTRUCTIONS
       }
     };
+  }
+
+  if (req.method === 'ping') {
+    return { jsonrpc: '2.0', id, result: {} };
+  }
+
+  if (req.method === 'resources/list') {
+    return { jsonrpc: '2.0', id, result: { resources: [] } };
+  }
+
+  if (req.method === 'prompts/list') {
+    return { jsonrpc: '2.0', id, result: { prompts: [] } };
   }
 
   if (req.method === 'tools/list') {

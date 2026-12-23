@@ -1,0 +1,233 @@
+#!/bin/sh
+# proxybro docker-wrapper CLI
+# Run `proxybro serve` or any `proxybro` CLI subcommand via Docker without installing Node.js.
+#
+# Install into PATH:
+#   curl -fsSL https://raw.githubusercontent.com/yongjhih/proxybro/main/scripts/proxybro-docker \
+#     -o /usr/local/bin/proxybro && chmod +x /usr/local/bin/proxybro
+#
+# Environment overrides:
+#   PROXYBRO_IMAGE     Container image (default: ghcr.io/yongjhih/proxybro:latest, falls back to proxybro:local)
+#   PROXYBRO_DATA_DIR  Host state directory mounted to ~/.proxybro (default: $HOME/.proxybro)
+#   PROXYBRO_PORT      Default host proxy port (default: 8888)
+#   PROXYBRO_HOST      Default host bind address for `serve` (default: 127.0.0.1)
+#   PROXYBRO_KEY       Optional API key for remote proxybro server
+#   PROXYBRO_URL       Optional explicit proxybro server URL for client commands
+
+set -eu
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Error: docker is required to run proxybro via docker-wrapper." >&2
+  exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+DATA_DIR="${PROXYBRO_DATA_DIR:-$HOME/.proxybro}"
+mkdir -p "$DATA_DIR"
+
+DEFAULT_IMAGE="ghcr.io/yongjhih/proxybro:latest"
+LOCAL_IMAGE="proxybro:local"
+
+resolve_image() {
+  if [ -n "${PROXYBRO_IMAGE:-}" ]; then
+    echo "$PROXYBRO_IMAGE"
+    return 0
+  fi
+  if docker image inspect "$LOCAL_IMAGE" >/dev/null 2>&1; then
+    echo "$LOCAL_IMAGE"
+    return 0
+  fi
+  if docker image inspect "$DEFAULT_IMAGE" >/dev/null 2>&1; then
+    echo "$DEFAULT_IMAGE"
+    return 0
+  fi
+  if [ -f "$REPO_ROOT/Dockerfile" ]; then
+    echo "Building local Docker image ($LOCAL_IMAGE) from $REPO_ROOT/Dockerfile..." >&2
+    docker build -t "$LOCAL_IMAGE" "$REPO_ROOT" >&2
+    echo "$LOCAL_IMAGE"
+    return 0
+  fi
+  echo "Pulling $DEFAULT_IMAGE..." >&2
+  docker pull "$DEFAULT_IMAGE" >&2
+  echo "$DEFAULT_IMAGE"
+}
+
+open_browser() {
+  URL="$1"
+  if [ "${CI:-}" = "true" ]; then
+    return 0
+  fi
+  if command -v open >/dev/null 2>&1; then
+    open "$URL" >/dev/null 2>&1 || true
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$URL" >/dev/null 2>&1 || true
+  fi
+}
+
+is_port_busy() {
+  P="$1"
+  if command -v nc >/dev/null 2>&1; then
+    nc -z 127.0.0.1 "$P" >/dev/null 2>&1
+    return $?
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 0.4 "http://127.0.0.1:$P/" >/dev/null 2>&1
+    return $?
+  fi
+  return 1
+}
+
+is_proxybro_port() {
+  command -v curl >/dev/null 2>&1 && \
+    curl -fsS --max-time 1 "http://127.0.0.1:$1/api/health" 2>/dev/null | grep -q '"recordCount"'
+}
+
+read_runtime_port() {
+  RT="$DATA_DIR/runtime.json"
+  if [ -f "$RT" ]; then
+    sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$RT" | head -n 1
+  fi
+}
+
+find_free_host_port() {
+  START_P="$1"
+  OFFSET=0
+  while [ "$OFFSET" -lt 20 ]; do
+    CAND=$((START_P + OFFSET))
+    if ! is_port_busy "$CAND"; then
+      echo "$CAND"
+      return 0
+    fi
+    OFFSET=$((OFFSET + 1))
+  done
+  echo "$START_P"
+}
+
+find_live_proxybro_port() {
+  START_P="$1"
+  if is_proxybro_port "$START_P"; then
+    echo "$START_P"
+    return 0
+  fi
+  RT_P="$(read_runtime_port || true)"
+  if [ -n "$RT_P" ] && is_proxybro_port "$RT_P"; then
+    echo "$RT_P"
+    return 0
+  fi
+  OFFSET=1
+  while [ "$OFFSET" -lt 20 ]; do
+    CAND=$((START_P + OFFSET))
+    if is_proxybro_port "$CAND"; then
+      echo "$CAND"
+      return 0
+    fi
+    OFFSET=$((OFFSET + 1))
+  done
+  echo "$START_P"
+}
+
+CMD="${1:-help}"
+
+if [ "$CMD" = "serve" ] || [ "$CMD" = "start" ]; then
+  shift
+  BIND_HOST="${PROXYBRO_HOST:-127.0.0.1}"
+  REQ_PORT="${PROXYBRO_PORT:-8888}"
+  NO_OPEN="0"
+  EXTRA_ARGS=""
+
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --host)
+        BIND_HOST="$2"
+        shift 2
+        ;;
+      --port)
+        REQ_PORT="$2"
+        shift 2
+        ;;
+      --data-dir)
+        DATA_DIR="$2"
+        mkdir -p "$DATA_DIR"
+        shift 2
+        ;;
+      --no-open)
+        NO_OPEN="1"
+        shift 1
+        ;;
+      --no-ui)
+        NO_OPEN="1"
+        EXTRA_ARGS="$EXTRA_ARGS --no-ui"
+        shift 1
+        ;;
+      *)
+        EXTRA_ARGS="$EXTRA_ARGS $1"
+        shift 1
+        ;;
+    esac
+  done
+
+  IMAGE="$(resolve_image)"
+  HOST_PORT="$(find_free_host_port "$REQ_PORT")"
+  if [ "$HOST_PORT" != "$REQ_PORT" ]; then
+    echo "Notice: host port $REQ_PORT is already in use; automatically switched to port $HOST_PORT." >&2
+  fi
+
+  APP_URL="http://localhost:$HOST_PORT/"
+  MCP_URL="http://127.0.0.1:$HOST_PORT/mcp"
+  echo "Starting proxybro in Docker ($IMAGE) on http://$BIND_HOST:$HOST_PORT"
+  echo "  App & CA: $APP_URL (direct CA: /ca)"
+  echo "  MCP Add:  claude mcp add --transport http proxybro $MCP_URL"
+  echo "            codex mcp add proxybro --url $MCP_URL"
+
+  if [ "$NO_OPEN" = "0" ]; then
+    (
+      i=0
+      while [ "$i" -lt 40 ]; do
+        if is_proxybro_port "$HOST_PORT"; then
+          open_browser "$APP_URL"
+          exit 0
+        fi
+        sleep 0.25
+        i=$((i + 1))
+      done
+    ) &
+  fi
+
+  TTY_FLAGS=""
+  if [ -t 0 ] && [ -t 1 ]; then
+    TTY_FLAGS="-it"
+  fi
+
+  # shellcheck disable=SC2086
+  exec docker run --rm $TTY_FLAGS \
+    --name "proxybro-$HOST_PORT" \
+    -p "$BIND_HOST:$HOST_PORT:8888" \
+    -v "$DATA_DIR:/home/node/.proxybro" \
+    "$IMAGE" serve --host 0.0.0.0 --port 8888 --no-open $EXTRA_ARGS
+fi
+
+# Non-serve CLI subcommands (status, list, recipe, mock, pause, resume, slow, relay, sim, help...)
+IMAGE="$(resolve_image)"
+TARGET_URL="${PROXYBRO_URL:-}"
+if [ -z "$TARGET_URL" ]; then
+  LIVE_PORT="$(find_live_proxybro_port "${PROXYBRO_PORT:-8888}")"
+  TARGET_URL="http://host.docker.internal:$LIVE_PORT"
+fi
+
+API_KEY_ARGS=""
+if [ -n "${PROXYBRO_KEY:-}" ]; then
+  API_KEY_ARGS="-e PROXYBRO_KEY=$PROXYBRO_KEY"
+elif [ -f "$DATA_DIR/api-key" ]; then
+  HOST_KEY="$(tr -d '\r\n' < "$DATA_DIR/api-key")"
+  if [ -n "$HOST_KEY" ]; then
+    API_KEY_ARGS="-e PROXYBRO_KEY=$HOST_KEY"
+  fi
+fi
+
+# shellcheck disable=SC2086
+exec docker run --rm -i \
+  --add-host=host.docker.internal:host-gateway \
+  -e "PROXYBRO_URL=$TARGET_URL" \
+  $API_KEY_ARGS \
+  "$IMAGE" "$@"

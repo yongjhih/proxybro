@@ -73,7 +73,43 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       });
       expect(badMock.status).toBe(400);
 
-      // 4. Create mock via /mcp (full) and verify /app/mcp refuses write tool
+      // 4. Streamable HTTP MCP handshake (`initialize` with instructions, `notifications/initialized` -> 202, `ping`, `DELETE` -> 204, `GET` -> 405)
+      const initRpc = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} })
+      });
+      expect(initRpc.status).toBe(200);
+      const initJson = (await initRpc.json()) as {
+        result: { protocolVersion: string; serverInfo: { version: string }; instructions: string };
+      };
+      expect(initJson.result.protocolVersion).toBe('2025-03-26');
+      expect(initJson.result.serverInfo.version).toBe('0.1.1');
+      expect(initJson.result.instructions).toContain('no CLI or external skill installation required');
+
+      const notifRpc = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
+      });
+      expect(notifRpc.status).toBe(202);
+
+      const pingRpc = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'ping' })
+      });
+      expect(pingRpc.status).toBe(200);
+      expect(((await pingRpc.json()) as { result: Record<string, unknown> }).result).toEqual({});
+
+      const getMcpRes = await fetch(`${baseUrl}/mcp`);
+      expect(getMcpRes.status).toBe(405);
+      expect(getMcpRes.headers.get('allow')).toContain('POST');
+
+      const delMcpRes = await fetch(`${baseUrl}/mcp`, { method: 'DELETE' });
+      expect(delMcpRes.status).toBe(204);
+
+      // 4b. Create mock via /mcp (full) and verify /app/mcp refuses write tool
       const appMcpWrite = await fetch(`${baseUrl}/app/mcp`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -310,5 +346,38 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
     }
 
     expect(existsSync(join(dir, 'runtime.json'))).toBe(false);
+  });
+
+  it('disables static Web App endpoints under --no-ui while keeping /api/health, /ca, and /mcp active', async () => {
+    const dir = makeTempDir();
+    const server = new ProxybroServer({
+      ...createDefaultServerConfig(dir),
+      port: 0,
+      disableUi: true
+    });
+    const { port } = await server.start();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      const uiRes = await fetch(`${baseUrl}/`, { headers: { accept: 'text/html' }, redirect: 'manual' });
+      expect(uiRes.status).toBe(404);
+      const uiJson = (await uiRes.json()) as { error: string };
+      expect(uiJson.error).toContain('--no-ui');
+
+      const healthRes = await fetch(`${baseUrl}/api/health`);
+      expect(healthRes.status).toBe(200);
+
+      const caRes = await fetch(`${baseUrl}/ca`);
+      expect(caRes.status).toBe(200);
+      expect(await caRes.text()).toContain('BEGIN CERTIFICATE');
+
+      const mcpRes = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })
+      });
+      expect(mcpRes.status).toBe(200);
+    } finally {
+      await server.stop();
+    }
   });
 });

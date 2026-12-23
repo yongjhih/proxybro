@@ -1034,6 +1034,14 @@ describe('@proxybro/web full UX interactions', () => {
       'http://127.0.0.1:8889/api/health',
       expect.anything()
     );
+
+    // Settings -> Connection tab shows direct `mcp add` commands pointing at the active auto-hopped port (8889)
+    fireEvent.click(screen.getByRole('button', { name: 'Rules & Settings' }));
+    const connTab = await screen.findByRole('tab', { name: 'Connection' });
+    fireEvent.click(connTab);
+    const mcpSection = await screen.findByTestId('mcp-connect-section');
+    expect(mcpSection.textContent).toContain('claude mcp add --transport http proxybro http://127.0.0.1:8889/mcp');
+    expect(mcpSection.textContent).toContain('codex mcp add proxybro --url http://127.0.0.1:8889/mcp');
   });
 });
 

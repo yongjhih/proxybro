@@ -12,6 +12,8 @@ import {
   type StreamRule
 } from '@proxybro/core';
 import {
+  CheckIcon,
+  CopyIcon,
   DownloadIcon,
   FingerprintIcon,
   LockIcon,
@@ -19,6 +21,7 @@ import {
   PlusIcon,
   ServerIcon,
   ShieldCheckIcon,
+  TerminalIcon,
   Trash2Icon
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -160,6 +163,7 @@ export function RuleDrawer({
   const [newServerKey, setNewServerKey] = useState('');
   const [newRelayName, setNewRelayName] = useState('');
   const [newRelayUrl, setNewRelayUrl] = useState('');
+  const [copiedMcpCmd, setCopiedMcpCmd] = useState<string | null>(null);
   const [hdrPattern, setHdrPattern] = useState('https://api.example.com/**');
   const [hdrOp, setHdrOp] = useState<'put' | 'remove'>('put');
   const [hdrName, setHdrName] = useState('x-env');
@@ -1061,6 +1065,59 @@ export function RuleDrawer({
                       <PlusIcon data-icon="inline-start" />
                       {messages.failoverRelayAddTarget}
                     </Button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Direct AI Agent MCP Connect (No CLI / Skill install needed once serve is running) */}
+            {(() => {
+              const effectiveBase = (proxyUrl || `http://127.0.0.1:${defaultProxyPort}`).replace(/\/$/, '');
+              const mcpEndpoint = `${effectiveBase}/mcp`;
+              const mcpCommands = [
+                { id: 'claude', label: 'Claude Code', cmd: `claude mcp add --transport http proxybro ${mcpEndpoint}` },
+                { id: 'codex', label: 'Codex CLI', cmd: `codex mcp add proxybro --url ${mcpEndpoint}` },
+                { id: 'gemini', label: 'Gemini CLI', cmd: `gemini mcp add --transport http proxybro ${mcpEndpoint}` }
+              ] as const;
+              return (
+                <div
+                  data-testid="mcp-connect-section"
+                  className="flex flex-col gap-2 rounded-md border bg-card p-3 text-xs"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <TerminalIcon className="size-3.5 text-primary" />
+                    <span>{messages.mcpDirectTitle}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">{messages.mcpDirectDesc}</p>
+                  <div className="flex flex-col gap-1.5">
+                    {mcpCommands.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-md border bg-muted/25 px-2.5 py-1.5"
+                      >
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <span className="text-[10px] font-semibold text-muted-foreground">{item.label}</span>
+                          <code className="truncate font-mono text-[11px] text-foreground">{item.cmd}</code>
+                        </div>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          data-testid={`copy-mcp-cmd-${item.id}`}
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(item.cmd).catch(() => {});
+                            setCopiedMcpCmd(item.id);
+                            window.setTimeout(() => setCopiedMcpCmd((cur) => (cur === item.id ? null : cur)), 1500);
+                          }}
+                        >
+                          {copiedMcpCmd === item.id ? (
+                            <CheckIcon data-icon="inline-start" />
+                          ) : (
+                            <CopyIcon data-icon="inline-start" />
+                          )}
+                          {copiedMcpCmd === item.id ? messages.copiedLink : messages.mcpDirectCopyCmd}
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               );

@@ -41,23 +41,42 @@ One Node.js process on port `8888`, structured as seven strictly isolated npm wo
 
 ---
 
-## Quick Start (Development)
+## Quick Start
 
-> **Status**: Architecture, documentation, and monorepo scaffold are ready. Feature implementation follows the phased plan in [docs/architecture.md](docs/architecture.md#8-phased-implementation-plan).
+### Option A: macOS App (`.dmg`, Zero Prerequisites)
+
+Download the latest self-contained macOS `.dmg` (bundled with Node.js 22) from [GitHub Releases](https://github.com/yongjhih/proxybro/releases/latest), drag `proxybro.app` to Applications, and double-click — it starts the local proxy (auto-hopping ports if `8888` is occupied) and opens the local browser Web App automatically.
+
+### Option B: Docker Wrapper CLI (Zero Host Node.js)
+
+Install [`scripts/proxybro-docker`](scripts/proxybro-docker) into your `PATH` to run `proxybro serve` and every CLI command through Docker (automatically persists `~/.proxybro`, hops busy host ports, and opens the browser Web App):
 
 ```bash
-# 1. Install dependencies (Node 22+)
-npm install
+curl -fsSL https://raw.githubusercontent.com/yongjhih/proxybro/main/scripts/proxybro-docker \
+  -o /usr/local/bin/proxybro && chmod +x /usr/local/bin/proxybro
 
-# 2. Run typecheck, boundary tests, and unit tests
-npm run typecheck
-npm test
+proxybro serve
+# Client subcommands work seamlessly against the running host/container server:
+proxybro status
+proxybro recipe failures
+```
 
-# 3. Generate LCOV coverage and update covpages
-npm run test:coverage
+### Option C: From Source (Node.js 22+)
 
-# 4. Verify MCP Pages compliance
-npm run mcp:doctor
+```bash
+git clone https://github.com/yongjhih/proxybro.git
+cd proxybro
+npm install && npm run build
+
+# Start proxybro (alias: `proxybro start`) — auto-opens http://localhost:8888/
+npm run serve
+# Headless mode (no Web App UI endpoints — proxy, /ca, /api/*, and /mcp stay active):
+node packages/cli/dist/index.js serve --no-ui
+# Custom port / LAN bind:
+node packages/cli/dist/index.js serve [--port 8888] [--host 127.0.0.1]
+
+# Development checks
+npm run typecheck && npm run test:coverage && npm run mcp:doctor
 ```
 
 ### Devcontainer
@@ -68,8 +87,24 @@ Open this repository in VS Code or GitHub Codespaces using [`.devcontainer/devco
 
 ## For AI Agents
 
-- **Local MCP**: Connect to `http://127.0.0.1:8888/mcp` (full read/write + recipes) or `http://127.0.0.1:8888/app/mcp` (read-only + open/focus views in the proxybro App).
-- **CLI Skill**: Load [`skills/proxybro/SKILL.md`](skills/proxybro/SKILL.md) to drive `proxybro` via CLI and compact recipes (`failures`, `slowest`, `endpoints`, `mocks`, `changes`).
+### Direct `mcp add` (No CLI or Skill Installation Required)
+
+Once `proxybro` is running (`npm run serve` or the macOS `.dmg` app), any MCP-compatible AI agent can control the proxy server directly over Streamable HTTP MCP — **you do NOT need to install the `proxybro` CLI or `skills/proxybro`**:
+
+```bash
+# Claude Code
+claude mcp add --transport http proxybro http://127.0.0.1:8888/mcp
+
+# Codex CLI
+codex mcp add proxybro --url http://127.0.0.1:8888/mcp
+
+# Gemini CLI
+gemini mcp add --transport http proxybro http://127.0.0.1:8888/mcp
+```
+
+- Full read/write + recipes: `http://127.0.0.1:8888/mcp` (MCP `initialize` automatically supplies operating instructions for low-token recipes, client-scoped mocks, pause/resume capture, and stream controls).
+- Read-only + open/focus views in the browser App: `http://127.0.0.1:8888/app/mcp`.
+- *(Optional)* **CLI Skill**: Load [`skills/proxybro/SKILL.md`](skills/proxybro/SKILL.md) if you prefer driving `proxybro` from shell commands.
 - **Static Docs MCP Page**:
   ```bash
   npx ai-proxy add https://yongjhih.github.io/proxybro/mcp.html

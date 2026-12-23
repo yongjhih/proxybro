@@ -204,6 +204,9 @@ export interface AppMessages {
   readonly failoverRelayOn5xx: string;
   readonly failoverRelayAddTarget: string;
   readonly failoverRelayEmpty: string;
+  readonly mcpDirectTitle: string;
+  readonly mcpDirectDesc: string;
+  readonly mcpDirectCopyCmd: string;
   readonly validationErrorPrefix: string;
   // AI Chat
   readonly chatTitle: string;
@@ -469,6 +472,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     failoverRelayOn5xx: '上游回傳 5xx 錯誤時 Relay',
     failoverRelayAddTarget: '新增 Relay 伺服器',
     failoverRelayEmpty: '尚未設定備援 Relay Proxy Server。',
+    mcpDirectTitle: '直接透過 MCP 連接 AI Agent（免裝 CLI / Skills）',
+    mcpDirectDesc: '啟動 serve 模式或 macOS App 後，直接執行下方任一 mcp add 指令即可讓 AI 檢視流量、建立 Mock、暫停收錄與聚焦畫面（另提供唯讀端點 /app/mcp）。',
+    mcpDirectCopyCmd: '複製指令',
     validationErrorPrefix: '驗證失敗：',
     chatTitle: 'proxybro AI 助理',
     chatSessionMarker: 'proxybro MCP 對話（針對整個流量列表）',
@@ -730,6 +736,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     failoverRelayOn5xx: 'Relay on upstream 5xx response',
     failoverRelayAddTarget: 'Add Relay Target',
     failoverRelayEmpty: 'No failover relay peer servers configured yet.',
+    mcpDirectTitle: 'Direct AI Agent MCP Connect (No CLI / Skill Install Needed)',
+    mcpDirectDesc: 'Once proxybro is running in serve mode or macOS App, run any mcp add command below to let AI inspect traffic, create mocks, pause capture, and focus views (read-only at /app/mcp).',
+    mcpDirectCopyCmd: 'Copy',
     validationErrorPrefix: 'Validation refused: ',
     chatTitle: 'proxybro AI Assistant',
     chatSessionMarker: 'proxybro MCP Chat (Whole Traffic List)',
@@ -991,6 +1000,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     failoverRelayOn5xx: '上流 5xx 応答時に Relay',
     failoverRelayAddTarget: 'Relay 先を追加',
     failoverRelayEmpty: 'Relay 先のピアプロキシはまだ登録されていません。',
+    mcpDirectTitle: 'MCP で AI エージェントへ直接接続（CLI / Skill インストール不要）',
+    mcpDirectDesc: 'serve 起動中であれば下記の mcp add コマンドだけで AI から通信確認・モック作成・記録一時停止が可能です（読み取り専用は /app/mcp）。',
+    mcpDirectCopyCmd: 'コピー',
     validationErrorPrefix: '検証エラー：',
     chatTitle: 'proxybro AI アシスタント',
     chatSessionMarker: 'proxybro MCP チャット（通信一覧全体）',
@@ -1252,6 +1264,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     failoverRelayOn5xx: '업스트림 5xx 응답 시 Relay',
     failoverRelayAddTarget: 'Relay 대상 추가',
     failoverRelayEmpty: '설정된 Relay 피어 프록시 서버가 없습니다.',
+    mcpDirectTitle: 'MCP로 AI 에이전트 바로 연결 (CLI / Skill 설치 불필요)',
+    mcpDirectDesc: 'serve 모드가 실행 중이면 아래 mcp add 명령만으로 AI가 트래픽 조회·Mock 생성·수집 일시정지를 바로 수행할 수 있습니다 (읽기 전용: /app/mcp).',
+    mcpDirectCopyCmd: '복사',
     validationErrorPrefix: '검증 거부: ',
     chatTitle: 'proxybro AI 어시스턴트',
     chatSessionMarker: 'proxybro MCP 채팅 (전체 트래픽 목록)',

@@ -13,9 +13,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "serve": "node packages/cli/dist/index.js start",
+    "serve": "node packages/cli/dist/index.js serve",
     "start": "node packages/cli/dist/index.js start",
     "sim": "node packages/cli/dist/index.js sim",
+    "docker:build": "docker build -t proxybro:local .",
     "build:docs-app": "npm --workspace=@proxybro/web run build && node -e \"const fs=require('node:fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('packages/web/dist','docs/app',{recursive:true});\"",
     "build:dmg": "node scripts/build-macos-dmg.mjs",
     "typecheck": "tsc -b packages/core packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/web run typecheck",

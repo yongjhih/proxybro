@@ -147,7 +147,8 @@ export function formatHelp(dataDir = '~/.proxybro'): string {
     `Default listener: http://${cfg.bindHost}:${cfg.port} (state in ${cfg.dataDir})`,
     '',
     'Commands:',
-    '  proxybro start [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro] [--no-open]',
+    '  proxybro serve [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro] [--no-open] [--no-ui]  (alias: start)',
+    '  proxybro start [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro] [--no-open] [--no-ui]',
     '  proxybro status [--json]',
     '  proxybro list [query] [--client <id>] [--archived] [--limit 50] [--json]',
     '  proxybro get <record-id> [--json]',
@@ -223,18 +224,22 @@ export async function runCli(
     return 0;
   }
 
-  if (cmd === 'start') {
+  if (cmd === 'serve' || cmd === 'start') {
     const bindHost = flagOne(flags, 'host') ?? DEFAULT_BIND_HOST;
     const port = Number(flagOne(flags, 'port') ?? DEFAULT_PORT);
     const dataDir = flagOne(flags, 'data-dir') ?? join(homedir(), '.proxybro');
+    const noUi = flags.has('no-ui');
     const here = dirname(fileURLToPath(import.meta.url));
     const webDistDir = resolve(here, '../../web/dist');
     const server = new ProxybroServer({
       ...createDefaultServerConfig(dataDir),
       bindHost,
       port,
+      disableUi: noUi,
       webDistDir,
-      onHostAttentionNeeded: (url) => openBrowserUrl(url)
+      onHostAttentionNeeded: (url) => {
+        if (!noUi) openBrowserUrl(url);
+      }
     });
     const started = await server.start();
     const displayHost =
@@ -246,13 +251,22 @@ export async function runCli(
       started.port !== port
         ? `Notice: port ${port} was already in use; automatically switched to port ${started.port}.\n`
         : '';
+    const mcpHost =
+      started.host === '0.0.0.0' || started.host === '::' ? '127.0.0.1' : started.host;
+    const mcpUrl = `http://${mcpHost}:${started.port}/mcp`;
+    const uiLine = noUi
+      ? `  UI:       disabled (--no-ui) | CA: http://${displayHost}:${started.port}/ca`
+      : `  App & CA: ${appUrl} (direct CA: /ca)`;
     io.stdout(
       `${hopNotice}proxybro listening on http://${started.host}:${started.port}\n` +
-        `  App & CA: ${appUrl} (direct CA: /ca)\n` +
-        `  MCP:      http://${displayHost}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
+        `${uiLine}\n` +
+        `  MCP:      ${mcpUrl} (full) & /app/mcp (read-only)\n` +
+        `  MCP Add:  claude mcp add --transport http proxybro ${mcpUrl}\n` +
+        `            codex mcp add proxybro --url ${mcpUrl}\n` +
+        `            gemini mcp add --transport http proxybro ${mcpUrl}\n` +
         `  API Key:  ${server.apiKey}`
     );
-    if (!flags.has('no-open')) {
+    if (!noUi && !flags.has('no-open')) {
       openBrowserUrl(appUrl);
     }
     await new Promise<void>((resolveWait) => {

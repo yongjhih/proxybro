@@ -40,6 +40,7 @@ export interface ServerConfig {
   readonly defaultLocale: Locale;
   readonly autoIncrementPort?: boolean;
   readonly maxPortAttempts?: number;
+  readonly disableUi?: boolean;
   readonly webDistDir?: string;
   readonly onHostAttentionNeeded?: (url: string) => void;
 }
@@ -313,8 +314,9 @@ export class ProxybroServer {
       res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
       res.setHeader(
         'access-control-allow-headers',
-        'content-type, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, x-proxybro-pair-secret, authorization'
+        'content-type, accept, mcp-session-id, mcp-protocol-version, x-proxybro-key, x-proxybro-session, x-proxybro-write-token, x-proxybro-host-write-token, x-proxybro-pair-secret, authorization'
       );
+      res.setHeader('access-control-expose-headers', 'mcp-session-id');
       if (req.headers['access-control-request-private-network'] === 'true') {
         res.setHeader('access-control-allow-private-network', 'true');
       }
@@ -476,19 +478,26 @@ export class ProxybroServer {
       return;
     }
 
-    // MCP Endpoints
+    // Streamable HTTP MCP Endpoints (works directly with `claude mcp add`, `codex mcp add`, `gemini mcp add`, etc. — no CLI/skill install required)
     if (pathname === '/mcp' || pathname === '/app/mcp') {
       const authState = this.checkReadAuth(req);
       if (!authState.authorized) {
         sendJson(res, 401, { error: 'Unauthorized: remote authentication required' });
         return;
       }
+      if (req.method === 'DELETE') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       if (req.method !== 'POST') {
-        sendJson(res, 405, { error: 'MCP endpoint expects JSON-RPC POST' });
+        res.setHeader('allow', 'POST, DELETE, OPTIONS');
+        sendJson(res, 405, { error: 'MCP Streamable HTTP endpoint accepts POST (JSON-RPC) and DELETE' });
         return;
       }
       try {
-        const rpcReq = (await readJsonBody(req)) as unknown as JsonRpcRequest;
+        const rawBody = await readJsonBody(req);
+        const rpcReq = rawBody as unknown as JsonRpcRequest;
         const toolName =
           rpcReq.method === 'tools/call' && rpcReq.params && typeof rpcReq.params.name === 'string'
             ? rpcReq.params.name
@@ -505,6 +514,11 @@ export class ProxybroServer {
           readOnly: pathname === '/app/mcp',
           ...(!authState.isLoopback ? { callerClientIp: normalizeIp(req.socket.remoteAddress) || 'remote' } : {})
         });
+        if (rpcRes === null) {
+          res.writeHead(202);
+          res.end();
+          return;
+        }
         sendJson(res, 200, rpcRes);
       } catch (err) {
         sendJson(res, 400, {
@@ -519,6 +533,14 @@ export class ProxybroServer {
     // Management HTTP API
     if (pathname.startsWith('/api/')) {
       await this.handleApiRoute(req, res, parsedUrl);
+      return;
+    }
+
+    // Headless mode (`--no-ui`): disable static Web App endpoints while keeping proxy, /ca, /api/*, and /mcp active
+    if (this.config.disableUi) {
+      sendJson(res, 404, {
+        error: 'Web App UI is disabled (--no-ui). Proxy, /ca, /api/*, and /mcp remain active.'
+      });
       return;
     }
 
