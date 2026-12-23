@@ -37,7 +37,8 @@ import { Input } from './ui/input';
 import { Switch } from './ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import type { AppMessages } from '../i18n/messages';
-import type { InspectorPosition, SyntaxTheme, ThemePreset } from '../lib/ui-prefs';
+import type { FoldLayoutMode, InspectorPosition, SyntaxTheme, ThemePreset } from '../lib/ui-prefs';
+import type { LayoutPosture } from '../hooks/use-layout-posture';
 
 export interface ProxyServerEndpoint {
   readonly id: string;
@@ -65,6 +66,8 @@ interface RuleDrawerProps {
   readonly themePreset: ThemePreset;
   readonly syntaxTheme: SyntaxTheme;
   readonly inspectorPosition: InspectorPosition;
+  readonly foldLayoutMode: FoldLayoutMode;
+  readonly detectedPosture: LayoutPosture;
   readonly sidebarCollapsed: boolean;
   readonly inspectorCollapsed: boolean;
   readonly timelineCollapsed: boolean;
@@ -75,6 +78,7 @@ interface RuleDrawerProps {
   readonly onChangeThemePreset: (preset: ThemePreset) => void;
   readonly onChangeSyntaxTheme: (theme: SyntaxTheme) => void;
   readonly onChangeInspectorPosition: (pos: InspectorPosition) => void;
+  readonly onChangeFoldLayoutMode: (mode: FoldLayoutMode) => void;
   readonly onToggleSidebarCollapsed: () => void;
   readonly onToggleInspectorCollapsed: () => void;
   readonly onToggleTimelineCollapsed: () => void;
@@ -125,6 +129,8 @@ export function RuleDrawer({
   themePreset,
   syntaxTheme,
   inspectorPosition,
+  foldLayoutMode,
+  detectedPosture,
   sidebarCollapsed,
   inspectorCollapsed,
   timelineCollapsed,
@@ -135,6 +141,7 @@ export function RuleDrawer({
   onChangeThemePreset,
   onChangeSyntaxTheme,
   onChangeInspectorPosition,
+  onChangeFoldLayoutMode,
   onToggleSidebarCollapsed,
   onToggleInspectorCollapsed,
   onToggleTimelineCollapsed,
@@ -594,6 +601,45 @@ export function RuleDrawer({
                       onClick={() => onChangeInspectorPosition(pos.id)}
                     >
                       {pos.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 border-t pt-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{messages.foldLayoutLabel}</span>
+                  <Badge variant="outline" data-testid="settings-detected-posture" className="text-[10px]">
+                    {detectedPosture === 'fold-book'
+                      ? messages.postureLabelFoldBook
+                      : detectedPosture === 'fold-tabletop'
+                        ? messages.postureLabelFoldTabletop
+                        : detectedPosture === 'tablet-portrait'
+                          ? messages.postureLabelTabletPortrait
+                          : detectedPosture === 'tablet-landscape'
+                            ? messages.postureLabelTabletLandscape
+                            : detectedPosture === 'phone'
+                              ? messages.postureLabelPhone
+                              : messages.postureLabelDesktop}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{messages.foldLayoutHint}</p>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'auto', label: messages.foldLayoutAuto },
+                      { id: 'book', label: messages.foldLayoutBook },
+                      { id: 'tabletop', label: messages.foldLayoutTabletop },
+                      { id: 'tablet-split', label: messages.foldLayoutTabletSplit }
+                    ] as const
+                  ).map((opt) => (
+                    <Button
+                      key={opt.id}
+                      size="xs"
+                      variant={foldLayoutMode === opt.id ? 'default' : 'outline'}
+                      data-testid={`fold-layout-mode-${opt.id}`}
+                      onClick={() => onChangeFoldLayoutMode(opt.id)}
+                    >
+                      {opt.label}
                     </Button>
                   ))}
                 </div>

@@ -109,10 +109,12 @@ import { Switch } from './components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group';
 import { TooltipProvider } from './components/ui/tooltip';
 import { MESSAGES } from './i18n/messages';
+import { useLayoutPosture } from './hooks/use-layout-posture';
 import { resolveDefaultHostBridge, type HostBridge } from './host-bridge';
 import {
   loadUiPreferences,
   saveUiPreferences,
+  type FoldLayoutMode,
   type InspectorPosition,
   type SyntaxTheme,
   type ThemePreset
@@ -216,6 +218,14 @@ export function App(props?: ProxybroAppProps) {
   const [inspectorPosition, setInspectorPosition] = useState<InspectorPosition>(
     () => savedPrefs.inspectorPosition ?? 'right'
   );
+  const [foldLayoutMode, setFoldLayoutMode] = useState<FoldLayoutMode>(
+    () => savedPrefs.foldLayoutMode ?? 'auto'
+  );
+  const layout = useLayoutPosture(foldLayoutMode);
+  const effectiveInspectorPosition: InspectorPosition =
+    layout.posture === 'tablet-portrait' && inspectorPosition === 'right'
+      ? 'bottom'
+      : inspectorPosition;
   const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(
     () => savedPrefs.timelineCollapsed ?? false
   );
@@ -335,6 +345,7 @@ export function App(props?: ProxybroAppProps) {
       inspectorHeight,
       inspectorCollapsed,
       inspectorPosition,
+      foldLayoutMode,
       timelineCollapsed,
       timelineShowHostTracks,
       timelineShowClientTracks,
@@ -357,6 +368,7 @@ export function App(props?: ProxybroAppProps) {
     inspectorHeight,
     inspectorCollapsed,
     inspectorPosition,
+    foldLayoutMode,
     timelineCollapsed,
     timelineShowHostTracks,
     timelineShowClientTracks,
@@ -1653,7 +1665,7 @@ export function App(props?: ProxybroAppProps) {
     const startY = e.clientY;
     const startW = inspectorWidth;
     const startH = inspectorHeight;
-    const pos = inspectorPosition;
+    const pos = effectiveInspectorPosition;
     const onMove = (ev: PointerEvent) => {
       if (pos === 'bottom') {
         setInspectorHeight(Math.max(180, Math.min(560, Math.round(startH - (ev.clientY - startY)))));
@@ -1696,15 +1708,19 @@ export function App(props?: ProxybroAppProps) {
     <VimProvider value={{ vimMode, toggleVimMode: () => setVimMode((v) => !v) }}>
     <TooltipProvider>
       <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground">
-        {/* Top Toolbar (adapts gracefully down to 320px narrow phone) */}
-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-sidebar px-2.5 py-2 sm:px-3">
+        {/* Top Toolbar (adapts gracefully down to 320px narrow phone + safe-area insets) */}
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-sidebar px-2.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:px-3">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Button
               size="icon-sm"
-              variant="ghost"
+              variant={tabletSidebarOpen ? 'secondary' : 'ghost'}
               aria-label={t.paneSidebar}
+              data-testid="tablet-sidebar-toggle-btn"
               onClick={() => setTabletSidebarOpen((o) => !o)}
-              className="hidden md:inline-flex xl:hidden"
+              className={cn(
+                'proxybro-touch-target',
+                layout.isDualScreen ? 'inline-flex' : 'hidden md:inline-flex lg:hidden'
+              )}
             >
               <PanelLeftIcon />
             </Button>
@@ -1881,6 +1897,31 @@ export function App(props?: ProxybroAppProps) {
               <MessageSquareIcon data-icon="inline-start" />
               <span className="max-md:hidden">{t.paneAiChat}</span>
             </Button>
+
+            {(layout.isDualScreen || layout.isTablet || foldLayoutMode !== 'auto') && (
+              <Button
+                size="xs"
+                variant={foldLayoutMode !== 'auto' ? 'secondary' : 'outline'}
+                data-testid="posture-cycle-btn"
+                title={t.foldLayoutHint}
+                onClick={() =>
+                  setFoldLayoutMode((m) =>
+                    m === 'auto' ? 'book' : m === 'book' ? 'tabletop' : m === 'tabletop' ? 'tablet-split' : 'auto'
+                  )
+                }
+                className="proxybro-touch-target h-7 gap-1 px-2 text-[11px]"
+              >
+                <span>
+                  {layout.posture === 'fold-book'
+                    ? t.postureLabelFoldBook
+                    : layout.posture === 'fold-tabletop'
+                      ? t.postureLabelFoldTabletop
+                      : layout.posture === 'tablet-portrait'
+                        ? t.postureLabelTabletPortrait
+                        : t.postureLabelTabletLandscape}
+                </span>
+              </Button>
+            )}
 
             <Button
               size="sm"
@@ -2151,22 +2192,47 @@ export function App(props?: ProxybroAppProps) {
           </div>
         </div>
 
-        {/* Multi-Form-Factor Workspace (Desktop resizable/dockable 3-pane, Duo Dual-Screen Segments, Tablet, Phone) */}
+        {/* Multi-Form-Factor Workspace (Desktop 3-pane, Tablet Landscape 3-pane, Tablet Portrait Split, Foldable Book & Tabletop, Phone) */}
         <div
           data-testid="workspace-root"
-          data-inspector-position={inspectorPosition}
+          data-inspector-position={effectiveInspectorPosition}
+          data-layout-posture={layout.posture}
+          data-fold-override={foldLayoutMode}
+          style={
+            {
+              '--sidebar-w': `${sidebarWidth}px`,
+              '--inspector-w': `${inspectorWidth}px`,
+              '--inspector-h': `${inspectorHeight}px`
+            } as Record<string, string>
+          }
           className="proxybro-workspace relative flex min-h-0 flex-1 overflow-hidden"
         >
-          {/* Scope Sidebar (collapsible & drag-resizable width) */}
+          {/* Slide-over Sidebar Backdrop on Tablet Portrait & Foldable Book/Tabletop */}
+          {tabletSidebarOpen && (layout.isDualScreen || layout.posture === 'tablet-portrait' || layout.isTablet) && (
+            <button
+              type="button"
+              aria-label={t.paneSidebar}
+              data-testid="tablet-sidebar-backdrop"
+              onClick={() => setTabletSidebarOpen(false)}
+              className={cn(
+                'fixed inset-0 z-15 bg-background/45 backdrop-blur-[1px]',
+                !layout.isDualScreen && 'lg:hidden'
+              )}
+            />
+          )}
+
+          {/* Scope Sidebar (persistent 3-pane on lg+ tablets & desktop; slide-over drawer on tablet-portrait & foldables) */}
           <aside
             data-testid="workspace-sidebar"
+            data-drawer-open={tabletSidebarOpen ? 'true' : 'false'}
             style={{ width: `${sidebarWidth}px` }}
             className={cn(
               'proxybro-duo-sidebar flex shrink-0 flex-col gap-3 overflow-y-auto border-r bg-sidebar p-3 text-xs',
               'max-md:!w-full',
-              mobilePane !== 'sidebar' && 'max-md:hidden',
-              sidebarCollapsed ? 'md:hidden' : 'md:hidden xl:flex',
-              tabletSidebarOpen && 'md:flex md:absolute md:inset-y-0 md:left-0 md:z-20 md:shadow-lg xl:static xl:shadow-none'
+              !layout.isDualScreen && mobilePane !== 'sidebar' && 'max-md:hidden',
+              sidebarCollapsed ? 'md:hidden' : 'md:hidden lg:flex',
+              tabletSidebarOpen &&
+                'md:flex md:absolute md:inset-y-0 md:left-0 md:z-20 md:shadow-lg lg:static lg:shadow-none'
             )}
           >
             <section className="flex flex-col gap-1">
@@ -2410,7 +2476,7 @@ export function App(props?: ProxybroAppProps) {
             </section>
           </aside>
 
-          {/* Drag-Resizable Sidebar Splitter */}
+          {/* Drag-Resizable Sidebar Splitter (Desktop & Landscape Tablet 3-pane) */}
           {!sidebarCollapsed && (
             <div
               role="separator"
@@ -2419,26 +2485,28 @@ export function App(props?: ProxybroAppProps) {
               data-testid="sidebar-resize-handle"
               onPointerDown={startSidebarResize}
               onDoubleClick={() => setSidebarWidth(224)}
-              className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 xl:block"
+              className="proxybro-sidebar-splitter hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 lg:block"
             />
           )}
 
-          {/* Traffic + Dockable Inspector Container (supports Right / Bottom / Left Inspector positioning) */}
+          {/* Traffic + Dockable Inspector Container (Direct Grid Host for Foldable Book/Tabletop + Tablet Split) */}
           <div
+            data-testid="workspace-main-split"
+            data-layout-posture={layout.posture}
             className={cn(
-              'flex min-h-0 min-w-0 flex-1 overflow-hidden',
-              inspectorPosition === 'bottom'
+              'proxybro-main-split flex min-h-0 min-w-0 flex-1 overflow-hidden',
+              effectiveInspectorPosition === 'bottom'
                 ? 'flex-col'
-                : inspectorPosition === 'left'
+                : effectiveInspectorPosition === 'left'
                   ? 'flex-row-reverse'
                   : 'flex-row'
             )}
           >
-          {/* Center / Duo-Left Pane: Overview Timeline + Virtualized Traffic Table */}
+          {/* Center / Duo-Left / Tabletop-Top Pane: Overview Timeline + Virtualized Traffic Table */}
           <main
             className={cn(
               'proxybro-duo-left flex min-h-0 min-w-0 flex-1 flex-col',
-              mobilePane !== 'traffic' && 'max-md:hidden'
+              !layout.isDualScreen && mobilePane !== 'traffic' && 'max-md:hidden'
             )}
           >
             {!timelineCollapsed && (
@@ -2507,14 +2575,16 @@ export function App(props?: ProxybroAppProps) {
             />
           </main>
 
-          {/* Surface Duo Physical Hinge Spacer (hidden outside dual-screen devices) */}
-          <div className="proxybro-duo-hinge hidden" aria-hidden="true" />
+          {/* Physical Hinge / Fold Crease Spacer (active in Book L|R and Tabletop T/B postures) */}
+          <div data-testid="fold-hinge-spacer" className="proxybro-duo-hinge hidden" aria-hidden="true">
+            <span className="h-8 w-1 rounded-full bg-border/80" />
+          </div>
 
           {/* Drag-Resizable Inspector Splitter */}
           {!inspectorCollapsed && (
             <div
               role="separator"
-              aria-orientation={inspectorPosition === 'bottom' ? 'horizontal' : 'vertical'}
+              aria-orientation={effectiveInspectorPosition === 'bottom' ? 'horizontal' : 'vertical'}
               aria-label="Resize inspector"
               data-testid="inspector-resize-handle"
               onPointerDown={startInspectorResize}
@@ -2523,24 +2593,24 @@ export function App(props?: ProxybroAppProps) {
                 setInspectorHeight(300);
               }}
               className={cn(
-                'hidden shrink-0 bg-border/80 transition-colors hover:bg-primary/50 md:block',
-                inspectorPosition === 'bottom' ? 'h-1 w-full cursor-row-resize' : 'h-full w-1 cursor-col-resize'
+                'proxybro-inspector-splitter hidden shrink-0 bg-border/80 transition-colors hover:bg-primary/50 md:block',
+                effectiveInspectorPosition === 'bottom' ? 'h-1 w-full cursor-row-resize' : 'h-full w-1 cursor-col-resize'
               )}
             />
           )}
 
-          {/* Right / Bottom / Left / Duo-Right Pane: Pure Traffic Item Details (Inspector) */}
+          {/* Right / Bottom / Left / Duo-Right / Tabletop-Bottom Pane: Traffic Item Details (Inspector) */}
           <div
             data-testid="workspace-inspector"
             style={
-              inspectorPosition === 'bottom'
+              effectiveInspectorPosition === 'bottom'
                 ? { height: `${inspectorHeight}px` }
                 : { width: `${inspectorWidth}px` }
             }
             className={cn(
               'proxybro-duo-right flex shrink-0 flex-col max-md:!h-auto max-md:!w-full',
-              mobilePane !== 'inspector' && 'max-md:hidden',
-              inspectorCollapsed && 'md:hidden'
+              !layout.isDualScreen && mobilePane !== 'inspector' && 'max-md:hidden',
+              inspectorCollapsed && !layout.isDualScreen && 'md:hidden'
             )}
           >
             <RecordInspector
@@ -2687,14 +2757,14 @@ export function App(props?: ProxybroAppProps) {
           </div>
           </div>
 
-          {/* Global AI Chat Panel (scoped to entire Traffic List; independent of Item Details) */}
-          {(aiChatOpen || mobilePane === 'chat') && (
+          {/* Global AI Chat Panel (scoped to entire Traffic List; docks cleanly on Screen 2 in Book/Tabletop postures) */}
+          {(aiChatOpen || (!layout.isDualScreen && mobilePane === 'chat')) && (
             <div
               data-testid="global-ai-chat-panel"
               className={cn(
-                'flex min-h-0 shrink-0 flex-col border-l bg-card',
+                'proxybro-duo-chat flex min-h-0 shrink-0 flex-col border-l bg-card',
                 'max-md:w-full',
-                mobilePane !== 'chat' && 'max-md:hidden',
+                !layout.isDualScreen && mobilePane !== 'chat' && 'max-md:hidden',
                 'md:absolute md:inset-y-0 md:right-0 md:z-30 md:w-[380px] md:shadow-xl',
                 '2xl:static 2xl:z-auto 2xl:w-[360px] 2xl:shadow-none'
               )}
@@ -2783,10 +2853,14 @@ export function App(props?: ProxybroAppProps) {
           </div>
         )}
 
-        {/* Thumb-Friendly Bottom Tab Bar on Narrow Phones (< 768px) */}
+        {/* Thumb-Friendly Bottom Tab Bar on Narrow Single-Screen Phones (< 768px; hidden when Dual-Screen unfolded) */}
         <nav
           aria-label="Mobile navigation"
-          className="hidden shrink-0 grid-cols-4 border-t bg-sidebar px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] max-md:grid"
+          data-testid="mobile-bottom-nav"
+          className={cn(
+            'hidden shrink-0 grid-cols-4 border-t bg-sidebar px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))]',
+            !layout.isDualScreen && 'max-md:grid'
+          )}
         >
           {(
             [
@@ -2901,6 +2975,8 @@ export function App(props?: ProxybroAppProps) {
           themePreset={themePreset}
           syntaxTheme={syntaxTheme}
           inspectorPosition={inspectorPosition}
+          foldLayoutMode={foldLayoutMode}
+          detectedPosture={layout.posture}
           sidebarCollapsed={sidebarCollapsed}
           inspectorCollapsed={inspectorCollapsed}
           timelineCollapsed={timelineCollapsed}
@@ -2911,6 +2987,7 @@ export function App(props?: ProxybroAppProps) {
           onChangeThemePreset={setThemePreset}
           onChangeSyntaxTheme={setSyntaxTheme}
           onChangeInspectorPosition={setInspectorPosition}
+          onChangeFoldLayoutMode={setFoldLayoutMode}
           onToggleSidebarCollapsed={() => setSidebarCollapsed((c) => !c)}
           onToggleInspectorCollapsed={() => setInspectorCollapsed((c) => !c)}
           onToggleTimelineCollapsed={() => setTimelineCollapsed((c) => !c)}

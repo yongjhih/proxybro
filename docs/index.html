@@ -433,6 +433,62 @@
       border-radius: 1rem;
       border: 1px solid var(--border);
     }
+    .posture-gallery {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.5rem;
+    }
+    .posture-card {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 0.65rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .posture-card-img {
+      aspect-ratio: 4 / 3;
+      background: var(--rail);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem;
+      overflow: hidden;
+    }
+    .posture-card-img img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 0.35rem;
+      border: 1px solid var(--border);
+    }
+    .posture-card figcaption {
+      padding: 0.55rem 0.7rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      line-height: 1.45;
+    }
+    .posture-card figcaption strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.82rem;
+      margin-bottom: 0.1rem;
+    }
+    @media (max-width: 960px) {
+      .posture-gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 560px) {
+      .posture-gallery {
+        grid-template-columns: 1fr;
+      }
+    }
 
     /* Quick Start & Download Strip */
     .install-grid {
@@ -882,8 +938,12 @@
             <div class="stage-tabs" role="tablist" aria-label="Product demo views">
               <button class="stage-tab" role="tab" data-stage="video" aria-selected="true" data-i18n="tabVideo">操作錄屏 Demo</button>
               <button class="stage-tab" role="tab" data-stage="ai-video" aria-selected="false" data-i18n="tabAiVideo">AI / MCP 實戰錄屏</button>
+              <button class="stage-tab" role="tab" data-stage="fold-video" aria-selected="false" data-i18n="tabFoldVideo">折疊 Duo / 平板錄屏</button>
               <button class="stage-tab" role="tab" data-stage="light" aria-selected="false" data-i18n="tabLight">桌面淺色檢視</button>
               <button class="stage-tab" role="tab" data-stage="dark" aria-selected="false" data-i18n="tabDark">深色 AI 對話</button>
+              <button class="stage-tab" role="tab" data-stage="fold-book" aria-selected="false" data-i18n="tabFoldBook">雙屏書本</button>
+              <button class="stage-tab" role="tab" data-stage="fold-tabletop" aria-selected="false" data-i18n="tabFoldTabletop">上下折疊</button>
+              <button class="stage-tab" role="tab" data-stage="tablet" aria-selected="false" data-i18n="tabTablet">平板直向</button>
               <button class="stage-tab" role="tab" data-stage="mobile" aria-selected="false" data-i18n="tabMobile">手機窄屏</button>
             </div>
             <span class="stage-url">http://127.0.0.1:8888/ · CA: /ca · MCP: /mcp</span>
@@ -895,8 +955,14 @@
             <video id="stage-ai-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-ai-mcp-poster.webp">
               <source src="media/demo-ai-mcp.mp4" type="video/mp4" />
             </video>
+            <video id="stage-fold-video" class="hidden" autoplay loop muted playsinline controls poster="media/app-fold-book.webp">
+              <source src="media/demo-foldable-tablet.mp4" type="video/mp4" />
+            </video>
             <img id="stage-light" class="hidden" src="media/app-desktop-light.webp" alt="proxybro desktop light workspace showing overview timeline, traffic table with mutation badges, and timing waterfall inspector" loading="lazy" />
             <img id="stage-dark" class="hidden" src="media/app-desktop-dark-chat.webp" alt="proxybro dark mode with built-in AI Chat running failures recipe and synced traffic table" loading="lazy" />
+            <img id="stage-fold-book" class="hidden" src="media/app-fold-book.webp" alt="proxybro foldable Book posture (L|R) on Surface Duo / iPhone Fold with traffic table on screen 1, center hinge spacer, and ReJSON response inspector on screen 2" loading="lazy" />
+            <img id="stage-fold-tabletop" class="hidden mobile-frame" src="media/app-fold-tabletop.webp" alt="proxybro foldable Tabletop / Tent posture (T/B) with timeline monitoring on top half, fold hinge in middle, and response editor on bottom half" loading="lazy" />
+            <img id="stage-tablet" class="hidden mobile-frame" src="media/app-tablet-portrait.webp" alt="proxybro tablet portrait adaptive layout with full-width traffic list above inspector and slide-over sidebar drawer" loading="lazy" />
             <img id="stage-mobile" class="hidden mobile-frame" src="media/app-mobile.webp" alt="proxybro mobile narrow screen layout with 1-click CA download and 4-tab bottom navigation" loading="lazy" />
           </div>
         </div>
@@ -966,10 +1032,51 @@
                 <li data-i18n="f3Li3">完整支援繁體中文、English、日本語、한국어 四語系與明暗佈景切換</li>
               </ul>
             </div>
-            <figure class="feature-figure mobile-showcase">
-              <img src="media/app-mobile.webp" alt="proxybro responsive narrow phone interface with bottom tabs and CA download" loading="lazy" />
+            <figure class="feature-figure">
+              <video autoplay loop muted playsinline controls poster="media/app-fold-book.webp" aria-label="Live recording of proxybro adapting across Foldable Book (L|R), Foldable Tabletop (T/B), Tablet Portrait vertical split, and Tablet Landscape 3-pane workspace">
+                <source src="media/demo-foldable-tablet.mp4" type="video/mp4" />
+              </video>
             </figure>
           </article>
+
+          <div class="posture-gallery" aria-label="Foldable and tablet layout gallery">
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-fold-book.webp" alt="Foldable Book posture L|R with center hinge dead-zone" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="postureCardBookTitle">雙屏書本 Book (左 | 右)</strong>
+                <span data-i18n="postureCardBookDesc">左屏流量＋時間軸、中央轉軸隔離、右屏詳情／AI 對話</span>
+              </figcaption>
+            </figure>
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-fold-tabletop.webp" alt="Foldable Tabletop posture T/B with horizontal fold crease" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="postureCardTabletopTitle">上下折疊 Tabletop (上 / 下)</strong>
+                <span data-i18n="postureCardTabletopDesc">上屏即時監看流量瀑布流、下屏平放編輯回應與 Mock</span>
+              </figcaption>
+            </figure>
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-tablet-portrait.webp" alt="Tablet Portrait full-width top and bottom split with slide-over sidebar" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="postureCardTabletTitle">平板直向／橫向自適應</strong>
+                <span data-i18n="postureCardTabletDesc">直向全寬上下分欄＋滑出側欄；橫向自動展開完整三欄</span>
+              </figcaption>
+            </figure>
+            <figure class="posture-card">
+              <div class="posture-card-img">
+                <img src="media/app-mobile.webp" alt="Narrow phone cover screen with 4-tab bottom navigation" loading="lazy" />
+              </div>
+              <figcaption>
+                <strong data-i18n="postureCardPhoneTitle">單屏收合／手機窄屏</strong>
+                <span data-i18n="postureCardPhoneDesc">底部四分頁單手操作、支援 safe-area 邊距與一鍵下載 CA</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </div>
     </section>
@@ -1481,9 +1588,21 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: '已複製',
         tabVideo: '操作錄屏 Demo',
         tabAiVideo: 'AI / MCP 實戰錄屏',
+        tabFoldVideo: '折疊 Duo / 平板錄屏',
         tabLight: '桌面淺色檢視',
         tabDark: '深色 AI 對話',
+        tabFoldBook: '雙屏書本',
+        tabFoldTabletop: '上下折疊',
+        tabTablet: '平板直向',
         tabMobile: '手機窄屏',
+        postureCardBookTitle: '雙屏書本 Book (左 | 右)',
+        postureCardBookDesc: '左屏流量＋時間軸、中央轉軸隔離、右屏詳情／AI 對話',
+        postureCardTabletopTitle: '上下折疊 Tabletop (上 / 下)',
+        postureCardTabletopDesc: '上屏即時監看流量瀑布流、下屏平放編輯回應與 Mock',
+        postureCardTabletTitle: '平板直向／橫向自適應',
+        postureCardTabletDesc: '直向全寬上下分欄＋滑出側欄；橫向自動展開完整三欄',
+        postureCardPhoneTitle: '單屏收合／手機窄屏',
+        postureCardPhoneDesc: '底部四分頁單手操作、支援 safe-area 邊距與一鍵下載 CA',
         featHeading: '不用改 App、不用等後端，幾秒內重現任何網路情境',
         featSub: '從本機瀏覽器、指令列到同一 Wi-Fi 的測試手機，所有流量統一彙整於 50,000 筆虛擬化列表，每一次改寫都透明記錄。',
         f1Title: '一鍵 Mock、ReJSON 自動解碼還原、精準鎖定單台裝置',
@@ -1586,9 +1705,21 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: 'Copied',
         tabVideo: 'Walkthrough Demo',
         tabAiVideo: 'AI / MCP Live Demo',
+        tabFoldVideo: 'Foldable Duo & Tablet',
         tabLight: 'Desktop Light',
         tabDark: 'Dark AI Chat',
+        tabFoldBook: 'Book Fold (L|R)',
+        tabFoldTabletop: 'Tabletop (T/B)',
+        tabTablet: 'Tablet Portrait',
         tabMobile: 'Mobile View',
+        postureCardBookTitle: 'Book Fold (Left | Right)',
+        postureCardBookDesc: 'Traffic & Timeline on Screen 1, clean hinge dead-zone, Inspector / AI Chat on Screen 2.',
+        postureCardTabletopTitle: 'Tabletop / Tent (Top / Bottom)',
+        postureCardTabletopDesc: 'Glanceable monitoring on the angled top half, ergonomic editing & Mock controls below.',
+        postureCardTabletTitle: 'Adaptive Tablet Portrait & Landscape',
+        postureCardTabletDesc: 'Full-width top/bottom split + slide-over sidebar in portrait; full 3-pane workspace in landscape.',
+        postureCardPhoneTitle: 'Cover Screen / Narrow Phone',
+        postureCardPhoneDesc: 'Thumb-friendly 4-tab bottom navigation with safe-area insets and 1-click CA install.',
         featHeading: 'Reproduce any API state in seconds, without touching app or backend code',
         featSub: 'Capture browsers, CLI tools, and Wi-Fi/USB phones in one virtualized 50,000-record workspace where every proxy mutation is transparently stamped.',
         f1Title: '1-click Mocks, ReJSON auto-decode & wire re-encoding, single-device scope',
@@ -1691,9 +1822,21 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: 'コピー済み',
         tabVideo: '操作デモ動画',
         tabAiVideo: 'AI / MCP 実演動画',
+        tabFoldVideo: '折りたたみ Duo / タブレット',
         tabLight: 'デスクトップ (ライト)',
         tabDark: 'ダーク AI チャット',
+        tabFoldBook: 'ブック (左|右)',
+        tabFoldTabletop: '上下折りたたみ',
+        tabTablet: 'タブレット縦',
         tabMobile: 'モバイル表示',
+        postureCardBookTitle: 'ブック姿勢 (左 | 右)',
+        postureCardBookDesc: '左画面に一覧とタイムライン、中央ヒンジ回避、右画面に詳細と AI チャットを配置。',
+        postureCardTabletopTitle: 'テーブルトップ姿勢 (上 / 下)',
+        postureCardTabletopDesc: '上画面でトラフィック監視、下画面で快適にレスポンス編集や Mock 作成。',
+        postureCardTabletTitle: 'タブレット縦・横自動最適化',
+        postureCardTabletDesc: '縦画面は全幅上下分割＋スライドサイドバー、横画面はフル 3 ペイン表示。',
+        postureCardPhoneTitle: 'カバー画面・スマホ狭画面',
+        postureCardPhoneDesc: '片手操作の 4 タブ下部ナビ、safe-area 対応、ワンクリック CA 導入。',
         featHeading: 'アプリもバックエンドも変更せず、あらゆる通信状態を数秒で再現',
         featSub: 'ブラウザ・CLI・Wi-Fi/USB 端末の通信を 50,000 件対応の仮想化一覧に集約し、すべての改変履歴を透明に記録します。',
         f1Title: 'ワンクリックモック、forwardTo、端末単位の精密スコープ',
@@ -1796,9 +1939,21 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         copiedBtn: '복사됨',
         tabVideo: '데모 영상',
         tabAiVideo: 'AI / MCP 실전 녹화',
+        tabFoldVideo: '폴더블 Duo / 태블릿',
         tabLight: '데스크톱 라이트',
         tabDark: '다크 AI 채팅',
+        tabFoldBook: '북 모드 (좌|우)',
+        tabFoldTabletop: '상하 폴드',
+        tabTablet: '태블릿 세로',
         tabMobile: '모바일 화면',
+        postureCardBookTitle: '북 폴드 자세 (좌 | 우)',
+        postureCardBookDesc: '좌측 화면 트래픽·타임라인, 중앙 힌지 회피, 우측 화면 상세·AI 채팅 도킹.',
+        postureCardTabletopTitle: '테이블탑 자세 (상 / 하)',
+        postureCardTabletopDesc: '상단 화면 실시간 모니터링, 하단 화면 응답 편집 및 원클릭 Mock 조작.',
+        postureCardTabletTitle: '태블릿 세로·가로 최적화',
+        postureCardTabletDesc: '세로는 전체 너비 상하 분할 + 슬라이드 사이드바, 가로는 풀 3-패널 레이아웃.',
+        postureCardPhoneTitle: '커버 화면 / 좁은 모바일',
+        postureCardPhoneDesc: '하단 4탭 한손 내비게이션, safe-area 여백 및 원클릭 CA 설치 지원.',
         featHeading: '앱이나 백엔드 수정 없이 몇 초 만에 모든 네트워크 상황을 재현',
         featSub: '브라우저·CLI·Wi-Fi/USB 기기의 트래픽을 50,000건 가상화 목록에 통합하고 모든 변경 내역을 투명하게 기록합니다.',
         f1Title: '원클릭 Mock, forwardTo & 단일 기기 정밀 타게팅',
@@ -1909,8 +2064,12 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
     const stageMap = {
       video: document.getElementById('stage-video'),
       'ai-video': document.getElementById('stage-ai-video'),
+      'fold-video': document.getElementById('stage-fold-video'),
       light: document.getElementById('stage-light'),
       dark: document.getElementById('stage-dark'),
+      'fold-book': document.getElementById('stage-fold-book'),
+      'fold-tabletop': document.getElementById('stage-fold-tabletop'),
+      tablet: document.getElementById('stage-tablet'),
       mobile: document.getElementById('stage-mobile')
     };
     for (const tab of document.querySelectorAll('.stage-tab')) {

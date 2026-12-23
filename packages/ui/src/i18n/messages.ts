@@ -144,6 +144,18 @@ export interface AppMessages {
   readonly positionLeft: string;
   readonly toggleSidebarLabel: string;
   readonly toggleInspectorLabel: string;
+  readonly foldLayoutLabel: string;
+  readonly foldLayoutHint: string;
+  readonly foldLayoutAuto: string;
+  readonly foldLayoutBook: string;
+  readonly foldLayoutTabletop: string;
+  readonly foldLayoutTabletSplit: string;
+  readonly postureLabelPhone: string;
+  readonly postureLabelTabletPortrait: string;
+  readonly postureLabelTabletLandscape: string;
+  readonly postureLabelFoldBook: string;
+  readonly postureLabelFoldTabletop: string;
+  readonly postureLabelDesktop: string;
   readonly toggleTimelineLabel: string;
   readonly groupingSectionTitle: string;
   readonly streamGroupKeyLabel: string;
@@ -416,6 +428,18 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     positionLeft: '左側',
     toggleSidebarLabel: '側邊欄',
     toggleInspectorLabel: '檢視詳情',
+    foldLayoutLabel: '平板與折疊型態（Duo / Fold）',
+    foldLayoutHint: '自動偵測單屏、平板直／橫向分欄、左右雙屏（書本）與上下雙屏（帳篷／桌立）折疊型態，亦可手動切換。',
+    foldLayoutAuto: '自動偵測',
+    foldLayoutBook: '雙屏書本 (左|右)',
+    foldLayoutTabletop: '上下折疊 (上/下)',
+    foldLayoutTabletSplit: '平板分欄',
+    postureLabelPhone: '單屏',
+    postureLabelTabletPortrait: '平板直向',
+    postureLabelTabletLandscape: '平板橫向',
+    postureLabelFoldBook: '雙屏書本',
+    postureLabelFoldTabletop: '上下折疊',
+    postureLabelDesktop: '桌面',
     toggleTimelineLabel: '時間軸',
     groupingSectionTitle: '連續項目分組鍵（Group Key）',
     streamGroupKeyLabel: '串流事件分組鍵（Stream Event Group Key）',
@@ -684,6 +708,18 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     positionLeft: 'Left',
     toggleSidebarLabel: 'Sidebar',
     toggleInspectorLabel: 'Inspector',
+    foldLayoutLabel: 'Tablet & Foldable Posture (Duo / Fold)',
+    foldLayoutHint: 'Auto-adapts to Phone, Tablet Portrait/Landscape, Dual-Screen Book (L|R), and Tabletop/Tent (T/B) postures, or override manually.',
+    foldLayoutAuto: 'Auto',
+    foldLayoutBook: 'Book (L|R)',
+    foldLayoutTabletop: 'Tabletop (T/B)',
+    foldLayoutTabletSplit: 'Tablet Split',
+    postureLabelPhone: 'Phone',
+    postureLabelTabletPortrait: 'Tablet Portrait',
+    postureLabelTabletLandscape: 'Tablet',
+    postureLabelFoldBook: 'Book Fold',
+    postureLabelFoldTabletop: 'Tabletop Fold',
+    postureLabelDesktop: 'Desktop',
     toggleTimelineLabel: 'Timeline',
     groupingSectionTitle: 'Grouping Key Rules',
     streamGroupKeyLabel: 'Stream Event Group Key',
@@ -952,6 +988,18 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     positionLeft: '左',
     toggleSidebarLabel: 'サイドバー',
     toggleInspectorLabel: '詳細ペイン',
+    foldLayoutLabel: 'タブレット・折りたたみ姿勢 (Duo / Fold)',
+    foldLayoutHint: 'スマホ、タブレット縦/横分割、左右デュアル（ブック）、上下折りたたみ（テーブルトップ）を自動検出し、手動切替も可能です。',
+    foldLayoutAuto: '自動検出',
+    foldLayoutBook: 'ブック (左|右)',
+    foldLayoutTabletop: 'テーブルトップ (上/下)',
+    foldLayoutTabletSplit: 'タブレット分割',
+    postureLabelPhone: 'スマホ',
+    postureLabelTabletPortrait: 'タブレット縦',
+    postureLabelTabletLandscape: 'タブレット横',
+    postureLabelFoldBook: 'ブック折りたたみ',
+    postureLabelFoldTabletop: '上下折りたたみ',
+    postureLabelDesktop: 'デスクトップ',
     toggleTimelineLabel: 'タイムライン',
     groupingSectionTitle: 'グループ化キー設定',
     streamGroupKeyLabel: 'ストリームイベントのグループキー',
@@ -1220,6 +1268,18 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     positionLeft: '왼쪽',
     toggleSidebarLabel: '사이드바',
     toggleInspectorLabel: '상세 패널',
+    foldLayoutLabel: '태블릿 및 폴더블 자세 (Duo / Fold)',
+    foldLayoutHint: '폰, 태블릿 세로/가로 분할, 좌우 듀얼(북), 상하 폴드(테이블탑) 자세를 자동 감지하며 수동 전환도 지원합니다.',
+    foldLayoutAuto: '자동 감지',
+    foldLayoutBook: '북 모드 (좌|우)',
+    foldLayoutTabletop: '테이블탑 (상/하)',
+    foldLayoutTabletSplit: '태블릿 분할',
+    postureLabelPhone: '모바일',
+    postureLabelTabletPortrait: '태블릿 세로',
+    postureLabelTabletLandscape: '태블릿 가로',
+    postureLabelFoldBook: '북 폴드',
+    postureLabelFoldTabletop: '상하 폴드',
+    postureLabelDesktop: '데스크톱',
     toggleTimelineLabel: '타임라인',
     groupingSectionTitle: '그룹화 키 설정',
     streamGroupKeyLabel: '스트림 이벤트 그룹 키',

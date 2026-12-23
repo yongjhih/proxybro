@@ -10,11 +10,18 @@ export { MESSAGES, type AppMessages } from './i18n/messages';
 export {
   loadUiPreferences,
   saveUiPreferences,
+  type FoldLayoutMode,
   type InspectorPosition,
   type SyntaxTheme,
   type ThemePreset,
   type UiPreferences
 } from './lib/ui-prefs';
+export {
+  detectLayoutPosture,
+  useLayoutPosture,
+  type LayoutPosture,
+  type LayoutPostureState
+} from './hooks/use-layout-posture';
 export { VimProvider, useGlobalVimMode } from './lib/vim-context';
 export { AiChatPane } from './components/AiChatPane';
 export { BodyViewerEditor } from './components/BodyViewerEditor';

@@ -10,10 +10,12 @@ export const UI_PREFS_STORAGE_KEY = 'proxybro:ui-prefs:v1';
 export type ThemePreset = 'default' | 'macos-studio' | 'midnight' | 'paper';
 export type SyntaxTheme = 'default' | 'vivid' | 'monokai' | 'dracula' | 'github';
 export type InspectorPosition = 'right' | 'bottom' | 'left';
+export type FoldLayoutMode = 'auto' | 'book' | 'tabletop' | 'tablet-split';
 
 export const THEME_PRESETS: readonly ThemePreset[] = ['default', 'macos-studio', 'midnight', 'paper'];
 export const SYNTAX_THEMES: readonly SyntaxTheme[] = ['default', 'vivid', 'monokai', 'dracula', 'github'];
 export const INSPECTOR_POSITIONS: readonly InspectorPosition[] = ['right', 'bottom', 'left'];
+export const FOLD_LAYOUT_MODES: readonly FoldLayoutMode[] = ['auto', 'book', 'tabletop', 'tablet-split'];
 export const REST_GROUP_KEY_MODES: readonly RestGroupKeyMode[] = ['default', 'endpoint_status', 'endpoint', 'host'];
 export const STREAM_GROUP_KEY_MODES: readonly StreamGroupKeyMode[] = [
   'auto',
@@ -46,6 +48,7 @@ export interface UiPreferences {
   readonly inspectorHeight?: number;
   readonly inspectorCollapsed?: boolean;
   readonly inspectorPosition?: InspectorPosition;
+  readonly foldLayoutMode?: FoldLayoutMode;
   readonly timelineCollapsed?: boolean;
   readonly timelineShowHostTracks?: boolean;
   readonly timelineShowClientTracks?: boolean;
@@ -102,6 +105,7 @@ function sanitizePreferences(raw: unknown): UiPreferences {
     inspectorHeight?: number;
     inspectorCollapsed?: boolean;
     inspectorPosition?: InspectorPosition;
+    foldLayoutMode?: FoldLayoutMode;
     timelineCollapsed?: boolean;
     timelineShowHostTracks?: boolean;
     timelineShowClientTracks?: boolean;
@@ -131,6 +135,7 @@ function sanitizePreferences(raw: unknown): UiPreferences {
   if (ih !== undefined) prefs.inspectorHeight = ih;
   if (typeof obj['inspectorCollapsed'] === 'boolean') prefs.inspectorCollapsed = obj['inspectorCollapsed'];
   if (isOneOf(INSPECTOR_POSITIONS, obj['inspectorPosition'])) prefs.inspectorPosition = obj['inspectorPosition'];
+  if (isOneOf(FOLD_LAYOUT_MODES, obj['foldLayoutMode'])) prefs.foldLayoutMode = obj['foldLayoutMode'];
   if (typeof obj['timelineCollapsed'] === 'boolean') prefs.timelineCollapsed = obj['timelineCollapsed'];
   if (typeof obj['timelineShowHostTracks'] === 'boolean') {
     prefs.timelineShowHostTracks = obj['timelineShowHostTracks'];
