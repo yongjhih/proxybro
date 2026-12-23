@@ -12,7 +12,8 @@ const ALLOWED_WORKSPACE_DEPS: Record<string, readonly string[]> = {
   client: ['@proxybro/core'],
   server: ['@proxybro/core', '@proxybro/proxy', '@proxybro/devices'],
   cli: ['@proxybro/core', '@proxybro/client', '@proxybro/server'],
-  web: ['@proxybro/core', '@proxybro/client']
+  ui: ['@proxybro/core', '@proxybro/client'],
+  web: ['@proxybro/core', '@proxybro/client', '@proxybro/ui']
 };
 
 function collectSourceFiles(dir: string): string[] {
@@ -42,11 +43,27 @@ function extractImportSpecifiers(source: string): string[] {
 }
 
 describe('package import boundaries', () => {
-  it('contains exactly the 7 architectural packages', () => {
+  it('contains exactly the 8 architectural packages', () => {
     const actual = readdirSync(PACKAGES_DIR)
       .filter((name) => statSync(join(PACKAGES_DIR, name)).isDirectory())
       .sort();
     expect(actual).toEqual(Object.keys(ALLOWED_WORKSPACE_DEPS).sort());
+  });
+
+  it('keeps @proxybro/client free of React and node:* dependencies', () => {
+    const pkgJson = JSON.parse(readFileSync(join(PACKAGES_DIR, 'client', 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    const deps = Object.keys(pkgJson.dependencies ?? {});
+    expect(deps).not.toContain('react');
+    expect(deps).not.toContain('react-dom');
+
+    const clientFiles = collectSourceFiles(join(PACKAGES_DIR, 'client', 'src'));
+    for (const file of clientFiles) {
+      const specs = extractImportSpecifiers(readFileSync(file, 'utf8'));
+      const disallowed = specs.filter((spec) => spec.startsWith('node:') || spec === 'react' || spec.startsWith('react/'));
+      expect(disallowed, `Disallowed import in ${file}`).toEqual([]);
+    }
   });
 
   it('keeps @proxybro/core zero-dependency and browser-safe (no node:* imports)', () => {

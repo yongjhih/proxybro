@@ -28,7 +28,7 @@
 
 ## 系統架構與套件分層
 
-單一 Node.js 程序、單一埠號（`8888`），劃分為七個嚴格隔離的 npm workspaces（跨邊界匯入會直接讓測試失敗）：
+單一 Node.js 程序、單一埠號（`8888`），劃分為八個嚴格隔離的 npm workspaces（跨邊界匯入會直接讓測試失敗）：
 
 | 套件 | 職責 |
 |---|---|
@@ -36,9 +36,10 @@
 | `packages/proxy` | HTTP/1.1 + HTTPS MITM 代理、WS/SSE 攔截、Mock/轉發/標頭/串流引擎、弱網限速、上游代理與本機 SSRF 防護 |
 | `packages/devices` | USB (`adb reverse`) 通道管理、區網裝置清單與 Passkey 核准狀態 |
 | `packages/server` | 單一 `:8888` 多工伺服器、`~/.proxybro` 持久化、上限 50,000 筆記錄儲存、`/api/*`、`/mcp`、`/app/mcp` |
-| `packages/client` | 共用於 CLI、Web App 與 e2e 測試的型別安全 HTTP API 與 SSE 客戶端 |
+| `packages/client` | 零 React 依賴的型別安全 HTTP API、SSE、loopback 自動跳號探索、WebAuthn Passkey 與離線瀏覽資料（共用於 CLI、Web、Mobile WebView 與 e2e） |
 | `packages/cli` | `proxybro` 命令列工具 |
-| `packages/web` | React + Vite + Tailwind v4 + `shadcn/ui` (Base UI) 網頁 App，支援繁體中文／英文／日文／韓文 |
+| `packages/ui` | 可重用 React + Tailwind v4 + `shadcn/ui` (Base UI) 介面元件、Vim 模式、Shiki 高亮、四語系 i18n 與 `HostBridge`（共用於 Web、桌面與行動端 WebView） |
+| `packages/web` | 薄殼 Vite 入口，將 `@proxybro/ui` 與 `@proxybro/client` 打包為本機 `:8888` 與託管版 GitHub Pages App |
 
 ---
 

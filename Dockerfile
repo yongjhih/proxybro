@@ -10,6 +10,7 @@ COPY packages/devices/package.json packages/devices/
 COPY packages/client/package.json packages/client/
 COPY packages/server/package.json packages/server/
 COPY packages/cli/package.json packages/cli/
+COPY packages/ui/package.json packages/ui/
 COPY packages/web/package.json packages/web/
 
 RUN npm ci

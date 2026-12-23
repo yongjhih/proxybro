@@ -14,8 +14,7 @@ Items tracked here are intentionally deferred from the initial core scope per [d
 - **Native macOS App Wrapper (`.dmg` via GitHub Release) & OCI Container Image**
   - Package a macOS `.app` + signed/notarized `.dmg` wrapping the single Node process (`:8888`) and opening the local App, published automatically via GitHub Release workflow (`v*` tag) once v1 stabilizes. *(Shipped in `v0.1.0` / `v0.1.1`; optional Apple Developer ID notarization hooks ready.)*
   - Multi-arch OCI container image (`ghcr.io/yongjhih/proxybro`) and `scripts/proxybro-docker` wrapper for CI and headless deployments. *(Shipped.)*
-- **Split Web App into `@proxybro/client` + `@proxybro/ui` + thin `@proxybro/web` Shell**
-  - Move browser connection bootstrap, loopback port hopping, multi-server helpers, WebAuthn/Passkey handshake helpers, and offline browse-mode helpers from `packages/web/src/lib/` into `@proxybro/client` (zero React dependency).
-  - Extract reusable React components (`TrafficTable`, `TimelineOverview`, `RecordInspector`, `BodyViewerEditor`, `MockDialog`, `RuleDrawer`, `AiChatPane`, `PasskeyDialogs`), `VimProvider`, Shiki highlighter, 4-language i18n, and an injectable `HostBridge` into a dedicated `@proxybro/ui` package so Web, Desktop, and Android/iOS WebView shells share one UI & client stack.
+- **Split Web App into `@proxybro/client` + `@proxybro/ui` + thin `@proxybro/web` Shell** *(Shipped)*
+  - Moved browser connection bootstrap, loopback port hopping, WebAuthn/Passkey handshake helpers, and offline browse-mode fixtures into `@proxybro/client` (zero React dependency) and extracted reusable React UI + `HostBridge` into `@proxybro/ui`, keeping `@proxybro/web` as a thin Vite entry shell.
 - **On-Device Mobile Server App (Android & iOS — Local Loopback VPN)**
   - Architecture blueprint captured in [docs/mobile-server.md](./docs/mobile-server.md): shared Rust engine core (`libproxybro_mobile` via UniFFI, `< 20 MB` RAM to fit inside iOS's 50 MB `NEPacketTunnelProvider` limit) + Android `VpnService` (with per-app capture) / iOS `NEPacketTunnelProvider` + reused `@proxybro/ui` + `@proxybro/client` stack and identical `/api/*` & `/mcp` contract.

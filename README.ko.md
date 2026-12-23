@@ -28,7 +28,7 @@
 
 ## 패키지 구조
 
-단일 Node.js 프로세스·단일 포트(`8888`) 기반의 7개 npm workspace 패키지 구조입니다(경계 위반 import는 자동 테스트에서 실패합니다):
+단일 Node.js 프로세스·단일 포트(`8888`) 기반의 8개 npm workspace 패키지 구조입니다(경계 위반 import는 자동 테스트에서 실패합니다):
 
 | 패키지 | 역할 |
 |---|---|
@@ -36,9 +36,10 @@
 | `packages/proxy` | HTTP/1.1 + HTTPS MITM 프록시, WS/SSE 캡처, Mock/포워드/헤더/스트림 엔진, 스로틀링, SSRF 가드 |
 | `packages/devices` | USB(`adb reverse`) 터널 관리, LAN 기기 레지스트리, Passkey 승인 상태 |
 | `packages/server` | 통합 `:8888` 멀티플렉서, `~/.proxybro` 영속 저장소, 최대 50,000건 링 버퍼, `/api/*`, `/mcp`, `/app/mcp` |
-| `packages/client` | CLI, Web App, e2e 테스트 공용 타입 안전 HTTP API & SSE 클라이언트 |
+| `packages/client` | React 무의존성 타입 안전 HTTP API, SSE, loopback 포트 탐색, WebAuthn Passkey 및 오프라인 샘플(CLI/Web/Mobile/e2e 공용) |
 | `packages/cli` | `proxybro` CLI 실행 파일 |
-| `packages/web` | React + Vite + Tailwind v4 + `shadcn/ui` (Base UI) App (`zh-TW` / `en` / `ja` / `ko`) |
+| `packages/ui` | 재사용 가능한 React + Tailwind v4 + `shadcn/ui` (Base UI) UI, Vim, Shiki, 4개 국어 i18n, `HostBridge`(Web/Desktop/Mobile 공용) |
+| `packages/web` | `@proxybro/ui`와 `@proxybro/client`를 연결하는 얇은 Vite 셸(로컬 `:8888` 및 GitHub Pages용) |
 
 ---
 

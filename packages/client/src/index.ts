@@ -604,3 +604,7 @@ export class ProxybroClient {
     });
   }
 }
+
+export * from './connection.js';
+export * from './webauthn.js';
+export * from './sampleData.js';

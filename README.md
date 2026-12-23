@@ -28,7 +28,7 @@
 
 ## Architecture & Packages
 
-One Node.js process on port `8888`, structured as seven strictly isolated npm workspaces (cross-boundary imports fail automated tests):
+One Node.js process on port `8888`, structured as eight strictly isolated npm workspaces (cross-boundary imports fail automated tests):
 
 | Package | Purpose |
 |---|---|
@@ -36,9 +36,10 @@ One Node.js process on port `8888`, structured as seven strictly isolated npm wo
 | `packages/proxy` | HTTP/1.1 + HTTPS MITM proxy, WS/SSE capture, mock/forward/header/stream engines, throttling, upstream proxy, SSRF guard |
 | `packages/devices` | USB (`adb reverse`) tunnel orchestration, LAN device registry, and passkey approval state |
 | `packages/server` | Unified `:8888` multiplexer, `~/.proxybro` persistence, bounded 50,000-record store, `/api/*`, `/mcp`, `/app/mcp` |
-| `packages/client` | Typed HTTP API & live SSE client shared by CLI, Web App, and e2e tests |
+| `packages/client` | Zero-React typed HTTP API, live SSE, loopback port discovery, WebAuthn Passkey helpers, and offline sample fixtures shared by CLI, Web, Mobile WebView, and e2e tests |
 | `packages/cli` | `proxybro` CLI executable |
-| `packages/web` | React + Vite + Tailwind v4 + `shadcn/ui` (Base UI) App, `zh-TW` / `en` / `ja` / `ko` i18n |
+| `packages/ui` | Reusable React + Tailwind v4 + `shadcn/ui` (Base UI) components, Vim Mode, Shiki highlighting, 4-language i18n, and `HostBridge` shared across Web, Desktop, and Mobile WebView |
+| `packages/web` | Thin Vite entry shell wiring `@proxybro/ui` + `@proxybro/client` for local `:8888` and hosted GitHub Pages (`docs/app/`) |
 
 ---
 

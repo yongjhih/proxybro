@@ -28,7 +28,7 @@
 
 ## パッケージ構成
 
-単一 Node.js プロセス・単一ポート（`8888`）で動作する 7 パッケージ構成です（境界を越える import は自動テストで失敗します）：
+単一 Node.js プロセス・単一ポート（`8888`）で動作する 8 パッケージ構成です（境界を越える import は自動テストで失敗します）：
 
 | パッケージ | 役割 |
 |---|---|
@@ -36,9 +36,10 @@
 | `packages/proxy` | HTTP/1.1 + HTTPS MITM プロキシ、WS/SSE 捕捉、モック/転送/ヘッダー/ストリームエンジン、帯域制御、SSRF 防止 |
 | `packages/devices` | USB（`adb reverse`）トンネル管理、LAN 端末レジストリ、Passkey 承認状態 |
 | `packages/server` | 単一 `:8888` マルチプレクサ、`~/.proxybro` 永続化、最大 50,000 件ストア、`/api/*`・`/mcp`・`/app/mcp` |
-| `packages/client` | CLI・Web App・e2e テスト共用の型安全 HTTP API & SSE クライアント |
+| `packages/client` | React 非依存の型安全 HTTP API・SSE・loopback ポート自動探索・WebAuthn Passkey・オフラインサンプル（CLI/Web/Mobile/e2e 共用） |
 | `packages/cli` | `proxybro` CLI バイナリ |
-| `packages/web` | React + Vite + Tailwind v4 + `shadcn/ui` (Base UI) App（`zh-TW` / `en` / `ja` / `ko`） |
+| `packages/ui` | 再利用可能な React + Tailwind v4 + `shadcn/ui` (Base UI) UI、Vim、Shiki、4 言語 i18n、`HostBridge`（Web/Desktop/Mobile 共用） |
+| `packages/web` | `@proxybro/ui` と `@proxybro/client` を束ねる薄い Vite シェル（ローカル `:8888`・GitHub Pages 版） |
 
 ---
 

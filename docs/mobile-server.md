@@ -193,10 +193,10 @@ To prevent drift between the Node.js desktop server (`@proxybro/server`) and the
 
 ## 7. Phased Rollout Plan
 
-1. **Phase 0 — Architecture & Web App Split (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)**
-   - Define the on-device VPN + Rust core + reused Web App architecture and honest OS limits (this document).
-   - Extract browser/session connection, loopback port hopping, WebAuthn/Passkey helpers, and offline sample helpers out of `packages/web/src/lib/` into `@proxybro/client`.
-   - Extract reusable React components, i18n catalogs, Vim mode, Shiki highlighter, and `HostBridge` contract out of `packages/web` into a dedicated `@proxybro/ui` package, keeping `@proxybro/web` as a thin Vite entry shell.
+1. **Phase 0 — Architecture & Web App Split (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)** *(Completed)*
+   - Defined the on-device VPN + Rust core + reused Web App architecture and honest OS limits (this document).
+   - Extracted browser/session connection, loopback port hopping, WebAuthn/Passkey helpers, and offline sample fixtures into `@proxybro/client` (zero React dependency).
+   - Extracted reusable React components, i18n catalogs, Vim mode, Shiki highlighter, and the `HostBridge` contract into `@proxybro/ui`, keeping `@proxybro/web` as a thin Vite entry shell.
 2. **Phase 1 — `proxybro-mobile-core` (Rust Crate + Contract Tests)**
    - Implement HTTP/HTTPS MITM (`rustls` + `rcgen`), WS/SSE capture, Mock / `forwardTo` / Header / Throttle rules, bounded store, `/api/*`, `/api/events`, and Streamable HTTP `/mcp` + `/app/mcp`.
    - Verify parity using the existing `@proxybro/client` contract tests.

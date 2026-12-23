@@ -1,6 +1,6 @@
 # proxybro Architecture
 
-This document defines how **proxybro** is structured, how its seven packages interact, how traffic and rules flow through a single Node.js process on port `8888`, and how security, honesty, three-surface parity, 4-language i18n (`zh-TW` / `en` / `ja` / `ko`), and CI verification are enforced.
+This document defines how **proxybro** is structured, how its eight packages interact, how traffic and rules flow through a single Node.js process on port `8888`, and how security, honesty, three-surface parity, 4-language i18n (`zh-TW` / `en` / `ja` / `ko`), and CI verification are enforced.
 
 See [docs/goals.md](./goals.md) for product goals and requirements, and [PRODUCT.md](../PRODUCT.md) for durable product context.
 
@@ -63,7 +63,7 @@ flowchart LR
 
 ## 2. Package Graph & Import Boundaries
 
-proxybro is organized as an **npm workspaces** monorepo with **seven packages**. Cross-boundary imports are forbidden and enforced automatically by `tests/boundaries.test.ts`.
+proxybro is organized as an **npm workspaces** monorepo with **eight packages**. Cross-boundary imports are forbidden and enforced automatically by `tests/boundaries.test.ts`.
 
 | Package | Role | Allowed Internal Imports | Runtime Environment |
 |---|---|---|---|
@@ -71,19 +71,21 @@ proxybro is organized as an **npm workspaces** monorepo with **seven packages**.
 | `@proxybro/proxy` | HTTP/1.1 proxy, CA & leaf cert generator, HTTPS MITM, WS/SSE interception, mock/forward/header/stream rule engines, throttling, upstream proxy, client attribution, localhost SSRF guard | `@proxybro/core` | Node.js |
 | `@proxybro/devices` | USB (`adb reverse`) tunnel management, LAN client registry, and passkey device approval state | `@proxybro/core` | Node.js |
 | `@proxybro/server` | Unified `:8888` HTTP server & multiplexer, bounded ring store (`50,000` records, `10 MB` body cap), `~/.proxybro` persistence, auth & passkey approval endpoints, `/api/*`, `/mcp`, `/app/mcp`, static App server | `@proxybro/core`, `@proxybro/proxy`, `@proxybro/devices` | Node.js |
-| `@proxybro/client` | Typed HTTP API & SSE stream client used by CLI, Web App, and e2e tests; strict schema-version / unknown-field guard | `@proxybro/core` | Browser + Node.js |
-| `@proxybro/cli` | `proxybro` CLI executable (`start`, capture queries, rule CRUD, recipes, CA management, USB/LAN device helpers) | `@proxybro/core`, `@proxybro/client`, `@proxybro/server` | Node.js |
-| `@proxybro/web` | React + Vite + Tailwind v4 + `shadcn/ui` (Base UI) App, Impeccable Operate-mode UI, 4-language i18n (`zh-TW`/`en`/`ja`/`ko`) | `@proxybro/core`, `@proxybro/client` | Browser |
+| `@proxybro/client` | Zero-React typed HTTP API, SSE stream client, URL/hash connection bootstrap, loopback port discovery, WebAuthn Passkey helpers, and offline browse fixtures | `@proxybro/core` | Browser + Node.js |
+| `@proxybro/cli` | `proxybro` CLI executable (`start`/`serve`, capture queries, rule CRUD, recipes, CA management, USB/LAN device helpers) | `@proxybro/core`, `@proxybro/client`, `@proxybro/server` | Node.js |
+| `@proxybro/ui` | Reusable React + Tailwind v4 + `shadcn/ui` (Base UI) components, Vim Mode, Shiki highlighting, 4-language i18n, and injectable `HostBridge` for Web / Desktop / Mobile WebView | `@proxybro/core`, `@proxybro/client` | Browser / WebView |
+| `@proxybro/web` | Thin Vite entry shell wiring `@proxybro/ui` + `@proxybro/client` for local `:8888` and hosted GitHub Pages (`docs/app/`) | `@proxybro/core`, `@proxybro/client`, `@proxybro/ui` | Browser |
 
 ```mermaid
 flowchart TD
   core["@proxybro/core\n(zero deps, isomorphic)"]
   proxy["@proxybro/proxy"]
   devices["@proxybro/devices"]
-  client["@proxybro/client"]
+  client["@proxybro/client\n(zero React)"]
   server["@proxybro/server"]
   cli["@proxybro/cli"]
-  web["@proxybro/web"]
+  ui["@proxybro/ui\n(reusable UI + HostBridge)"]
+  web["@proxybro/web\n(thin Vite shell)"]
 
   proxy --> core
   devices --> core
@@ -94,17 +96,20 @@ flowchart TD
   cli --> core
   cli --> client
   cli --> server
+  ui --> core
+  ui --> client
   web --> core
   web --> client
+  web --> ui
 ```
 
-### Planned Package Split for Multi-Surface UI Reuse (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)
+### Multi-Surface UI Reuse (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)
 
-To cleanly reuse the proxybro frontend across Local Web (`:8888`), Hosted GitHub Pages (`docs/app/`), Desktop wrappers, and the upcoming Android/iOS Mobile Server WebView shells without duplicating UI or client logic, `packages/web` is scheduled to split into:
+The frontend is cleanly split into three layers (enforced by `tests/boundaries.test.ts`):
 
-- **`@proxybro/client`** *(expanded)*: Moves browser connection bootstrap (`connection.ts`), loopback port discovery, multi-server connection helpers, WebAuthn/Passkey helpers (`webauthn.ts`), and offline browse-mode fixtures out of `packages/web` into `@proxybro/client` (zero React dependency).
-- **`@proxybro/ui`** *(new 8th workspace package)*: Houses reusable React UI components (`TrafficTable`, `TimelineOverview`, `RecordInspector`, `BodyViewerEditor`, `MockDialog`, `RuleDrawer`, `AiChatPane`, `PasskeyDialogs`), `VimProvider`, Shiki highlighter, 4-language i18n (`zh-TW` / `en` / `ja` / `ko`), theme tokens, and an injectable `HostBridge` for native mobile/desktop hooks. Allowed internal imports: `@proxybro/core`, `@proxybro/client`.
-- **`@proxybro/web`** *(thin Vite shell)*: Wires browser routing (`location` / `history.state`), default web `HostBridge`, and Vite bundling around `@proxybro/ui` + `@proxybro/client`.
+- **`@proxybro/client`**: Owns HTTP/SSE calls, URL/hash connection bootstrap (`connection.ts`), loopback port discovery, WebAuthn/Passkey helpers (`webauthn.ts`), and offline browse fixtures (`sampleData.ts`) with **zero React or `node:*` dependencies**.
+- **`@proxybro/ui`**: Houses reusable React components (`TrafficTable`, `TimelineOverview`, `RecordInspector`, `BodyViewerEditor`, `MockDialog`, `RuleDrawer`, `AiChatPane`, `PasskeyDialogs`), `VimProvider`, Shiki highlighter, 4-language i18n (`zh-TW` / `en` / `ja` / `ko`), theme tokens, and an injectable `HostBridge` for native mobile/desktop hooks.
+- **`@proxybro/web`**: Thin Vite entry shell wiring browser `HostBridge`, Tailwind v4 `@source`, and Vite bundling around `@proxybro/ui` + `@proxybro/client`.
 
 See [docs/mobile-server.md](./mobile-server.md) for how Android/iOS WebView shells consume `@proxybro/ui` + `@proxybro/client`.
 
