@@ -3,10 +3,14 @@ import {
   decodeBase64ToBytes,
   decodeProtobufSchemaless,
   deepDecodeJson,
+  formatSmartBody,
   protobufFieldsToObject,
+  renderRejsonAnnotated,
   tryDecodeBase64Text,
   type BodySnapshot,
-  type RejsonKind
+  type RejsonInlineAnnotation,
+  type RejsonKind,
+  type RejsonShortCodec
 } from '@proxybro/core';
 import {
   CheckIcon,
@@ -27,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { AppMessages } from '@/i18n/messages';
 import { cn } from '@/lib/utils';
+import { useGlobalVimMode } from '@/lib/vim-context';
 
 type VimState = 'NORMAL' | 'INSERT';
 
@@ -36,6 +41,8 @@ interface BodyViewerEditorProps {
   readonly editable?: boolean;
   readonly defaultStatus?: number;
   readonly hideInlineMockBar?: boolean;
+  readonly vimMode?: boolean;
+  readonly onToggleVimMode?: () => void;
   readonly messages: AppMessages;
   readonly onDraftChange?: (params: { readonly body: string; readonly status: number }) => void;
   readonly onSaveDirectMock?: (params: { readonly body: string; readonly status: number }) => Promise<void>;
@@ -148,18 +155,29 @@ function analyzeBody(body: BodySnapshot): ParsedBodyInfo {
 
 interface SyntaxToken {
   readonly text: string;
-  readonly kind: 'plain' | 'key' | 'string' | 'number' | 'boolean' | 'null';
+  readonly kind: 'plain' | 'directive' | 'key' | 'string' | 'number' | 'boolean' | 'null';
 }
 
 function tokenizeJsonSyntax(text: string): readonly SyntaxToken[] {
+  const parts: SyntaxToken[] = [];
+  let offset = 0;
+
+  // Highlight SSE / structured directive prefixes (event:, data:, id:, retry:) separately from embedded JSON
+  const directiveMatch = /^(\s*(?:event|data|id|retry)\s*:)(\s*)/.exec(text);
+  if (directiveMatch) {
+    parts.push({ text: directiveMatch[1]!, kind: 'directive' });
+    if (directiveMatch[2]) parts.push({ text: directiveMatch[2], kind: 'plain' });
+    offset = directiveMatch[0].length;
+  }
+
+  const rest = text.slice(offset);
   const regex =
     /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
-  const parts: SyntaxToken[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
+  while ((match = regex.exec(rest)) !== null) {
     if (match.index > last) {
-      parts.push({ text: text.slice(last, match.index), kind: 'plain' });
+      parts.push({ text: rest.slice(last, match.index), kind: 'plain' });
     }
     const raw = match[0]!;
     let kind: SyntaxToken['kind'] = 'number';
@@ -173,8 +191,8 @@ function tokenizeJsonSyntax(text: string): readonly SyntaxToken[] {
     parts.push({ text: raw, kind });
     last = regex.lastIndex;
   }
-  if (last < text.length) {
-    parts.push({ text: text.slice(last), kind: 'plain' });
+  if (last < rest.length) {
+    parts.push({ text: rest.slice(last), kind: 'plain' });
   }
   return parts;
 }
@@ -183,15 +201,17 @@ function renderHighlightedTokens(tokens: readonly SyntaxToken[]) {
   return tokens.map((tok, i) => {
     if (tok.kind === 'plain') return <span key={i}>{tok.text}</span>;
     const cls =
-      tok.kind === 'key'
-        ? 'text-primary font-medium'
-        : tok.kind === 'string'
-          ? 'text-status-ok'
-          : tok.kind === 'number'
-            ? 'text-status-warn'
-            : tok.kind === 'boolean'
-              ? 'text-mutation font-medium'
-              : 'text-muted-foreground italic';
+      tok.kind === 'directive'
+        ? 'text-mutation font-semibold'
+        : tok.kind === 'key'
+          ? 'text-primary font-medium'
+          : tok.kind === 'string'
+            ? 'text-status-ok'
+            : tok.kind === 'number'
+              ? 'text-status-warn'
+              : tok.kind === 'boolean'
+                ? 'text-mutation font-medium'
+                : 'text-muted-foreground italic';
     return (
       <span key={i} className={cls}>
         {tok.text}
@@ -271,12 +291,40 @@ function initialTextForBody(body: BodySnapshot | undefined, analyzed: ParsedBody
   return analyzed?.base64Text ?? body.content;
 }
 
+function rejsonPillClass(codec: RejsonShortCodec, state: 'decoded' | 'raw'): string {
+  if (state === 'raw') {
+    return 'border-border border-dashed bg-muted/90 text-muted-foreground hover:border-primary/60 hover:text-foreground';
+  }
+  switch (codec) {
+    case 'json':
+      return 'border-status-ok/50 bg-status-ok/15 text-status-ok';
+    case 'jwt':
+      return 'border-mutation/50 bg-mutation/15 text-mutation';
+    case 'protobuf':
+      return 'border-status-warn/50 bg-status-warn/15 text-status-warn';
+    case 'url':
+      return 'border-status-redirect/50 bg-status-redirect/15 text-status-redirect';
+    case 'base64':
+    default:
+      return 'border-primary/50 bg-primary/15 text-primary';
+  }
+}
+
+function strataLineClass(depth: number): string {
+  if (depth <= 0) return '';
+  if (depth === 1) return 'bg-primary/[0.04]';
+  if (depth === 2) return 'bg-mutation/[0.06]';
+  return 'bg-status-ok/[0.06]';
+}
+
 export function BodyViewerEditor({
   title,
   body,
   editable = false,
   defaultStatus = 200,
   hideInlineMockBar = false,
+  vimMode,
+  onToggleVimMode,
   messages,
   onDraftChange,
   onSaveDirectMock
@@ -286,7 +334,9 @@ export function BodyViewerEditor({
 
   const [draft, setDraft] = useState(originalText);
   const [mockStatus, setMockStatus] = useState(String(defaultStatus));
-  const [rejsonActive, setRejsonActive] = useState(false);
+  const [rejsonDecodeAll, setRejsonDecodeAll] = useState(false);
+  const [rejsonDecodedPaths, setRejsonDecodedPaths] = useState<ReadonlySet<string>>(() => new Set());
+  const [rejsonRawPaths, setRejsonRawPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [foldedLines, setFoldedLines] = useState<ReadonlySet<number>>(() => new Set());
   const [wordWrap, setWordWrap] = useState(true);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
@@ -296,12 +346,27 @@ export function BodyViewerEditor({
   const [savingMock, setSavingMock] = useState(false);
   const [savedMock, setSavedMock] = useState(false);
 
-  const [vimEnabled, setVimEnabled] = useState(false);
+  const globalVim = useGlobalVimMode();
+  const [localVimEnabled, setLocalVimEnabled] = useState(false);
+  const vimEnabled = vimMode ?? (globalVim.vimMode || localVimEnabled);
+  const toggleVim = () => {
+    setFoldedLines(new Set());
+    setVimState('NORMAL');
+    setVimPendingOp('');
+    setVimCmdOpen(false);
+    setVimSearchOpen(false);
+    if (onToggleVimMode) onToggleVimMode();
+    else setLocalVimEnabled((v) => !v);
+    textareaRef.current?.focus();
+  };
   const [vimState, setVimState] = useState<VimState>('NORMAL');
   const [vimPendingOp, setVimPendingOp] = useState<string>('');
   const [vimYank, setVimYank] = useState<string>('');
   const [vimCmdOpen, setVimCmdOpen] = useState(false);
   const [vimCmdText, setVimCmdText] = useState('');
+  const [vimSearchOpen, setVimSearchOpen] = useState(false);
+  const [vimSearchText, setVimSearchText] = useState('');
+  const [vimLastSearch, setVimLastSearch] = useState('');
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -320,13 +385,48 @@ export function BodyViewerEditor({
     });
   }, [body, draft, originalText, analyzed]);
 
+  const rejsonDoc = useMemo(() => {
+    if (!analyzed || analyzed.baseParsed === null) return null;
+    const doc = renderRejsonAnnotated(analyzed.baseParsed, {
+      decodeAll: rejsonDecodeAll,
+      decodedPaths: rejsonDecodedPaths,
+      rawPaths: rejsonRawPaths
+    });
+    return doc.totalCount > 0 ? doc : null;
+  }, [analyzed, rejsonDecodeAll, rejsonDecodedPaths, rejsonRawPaths]);
+
+  const rejsonActive = Boolean(rejsonDoc && rejsonDoc.decodedCount > 0);
+  const inlineAnnotationsAligned = Boolean(rejsonDoc && draft === rejsonDoc.text);
+
+  const { inlineAnnByLine, strataDepthByLine } = useMemo(() => {
+    const byLine = new Map<number, RejsonInlineAnnotation>();
+    const depthMap = new Map<number, number>();
+    if (!rejsonDoc || !inlineAnnotationsAligned) {
+      return { inlineAnnByLine: byLine, strataDepthByLine: depthMap };
+    }
+    for (const ann of rejsonDoc.annotations) {
+      const existing = byLine.get(ann.line);
+      if (!existing || ann.depth >= existing.depth) {
+        byLine.set(ann.line, ann);
+      }
+      if (ann.state === 'decoded') {
+        for (let ln = ann.line; ln <= ann.endLine; ln += 1) {
+          const prev = depthMap.get(ln) ?? 0;
+          if (ann.depth > prev) depthMap.set(ln, ann.depth);
+        }
+      }
+    }
+    return { inlineAnnByLine: byLine, strataDepthByLine: depthMap };
+  }, [rejsonDoc, inlineAnnotationsAligned]);
+
   const lines = useMemo(() => draft.split('\n'), [draft]);
   const foldRanges = useMemo(() => computeFoldRanges(lines), [lines]);
   const hasChanged = draft !== originalText;
   const hasAnyFolded = foldedLines.size > 0;
   const canFormat = useMemo(() => {
     const t = draft.trim();
-    return t.startsWith('{') || t.startsWith('[');
+    if (!t) return false;
+    return t.startsWith('{') || t.startsWith('[') || /(?:^|\n)\s*[a-zA-Z0-9_-]+\s*:\s*[{\[]/.test(draft);
   }, [draft]);
 
   // Reset only when switching to a different body snapshot
@@ -336,7 +436,9 @@ export function BodyViewerEditor({
     lastBodyRef.current = body;
     setDraft(originalText);
     setMockStatus(String(defaultStatus));
-    setRejsonActive(false);
+    setRejsonDecodeAll(false);
+    setRejsonDecodedPaths(new Set());
+    setRejsonRawPaths(new Set());
     setFoldedLines(new Set());
     setDraftError(null);
     setSavedMock(false);
@@ -344,6 +446,7 @@ export function BodyViewerEditor({
     setVimState('NORMAL');
     setVimPendingOp('');
     setVimCmdOpen(false);
+    setVimSearchOpen(false);
   }, [body, originalText, defaultStatus]);
 
   useEffect(() => {
@@ -372,37 +475,74 @@ export function BodyViewerEditor({
   };
 
   const handleFormat = () => {
-    try {
-      const parsed = JSON.parse(draft) as unknown;
-      const formatted = JSON.stringify(parsed, null, 2);
-      pushDraft(formatted, 0);
+    const res = formatSmartBody(draft);
+    if (res.ok) {
+      pushDraft(res.formatted, 0);
       setDraftError(null);
-    } catch (err) {
-      setDraftError(`${messages.bodyInvalidJson}${err instanceof Error ? err.message : String(err)}`);
+    } else {
+      setDraftError(`${messages.bodyInvalidJson}${res.error}`);
     }
   };
 
   const handleRevert = () => {
-    setRejsonActive(false);
+    setRejsonDecodeAll(false);
+    setRejsonDecodedPaths(new Set());
+    setRejsonRawPaths(new Set());
     pushDraft(originalText, 0);
+  };
+
+  const applyRejsonState = (
+    nextDecodeAll: boolean,
+    nextDecoded: ReadonlySet<string>,
+    nextRaw: ReadonlySet<string>
+  ) => {
+    if (!analyzed || analyzed.baseParsed === null) return;
+    setRejsonDecodeAll(nextDecodeAll);
+    setRejsonDecodedPaths(nextDecoded);
+    setRejsonRawPaths(nextRaw);
+    const rendered = renderRejsonAnnotated(analyzed.baseParsed, {
+      decodeAll: nextDecodeAll,
+      decodedPaths: nextDecoded,
+      rawPaths: nextRaw
+    });
+    pushDraft(rendered.text, 0);
   };
 
   const handleToggleRejson = () => {
     if (rejsonActive) {
-      setRejsonActive(false);
+      setRejsonDecodeAll(false);
+      setRejsonDecodedPaths(new Set());
+      setRejsonRawPaths(new Set());
       pushDraft(originalText, 0);
+      return;
+    }
+    if (analyzed && analyzed.baseParsed !== null) {
+      applyRejsonState(true, new Set(), new Set());
       return;
     }
     const target = liveAnalyzed?.rejsonValue ?? analyzed?.rejsonValue;
     if (target !== null && target !== undefined) {
       try {
-        const formatted = JSON.stringify(target, null, 2);
-        setRejsonActive(true);
-        pushDraft(formatted, 0);
+        pushDraft(JSON.stringify(target, null, 2), 0);
       } catch {
         // ignore unserializable
       }
     }
+  };
+
+  const handleToggleRejsonPath = (path: string, currentState: 'decoded' | 'raw') => {
+    if (!analyzed || analyzed.baseParsed === null) return;
+    if (rejsonDecodeAll) {
+      const nextRaw = new Set(rejsonRawPaths);
+      if (currentState === 'decoded') nextRaw.add(path);
+      else nextRaw.delete(path);
+      applyRejsonState(true, rejsonDecodedPaths, nextRaw);
+      return;
+    }
+    const nextDecoded = new Set(rejsonDecodedPaths);
+    if (currentState === 'decoded') nextDecoded.delete(path);
+    else nextDecoded.add(path);
+    applyRejsonState(false, nextDecoded, rejsonRawPaths);
   };
 
   const toggleFoldLine = (lineIdx: number) => {
@@ -416,17 +556,14 @@ export function BodyViewerEditor({
 
   const handleCollapseAll = () => {
     let targetRanges = foldRanges;
-    // If valid single-line JSON has no line breaks yet, format first so its blocks can fold!
+    // If single-line JSON or SSE JSON has no line breaks yet, format first so its blocks can fold!
     if (targetRanges.size === 0 && canFormat) {
-      try {
-        const formatted = JSON.stringify(JSON.parse(draft) as unknown, null, 2);
-        const formattedLines = formatted.split('\n');
-        targetRanges = computeFoldRanges(formattedLines);
-        setUndoStack((prev) => [...prev.slice(-24), draft]);
-        setDraft(formatted);
-      } catch {
-        return;
-      }
+      const res = formatSmartBody(draft);
+      if (!res.ok) return;
+      const formattedLines = res.formatted.split('\n');
+      targetRanges = computeFoldRanges(formattedLines);
+      setUndoStack((prev) => [...prev.slice(-24), draft]);
+      setDraft(res.formatted);
     }
     if (targetRanges.size === 0) return;
     // Fold nested blocks (depth >= 1) if present, else fold root
@@ -464,6 +601,46 @@ export function BodyViewerEditor({
       handleFormat();
     } else if (cmd === 'e!' || cmd === 'revert') {
       handleRevert();
+    } else if (cmd === 'wrap' || cmd === 'set wrap') {
+      setWordWrap(true);
+    } else if (cmd === 'nowrap' || cmd === 'set nowrap') {
+      setWordWrap(false);
+    } else if (cmd === 'nu' || cmd === 'number' || cmd === 'set nu') {
+      setShowLineNumbers(true);
+    } else if (cmd === 'nonu' || cmd === 'nonumber' || cmd === 'set nonu') {
+      setShowLineNumbers(false);
+    } else if (cmd === 'q') {
+      textareaRef.current?.blur();
+      return;
+    }
+    textareaRef.current?.focus();
+  };
+
+  const jumpToSearchMatch = (query: string, direction: 1 | -1, fromPos?: number) => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return;
+    const hay = draft.toLowerCase();
+    const cur = fromPos ?? textareaRef.current?.selectionStart ?? 0;
+    let found = -1;
+    if (direction === 1) {
+      found = hay.indexOf(needle, cur + 1);
+      if (found === -1) found = hay.indexOf(needle, 0);
+    } else {
+      found = cur > 0 ? hay.lastIndexOf(needle, cur - 1) : -1;
+      if (found === -1) found = hay.lastIndexOf(needle);
+    }
+    if (found >= 0) {
+      setTextareaSelection(found);
+    }
+  };
+
+  const handleVimSearchSubmit = () => {
+    const q = vimSearchText.trim();
+    setVimSearchOpen(false);
+    if (q) {
+      setVimLastSearch(q);
+      const cur = textareaRef.current?.selectionStart ?? 0;
+      jumpToSearchMatch(q, 1, Math.max(-1, cur - 1));
     }
     textareaRef.current?.focus();
   };
@@ -476,6 +653,7 @@ export function BodyViewerEditor({
     if (vimState === 'INSERT') {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setVimState('NORMAL');
         setVimPendingOp('');
         setTextareaSelection(Math.max(0, pos - 1));
@@ -488,7 +666,15 @@ export function BodyViewerEditor({
     if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta' || key === 'Tab') return;
 
     e.preventDefault();
+    e.stopPropagation();
     const bounds = getLineBounds(draft, pos);
+
+    if (key === 'Escape') {
+      setVimPendingOp('');
+      setVimCmdOpen(false);
+      setVimSearchOpen(false);
+      return;
+    }
 
     if (vimPendingOp === 'd') {
       setVimPendingOp('');
@@ -615,8 +801,23 @@ export function BodyViewerEditor({
         return;
       }
       case ':': {
+        setVimSearchOpen(false);
         setVimCmdOpen(true);
         setVimCmdText('');
+        return;
+      }
+      case '/': {
+        setVimCmdOpen(false);
+        setVimSearchOpen(true);
+        setVimSearchText('');
+        return;
+      }
+      case 'n': {
+        if (vimLastSearch) jumpToSearchMatch(vimLastSearch, 1, pos);
+        return;
+      }
+      case 'N': {
+        if (vimLastSearch) jumpToSearchMatch(vimLastSearch, -1, pos);
         return;
       }
       default:
@@ -762,17 +963,7 @@ export function BodyViewerEditor({
               size="xs"
               variant={vimEnabled ? 'default' : 'outline'}
               data-testid="body-vim-toggle-btn"
-              onClick={() => {
-                setFoldedLines(new Set());
-                setVimEnabled((v) => {
-                  const next = !v;
-                  setVimState('NORMAL');
-                  setVimPendingOp('');
-                  setVimCmdOpen(false);
-                  return next;
-                });
-                textareaRef.current?.focus();
-              }}
+              onClick={toggleVim}
             >
               <TerminalIcon data-icon="inline-start" />
               {messages.bodyVimMode}
@@ -830,6 +1021,33 @@ export function BodyViewerEditor({
         </p>
       )}
 
+      {/* ReJSON Per-Field Clickable Tag Bar (toggle any detected field decoded <-> raw independently, inspired by rejson) */}
+      {rejsonDoc && rejsonDoc.annotations.length > 0 && (
+        <div
+          data-testid="rejson-chips-bar"
+          className="flex flex-wrap items-center gap-1 rounded-md border bg-muted/40 px-2 py-1.5 text-xs"
+        >
+          {rejsonDoc.annotations.map((ann) => (
+            <button
+              key={ann.path}
+              type="button"
+              data-testid="rejson-chip-btn"
+              data-rejson-path={ann.path}
+              aria-pressed={ann.state === 'decoded'}
+              title={`${ann.path} (${ann.shortCodec})`}
+              onClick={() => handleToggleRejsonPath(ann.path, ann.state)}
+              className={cn(
+                'inline-flex h-5 cursor-pointer items-center gap-1 rounded-full border px-2 font-mono text-[10px] transition-colors',
+                rejsonPillClass(ann.shortCodec, ann.state)
+              )}
+            >
+              <span className="max-w-28 truncate">{ann.label}</span>
+              <span className="font-semibold opacity-80">{ann.shortCodec}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Unified Always-Highlighted, Always-Editable, Gutter-Foldable Code Editor */}
       <div className="flex flex-col overflow-hidden rounded-md border bg-background">
         {foldedDisplayLines ? (
@@ -842,11 +1060,13 @@ export function BodyViewerEditor({
               const isFolded = item.foldedEnd !== undefined;
               const hiddenCount = isFolded ? item.foldedEnd - item.lineIdx : 0;
               const closeLine = isFolded ? (lines[item.foldedEnd]?.trim() ?? '') : '';
+              const lineAnn = inlineAnnByLine.get(item.lineIdx);
+              const depth = strataDepthByLine.get(item.lineIdx) ?? 0;
 
               return (
                 <div
                   key={item.lineIdx}
-                  className="flex items-start px-1.5 hover:bg-muted/30"
+                  className={cn('relative flex items-start px-1.5 hover:bg-muted/30', strataLineClass(depth))}
                 >
                   {(showLineNumbers || foldRanges.size > 0) && (
                     <span
@@ -874,7 +1094,8 @@ export function BodyViewerEditor({
                   <div
                     className={cn(
                       'min-w-0 flex-1 cursor-text',
-                      wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+                      wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
+                      lineAnn && 'pr-16'
                     )}
                     onClick={() => {
                       if (editable && !isFolded) {
@@ -898,6 +1119,25 @@ export function BodyViewerEditor({
                       </button>
                     )}
                   </div>
+                  {lineAnn && (
+                    <button
+                      type="button"
+                      data-testid="rejson-inline-pill"
+                      data-rejson-path={lineAnn.path}
+                      aria-pressed={lineAnn.state === 'decoded'}
+                      title={`${lineAnn.path} (${lineAnn.shortCodec})`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleRejsonPath(lineAnn.path, lineAnn.state);
+                      }}
+                      className={cn(
+                        'absolute top-0.5 right-1.5 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold transition-colors',
+                        rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
+                      )}
+                    >
+                      {lineAnn.shortCodec}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -915,8 +1155,10 @@ export function BodyViewerEditor({
                   lines.map((line, idx) => {
                     const foldable = foldRanges.has(idx);
                     const showGutter = showLineNumbers || foldRanges.size > 0;
+                    const lineAnn = inlineAnnByLine.get(idx);
+                    const depth = strataDepthByLine.get(idx) ?? 0;
                     return (
-                      <div key={idx} className="flex min-h-5 items-start">
+                      <div key={idx} className={cn('relative flex min-h-5 items-start', strataLineClass(depth))}>
                         {showGutter && (
                           <span
                             className={cn(
@@ -943,6 +1185,25 @@ export function BodyViewerEditor({
                         <div className="min-w-0 flex-1 px-2.5 whitespace-pre-wrap break-words">
                           {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
                         </div>
+                        {lineAnn && (
+                          <button
+                            type="button"
+                            data-testid="rejson-inline-pill"
+                            data-rejson-path={lineAnn.path}
+                            aria-pressed={lineAnn.state === 'decoded'}
+                            title={`${lineAnn.path} (${lineAnn.shortCodec})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleRejsonPath(lineAnn.path, lineAnn.state);
+                            }}
+                            className={cn(
+                              'absolute top-0.5 right-2 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-colors',
+                              rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
+                            )}
+                          >
+                            {lineAnn.shortCodec}
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -1025,16 +1286,38 @@ export function BodyViewerEditor({
             <div className="relative min-w-0 flex-1 overflow-hidden">
               <div
                 ref={highlightBackdropRef}
-                aria-hidden="true"
                 data-testid="body-highlighted-code"
-                className="pointer-events-none absolute inset-0 overflow-hidden p-2.5 font-mono text-xs leading-5 whitespace-pre text-foreground"
+                className="absolute inset-0 overflow-hidden p-2.5 font-mono text-xs leading-5 whitespace-pre text-foreground"
               >
                 {draft ? (
-                  lines.map((line, idx) => (
-                    <div key={idx} className="min-h-5">
-                      {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
-                    </div>
-                  ))
+                  lines.map((line, idx) => {
+                    const lineAnn = inlineAnnByLine.get(idx);
+                    const depth = strataDepthByLine.get(idx) ?? 0;
+                    return (
+                      <div key={idx} className={cn('relative min-h-5', strataLineClass(depth))}>
+                        {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
+                        {lineAnn && (
+                          <button
+                            type="button"
+                            data-testid="rejson-inline-pill"
+                            data-rejson-path={lineAnn.path}
+                            aria-pressed={lineAnn.state === 'decoded'}
+                            title={`${lineAnn.path} (${lineAnn.shortCodec})`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleRejsonPath(lineAnn.path, lineAnn.state);
+                            }}
+                            className={cn(
+                              'absolute top-0.5 right-2 z-20 inline-flex h-4 cursor-pointer items-center rounded border px-1.5 font-mono text-[10px] font-semibold shadow-xs transition-colors',
+                              rejsonPillClass(lineAnn.shortCodec, lineAnn.state)
+                            )}
+                          >
+                            {lineAnn.shortCodec}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
                 ) : (
                   <span className="text-muted-foreground">{messages.noBody}</span>
                 )}
@@ -1102,11 +1385,39 @@ export function BodyViewerEditor({
                   onChange={(e) => setVimCmdText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
                       setVimCmdOpen(false);
                       textareaRef.current?.focus();
                     }
                   }}
-                  placeholder="w | fmt | revert"
+                  placeholder="w | fmt | revert | wrap | nu | q"
+                  className="flex-1 bg-transparent outline-none"
+                />
+              </form>
+            ) : vimSearchOpen ? (
+              <form
+                className="flex flex-1 items-center gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleVimSearchSubmit();
+                }}
+              >
+                <span className="font-bold text-primary">/</span>
+                <input
+                  autoFocus
+                  data-testid="vim-search-input"
+                  value={vimSearchText}
+                  onChange={(e) => setVimSearchText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setVimSearchOpen(false);
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                  placeholder={messages.vimSearchPlaceholder}
                   className="flex-1 bg-transparent outline-none"
                 />
               </form>
@@ -1119,6 +1430,7 @@ export function BodyViewerEditor({
                 )}
               >
                 -- {vimState} --{vimPendingOp ? ` (${vimPendingOp})` : ''}
+                {vimLastSearch ? `  /${vimLastSearch}` : ''}
               </span>
             )}
             <span className="text-muted-foreground tabular-nums">

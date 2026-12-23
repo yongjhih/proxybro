@@ -108,12 +108,32 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.click(screen.getByTestId('body-expand-all-btn'));
     expect(screen.getByTestId('body-highlighted-code')).toBeTruthy();
 
-    // Clicking ReJSON (+N) recursively decodes nested JSON + Base64 JSON right in the editor
-    const rejsonBtn = screen.getByTestId('rejson-toggle-btn');
-    expect(rejsonBtn.textContent).toContain('ReJSON');
-    fireEvent.click(rejsonBtn);
-    const activeTextarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
-    expect(activeTextarea.value).toContain('"region": "ap-east-1"');
+    // Per-field clickable ReJSON pills allow toggling individual fields independently!
+    const chipsBar = screen.getByTestId('rejson-chips-bar');
+    expect(chipsBar.textContent).toContain('meta');
+    expect(chipsBar.textContent).toContain('b64');
+
+    // Click ONLY the `$.meta` chip -> decodes $.meta in-place while keeping $.b64 raw, and reveals nested $.meta.deep inline pill!
+    const metaChip = chipsBar.querySelector('[data-rejson-path="$.meta"]') as HTMLButtonElement;
+    expect(metaChip).toBeTruthy();
+    fireEvent.click(metaChip);
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('"level": 2');
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).not.toContain('"region": "ap-east-1"');
+
+    // Click the inline per-line pill right on $.meta.deep -> decodes nested $.meta.deep independently!
+    const inlinePills = screen.getAllByTestId('rejson-inline-pill');
+    const deepInlinePill = inlinePills.find((el) => el.getAttribute('data-rejson-path') === '$.meta.deep');
+    expect(deepInlinePill).toBeTruthy();
+    fireEvent.click(deepInlinePill!);
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('"ok": true');
+
+    // Clicking the inline pill for $.b64 decodes $.b64 -> "region": "ap-east-1"
+    const b64InlinePill = screen
+      .getAllByTestId('rejson-inline-pill')
+      .find((el) => el.getAttribute('data-rejson-path') === '$.b64');
+    expect(b64InlinePill).toBeTruthy();
+    fireEvent.click(b64InlinePill!);
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('"region": "ap-east-1"');
 
     // Clicking Revert restores the exact original untouched content and hides Revert again
     fireEvent.click(screen.getByTestId('body-revert-btn'));
@@ -194,11 +214,27 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.keyDown(textarea, { key: 'u' });
     expect(textarea.value).toContain('"alpha"');
 
-    // Enter INSERT mode with i, return to NORMAL with Escape
+    // Enter INSERT mode with i, return to NORMAL with Escape — and STAY focused in textarea!
+    textarea.focus();
     fireEvent.keyDown(textarea, { key: 'i' });
     expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- INSERT --');
     fireEvent.keyDown(textarea, { key: 'Escape' });
     expect(screen.getByTestId('vim-mode-badge').textContent).toContain('-- NORMAL --');
+    expect(document.activeElement).toBe(textarea);
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(document.activeElement).toBe(textarea);
+
+    // Inline Vim / search jumps to "beta", and Esc cancels search prompt
+    fireEvent.keyDown(textarea, { key: '/' });
+    const searchInput = screen.getByTestId('vim-search-input');
+    fireEvent.change(searchInput, { target: { value: 'beta' } });
+    fireEvent.submit(searchInput.closest('form')!);
+    expect(screen.getByTestId('vim-mode-badge').textContent).toContain('/beta');
+
+    // Pressing / then Esc cancels search cleanly
+    fireEvent.keyDown(textarea, { key: '/' });
+    fireEvent.keyDown(screen.getByTestId('vim-search-input'), { key: 'Escape' });
+    expect(screen.queryByTestId('vim-search-input')).toBeNull();
 
     // Edit status code & trigger 1-click Add to Mock via Vim :w command
     const statusInput = screen.getByTestId('inline-mock-status-input') as HTMLInputElement;
@@ -220,5 +256,39 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     await waitFor(() => {
       expect(onSaveDirectMock).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('distinguishes SSE directives (event:/data:) from embedded JSON, formats only the JSON parts, and supports folding + Revert', () => {
+    const sseRaw = 'event: order\ndata: {"orderId":"ord_881","step":"packed"}';
+    const body: BodySnapshot = {
+      encoding: 'utf8',
+      content: sseRaw,
+      byteLength: sseRaw.length,
+      truncated: false,
+      contentType: 'text/event-stream'
+    };
+
+    render(
+      <BodyViewerEditor
+        title="Response Body"
+        body={body}
+        editable={true}
+        defaultStatus={200}
+        messages={MESSAGES.en}
+      />
+    );
+
+    // Click Format -> preserves `event: order` and pretty-prints ONLY the JSON after `data: `
+    fireEvent.click(screen.getByTestId('body-format-btn'));
+    const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    expect(textarea.value).toBe(
+      'event: order\ndata: {\n  "orderId": "ord_881",\n  "step": "packed"\n}'
+    );
+    // Inline fold chevron automatically appears on line 1 (`data: {`)
+    expect(screen.getByTestId('fold-toggle-line-1')).toBeTruthy();
+
+    // Revert restores exact original SSE text
+    fireEvent.click(screen.getByTestId('body-revert-btn'));
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(sseRaw);
   });
 });

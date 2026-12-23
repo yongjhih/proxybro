@@ -55,7 +55,10 @@ import {
   TraceLine,
   TraceTitle
 } from '@/components/ui/trace';
+import { useTextareaVim } from '@/hooks/use-textarea-vim';
 import type { AppMessages } from '@/i18n/messages';
+import { cn } from '@/lib/utils';
+import { useGlobalVimMode } from '@/lib/vim-context';
 
 interface ChatTraceItem {
   readonly id: string;
@@ -189,6 +192,21 @@ export function AiChatPane({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { vimMode } = useGlobalVimMode();
+
+  const chatVim = useTextareaVim({
+    enabled: vimMode,
+    value: input,
+    onChange: setInput,
+    textareaRef,
+    onCommand: (cmd) => {
+      if (cmd === 'w' || cmd === 'wq' || cmd === 'send') {
+        if (input.trim()) void runPrompt(input);
+        return true;
+      }
+      return false;
+    }
+  });
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       id: 'welcome',
@@ -610,10 +628,16 @@ export function AiChatPane({
         <InputGroup>
           <InputGroupTextarea
             ref={textareaRef}
+            data-testid="ai-chat-textarea"
             rows={2}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              if (chatVim.canTypeDirectly) setInput(e.target.value);
+            }}
+            onClick={(e) => chatVim.syncCursor(e.currentTarget)}
+            onKeyUp={(e) => chatVim.syncCursor(e.currentTarget)}
             onKeyDown={(e) => {
+              if (chatVim.handleKeyDown(e)) return;
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 void runPrompt(input);
@@ -634,6 +658,81 @@ export function AiChatPane({
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
+
+        {vimMode && (
+          <div
+            data-testid="chat-vim-status-bar"
+            className="flex items-center justify-between gap-2 rounded border bg-muted/60 px-2 py-1 font-mono text-[11px]"
+          >
+            {chatVim.cmdOpen ? (
+              <form
+                className="flex flex-1 items-center gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  chatVim.submitCommand();
+                }}
+              >
+                <span className="font-bold text-primary">:</span>
+                <input
+                  autoFocus
+                  data-testid="chat-vim-command-input"
+                  value={chatVim.cmdText}
+                  onChange={(e) => chatVim.setCmdText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      chatVim.setCmdOpen(false);
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                  placeholder="w | send | clear | q"
+                  className="flex-1 bg-transparent outline-none"
+                />
+              </form>
+            ) : chatVim.searchOpen ? (
+              <form
+                className="flex flex-1 items-center gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  chatVim.submitSearch();
+                }}
+              >
+                <span className="font-bold text-primary">/</span>
+                <input
+                  autoFocus
+                  data-testid="chat-vim-search-input"
+                  value={chatVim.searchText}
+                  onChange={(e) => chatVim.setSearchText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      chatVim.setSearchOpen(false);
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                  placeholder={messages.vimSearchPlaceholder}
+                  className="flex-1 bg-transparent outline-none"
+                />
+              </form>
+            ) : (
+              <span
+                data-testid="chat-vim-mode-badge"
+                className={cn(
+                  'font-semibold',
+                  chatVim.vimState === 'INSERT' ? 'text-status-ok' : 'text-primary'
+                )}
+              >
+                -- {chatVim.vimState} --{chatVim.pendingOp ? ` (${chatVim.pendingOp})` : ''}
+                {chatVim.lastSearch ? `  /${chatVim.lastSearch}` : ''}
+              </span>
+            )}
+            <span className="text-muted-foreground tabular-nums">
+              Ln {chatVim.cursorInfo.line}, Col {chatVim.cursorInfo.col}
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );

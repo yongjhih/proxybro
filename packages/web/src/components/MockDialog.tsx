@@ -33,6 +33,8 @@ interface MockDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly editingMockId?: string | null;
   readonly initialDraft?: MockDraft | null;
+  readonly vimMode?: boolean;
+  readonly onToggleVimMode?: () => void;
   readonly mocks: readonly MockRule[];
   readonly messages: AppMessages;
   readonly onCreateMock: (payload: Record<string, unknown>) => Promise<void>;
@@ -87,6 +89,8 @@ export function MockDialog({
   onOpenChange,
   editingMockId,
   initialDraft,
+  vimMode,
+  onToggleVimMode,
   mocks,
   messages,
   onCreateMock,
@@ -266,6 +270,8 @@ export function MockDialog({
                     body={editorBodySnapshot}
                     editable={true}
                     hideInlineMockBar={true}
+                    {...(vimMode !== undefined ? { vimMode } : {})}
+                    {...(onToggleVimMode ? { onToggleVimMode } : {})}
                     defaultStatus={Number(draft.status) || 200}
                     messages={messages}
                     onDraftChange={handleEditorDraftChange}

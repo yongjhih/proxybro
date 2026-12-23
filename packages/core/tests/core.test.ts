@@ -11,7 +11,9 @@ import {
   decodeProtobufSchemaless,
   decodeViewParams,
   deepDecodeJson,
+  formatSmartBody,
   groupConsecutiveTrafficEntries,
+  renderRejsonAnnotated,
   isSensitiveFieldName,
   isSensitiveHeader,
   maskSecretValue,
@@ -337,6 +339,48 @@ describe('decoders, secrets, and recipes', () => {
     expect(val.b64Json).toEqual({ region: 'ap-east-1' });
     expect(val.b64Proto).toEqual({ __rejson: 'protobuf', '#1': 150, '#2': 'hello' });
     expect(val.urlJson).toEqual({ escaped: true });
+
+    // renderRejsonAnnotated allows toggling individual field paths independently with exact line numbers
+    const sampleObj = {
+      metaJson: JSON.stringify({ experiment: 'v2', flags: JSON.stringify({ fast: true }) }),
+      configB64: Buffer.from(JSON.stringify({ region: 'ap-east-1' })).toString('base64')
+    };
+    const allRaw = renderRejsonAnnotated(sampleObj);
+    expect(allRaw.decodedCount).toBe(0);
+    expect(allRaw.annotations.map((a) => `${a.path}:${a.shortCodec}:${a.state}`)).toEqual([
+      '$.metaJson:json:raw',
+      '$.configB64:base64:raw'
+    ]);
+
+    // Decode ONLY $.metaJson -> reveals inner $.metaJson.flags raw pill while $.configB64 stays raw!
+    const onlyMeta = renderRejsonAnnotated(sampleObj, { decodedPaths: new Set(['$.metaJson']) });
+    expect(onlyMeta.decodedCount).toBe(1);
+    expect(onlyMeta.annotations.map((a) => `${a.path}:${a.state}`)).toEqual([
+      '$.metaJson:decoded',
+      '$.metaJson.flags:raw',
+      '$.configB64:raw'
+    ]);
+    expect(onlyMeta.text).toContain('"experiment": "v2"');
+    expect(onlyMeta.text).not.toContain('"region": "ap-east-1"');
+
+    // Decode both $.metaJson and nested $.metaJson.flags
+    const nestedDecoded = renderRejsonAnnotated(sampleObj, {
+      decodedPaths: new Set(['$.metaJson', '$.metaJson.flags'])
+    });
+    expect(nestedDecoded.decodedCount).toBe(2);
+    expect(nestedDecoded.text).toContain('"fast": true');
+
+    // formatSmartBody distinguishes SSE metadata (`event: order`) from embedded JSON (`data: {...}`)
+    const sseRaw = 'event: order\ndata: {"orderId":"ord_881","step":"packed"}\n\nevent: order\ndata: {"orderId":"ord_881","step":"shipped"}';
+    const sseFmt = formatSmartBody(sseRaw);
+    expect(sseFmt.ok).toBe(true);
+    if (sseFmt.ok) {
+      expect(sseFmt.mode).toBe('sse-json');
+      expect(sseFmt.formatted).toContain('event: order\ndata: {\n  "orderId": "ord_881",\n  "step": "packed"\n}');
+      // Re-formatting already formatted SSE JSON is idempotent!
+      const sseFmtAgain = formatSmartBody(sseFmt.formatted);
+      expect(sseFmtAgain).toEqual(sseFmt);
+    }
   });
 
   it('detects and masks sensitive headers and fields', () => {

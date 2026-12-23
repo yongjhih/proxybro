@@ -30,6 +30,8 @@ interface RecordInspectorProps {
   readonly record?: TrafficRecord;
   readonly selectedFrameId?: string;
   readonly onSelectFrame?: (frameId?: string) => void;
+  readonly vimMode?: boolean;
+  readonly onToggleVimMode?: () => void;
   readonly messages: AppMessages;
   readonly onOpenMockEditor?: (mockId?: string) => void;
   readonly onSaveDirectMock?: (
@@ -98,6 +100,8 @@ export function RecordInspector({
   record,
   selectedFrameId,
   onSelectFrame,
+  vimMode,
+  onToggleVimMode,
   messages,
   onOpenMockEditor,
   onSaveDirectMock,
@@ -299,6 +303,8 @@ export function RecordInspector({
               {...(record.responseBody ? { body: record.responseBody } : {})}
               editable={true}
               defaultStatus={record.status ?? 200}
+              {...(vimMode !== undefined ? { vimMode } : {})}
+              {...(onToggleVimMode ? { onToggleVimMode } : {})}
               messages={messages}
               onDraftChange={handleDraftChange}
               {...(onSaveDirectMock

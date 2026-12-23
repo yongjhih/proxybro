@@ -161,6 +161,8 @@ export function TrafficTable({
   const [viewportHeight, setViewportHeight] = useState(540);
   const [columns, setColumns] = useState<readonly ColumnConfig[]>(DEFAULT_COLUMNS);
   const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
+  const [draggingColId, setDraggingColId] = useState<TrafficColumnId | null>(null);
+  const [dragOverColId, setDragOverColId] = useState<TrafficColumnId | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -227,6 +229,19 @@ export function TrafficTable({
       const copy = [...prev];
       const [item] = copy.splice(idx, 1);
       copy.splice(nextIdx, 0, item!);
+      return copy;
+    });
+  };
+
+  const reorderColumn = (sourceId: TrafficColumnId, targetId: TrafficColumnId) => {
+    if (sourceId === targetId) return;
+    setColumns((prev) => {
+      const fromIdx = prev.findIndex((c) => c.id === sourceId);
+      const toIdx = prev.findIndex((c) => c.id === targetId);
+      if (fromIdx < 0 || toIdx < 0) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved!);
       return copy;
     });
   };
@@ -777,19 +792,49 @@ export function TrafficTable({
           {visibleColumns.map((col) => (
             <div
               key={col.id}
+              draggable={true}
               data-testid={`col-header-${col.id}`}
+              data-col-id={col.id}
+              onDragStart={(e) => {
+                setDraggingColId(col.id);
+                e.dataTransfer?.setData('text/plain', col.id);
+                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                if (dragOverColId !== col.id) setDragOverColId(col.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverColId === col.id) setDragOverColId(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const sourceId = (draggingColId ?? e.dataTransfer?.getData('text/plain')) as TrafficColumnId | '';
+                if (sourceId) reorderColumn(sourceId, col.id);
+                setDraggingColId(null);
+                setDragOverColId(null);
+              }}
+              onDragEnd={() => {
+                setDraggingColId(null);
+                setDragOverColId(null);
+              }}
               className={cn(
-                'relative flex min-w-0 items-center pr-1.5',
-                col.alignRight && 'justify-end'
+                'relative flex min-w-0 cursor-grab items-center pr-1.5 active:cursor-grabbing',
+                col.alignRight && 'justify-end',
+                draggingColId === col.id && 'opacity-45',
+                dragOverColId === col.id && draggingColId !== col.id && 'border-l-2 border-l-primary pl-1'
               )}
             >
               <span className="truncate">{getColumnLabel(col.id, messages)}</span>
               <span
                 role="separator"
+                draggable={false}
                 aria-orientation="vertical"
                 aria-label={`${messages.columnsResizeHint}: ${getColumnLabel(col.id, messages)}`}
                 title={messages.columnsResizeHint}
                 data-testid={`col-resize-${col.id}`}
+                onDragStart={(e) => e.preventDefault()}
                 onPointerDown={(e) => startColumnResize(col, e)}
                 onDoubleClick={() => resetColumnWidth(col.id)}
                 className="absolute top-0 -right-1 bottom-0 z-10 w-2 cursor-col-resize rounded hover:bg-primary/40"

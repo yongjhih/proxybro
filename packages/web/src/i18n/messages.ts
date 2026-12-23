@@ -89,6 +89,9 @@ export interface AppMessages {
   readonly bodyExpandAll: string;
   readonly bodyCollapseAll: string;
   readonly bodyVimMode: string;
+  readonly vimCommandPlaceholder: string;
+  readonly vimSearchPlaceholder: string;
+  readonly vimGlobalHint: string;
   readonly bodySaveToMock: string;
   readonly bodySavedToMock: string;
   readonly bodyCopy: string;
@@ -289,13 +292,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 解碼',
     bodyRaw: '原始內容',
     bodyRejsonLabel: 'ReJSON 遞迴解碼',
-    bodyFormat: 'Format',
+    bodyFormat: '美化',
     bodyRevert: '還原',
     bodyWrap: '自動換行',
     bodyLineNumbers: '行號',
     bodyExpandAll: '全部展開',
     bodyCollapseAll: '全部摺疊',
     bodyVimMode: 'Vim 模式',
+    vimCommandPlaceholder: '輸入指令：sim | archive | unarchive | chat | mock | stream | group | clear | #編號',
+    vimSearchPlaceholder: '搜尋內容（Enter 跳轉，n/N 下一個／上一個）',
+    vimGlobalHint: 'j/k 移動 · gg/G 首尾 · / 搜尋 · : 指令 · Esc 返回 NORMAL',
     bodySaveToMock: '一鍵加入 Mock',
     bodySavedToMock: '已加入 Mock',
     bodyCopy: '複製',
@@ -499,6 +505,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyExpandAll: 'Expand all',
     bodyCollapseAll: 'Collapse all',
     bodyVimMode: 'Vim',
+    vimCommandPlaceholder: 'Command: sim | archive | unarchive | chat | mock | stream | group | clear | #N',
+    vimSearchPlaceholder: 'Search body (Enter to jump, n/N next/prev)',
+    vimGlobalHint: 'j/k move · gg/G top/end · / search · : command · Esc normal',
     bodySaveToMock: 'Add to Mock',
     bodySavedToMock: 'Added to Mock',
     bodyCopy: 'Copy',
@@ -695,13 +704,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 デコード',
     bodyRaw: '生データ',
     bodyRejsonLabel: 'ReJSON 再帰デコード',
-    bodyFormat: 'Format',
+    bodyFormat: '整形',
     bodyRevert: '元に戻す',
     bodyWrap: '折り返し',
     bodyLineNumbers: '行番号',
     bodyExpandAll: 'すべて展開',
     bodyCollapseAll: 'すべて折畳',
     bodyVimMode: 'Vim モード',
+    vimCommandPlaceholder: 'コマンド：sim | archive | unarchive | chat | mock | stream | group | clear | #番号',
+    vimSearchPlaceholder: '本文を検索（Enter で移動、n/N 次／前）',
+    vimGlobalHint: 'j/k 移動 · gg/G 先頭/末尾 · / 検索 · : コマンド · Esc NORMAL',
     bodySaveToMock: 'ワンクリック Mock 追加',
     bodySavedToMock: 'Mock 追加済み',
     bodyCopy: 'コピー',
@@ -898,13 +910,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 디코딩',
     bodyRaw: '원본 데이터',
     bodyRejsonLabel: 'ReJSON 재귀 디코딩',
-    bodyFormat: 'Format',
+    bodyFormat: '정렬',
     bodyRevert: '되돌리기',
     bodyWrap: '줄 바꿈',
     bodyLineNumbers: '줄 번호',
     bodyExpandAll: '모두 펼치기',
     bodyCollapseAll: '모두 접기',
     bodyVimMode: 'Vim 모드',
+    vimCommandPlaceholder: '명령: sim | archive | unarchive | chat | mock | stream | group | clear | #번호',
+    vimSearchPlaceholder: '본문 검색 (Enter 이동, n/N 다음/이전)',
+    vimGlobalHint: 'j/k 이동 · gg/G 처음/끝 · / 검색 · : 명령 · Esc NORMAL',
     bodySaveToMock: '원클릭 Mock 추가',
     bodySavedToMock: 'Mock 추가됨',
     bodyCopy: '복사',

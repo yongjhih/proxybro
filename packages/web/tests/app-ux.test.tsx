@@ -383,6 +383,18 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(screen.getByTestId('columns-reset-btn'));
     expect(screen.getByTestId('col-header-host')).toBeTruthy();
 
+    // Direct drag-and-drop on column headers reorders columns immediately!
+    const hostHeader = screen.getByTestId('col-header-host');
+    const statusHeader = screen.getByTestId('col-header-status');
+    fireEvent.dragStart(hostHeader);
+    fireEvent.dragOver(statusHeader);
+    fireEvent.drop(statusHeader);
+    fireEvent.dragEnd(hostHeader);
+    const headerIdsAfterDrag = Array.from(
+      screen.getByTestId('traffic-table-header').querySelectorAll('[data-col-id]')
+    ).map((el) => el.getAttribute('data-col-id'));
+    expect(headerIdsAfterDrag.indexOf('host')).toBeLessThan(headerIdsAfterDrag.indexOf('path'));
+
     // Dark mode toggle switches documentElement class
     const themeBtn = screen.getByRole('button', { name: 'Toggle Light/Dark Theme' });
     expect(document.documentElement.classList.contains('dark')).toBe(false);
@@ -394,6 +406,89 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(within(mobileNav).getByRole('button', { name: 'Scope' }));
     fireEvent.click(within(mobileNav).getByRole('button', { name: 'AI Chat' }));
     expect(screen.getByPlaceholderText(/Ask about the whole traffic list/i)).toBeTruthy();
+  });
+
+  it('supports Global Vim Mode with Esc, /, and : commands across the whole App and synced with BodyViewerEditor', async () => {
+    render(<App />);
+
+    // Enable Global Vim Mode from top toolbar
+    const globalVimBtn = screen.getByTestId('global-vim-toggle-btn');
+    expect(globalVimBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(globalVimBtn);
+    expect(globalVimBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('global-vim-bar')).toBeTruthy();
+    expect(screen.getByTestId('global-vim-mode-badge').textContent).toContain('-- NORMAL --');
+
+    // Global `/` focuses filter search box, and `Esc` blurs it back to NORMAL
+    const filterInput = screen.getByPlaceholderText(/Filter:/i) as HTMLInputElement;
+    fireEvent.keyDown(window, { key: '/' });
+    expect(document.activeElement).toBe(filterInput);
+    fireEvent.keyDown(filterInput, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(filterInput);
+
+    // Global `:` opens command bar -> `:chat` opens Global AI Chat -> `Esc` closes AI Chat
+    fireEvent.keyDown(window, { key: ':' });
+    const cmdInput = screen.getByTestId('global-vim-command-input');
+    fireEvent.change(cmdInput, { target: { value: 'chat' } });
+    fireEvent.submit(cmdInput.closest('form')!);
+    expect(screen.getByTestId('global-ai-chat-panel')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('global-ai-chat-panel')).toBeNull();
+
+    // Global `:#2` jumps straight to record #2 AND BodyViewerEditor inherits Global Vim Mode!
+    fireEvent.keyDown(window, { key: ':' });
+    const cmdInput2 = screen.getByTestId('global-vim-command-input');
+    fireEvent.change(cmdInput2, { target: { value: '#2' } });
+    fireEvent.submit(cmdInput2.closest('form')!);
+    expect(screen.getByTestId('inspector-record-seq').textContent).toBe('#2');
+    expect(screen.getByTestId('vim-status-bar')).toBeTruthy();
+
+    // Global `:archive` & `:unarchive` work from command bar
+    fireEvent.keyDown(window, { key: ':' });
+    const cmdInput3 = screen.getByTestId('global-vim-command-input');
+    fireEvent.change(cmdInput3, { target: { value: 'archive' } });
+    fireEvent.submit(cmdInput3.closest('form')!);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    fireEvent.keyDown(window, { key: ':' });
+    const cmdInput4 = screen.getByTestId('global-vim-command-input');
+    fireEvent.change(cmdInput4, { target: { value: 'unarchive' } });
+    fireEvent.submit(cmdInput4.closest('form')!);
+    expect(getTrafficRows()).toHaveLength(5);
+
+    // Pressing `:` then `Esc` cancels command bar cleanly
+    fireEvent.keyDown(window, { key: ':' });
+    fireEvent.keyDown(screen.getByTestId('global-vim-command-input'), { key: 'Escape' });
+    expect(screen.queryByTestId('global-vim-command-input')).toBeNull();
+
+    // Global Vim Mode applies to ALL textareas across the app — including AI Chat textarea!
+    fireEvent.click(screen.getByTestId('global-ai-chat-btn'));
+    const chatTextarea = screen.getByTestId('ai-chat-textarea') as HTMLTextAreaElement;
+    expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- NORMAL --');
+
+    // Enter INSERT with `i`, type text, press `Esc` twice -> returns to NORMAL and STAYS FOCUSED in textarea!
+    chatTextarea.focus();
+    fireEvent.keyDown(chatTextarea, { key: 'i' });
+    expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- INSERT --');
+    fireEvent.change(chatTextarea, { target: { value: 'summary' } });
+    fireEvent.keyDown(chatTextarea, { key: 'Escape' });
+    expect(screen.getByTestId('chat-vim-mode-badge').textContent).toContain('-- NORMAL --');
+    expect(document.activeElement).toBe(chatTextarea);
+    fireEvent.keyDown(chatTextarea, { key: 'Escape' });
+    expect(document.activeElement).toBe(chatTextarea);
+
+    // Inline `/` search inside AI Chat textarea + `Esc` cancel
+    fireEvent.keyDown(chatTextarea, { key: '/' });
+    expect(screen.getByTestId('chat-vim-search-input')).toBeTruthy();
+    fireEvent.keyDown(screen.getByTestId('chat-vim-search-input'), { key: 'Escape' });
+    expect(screen.queryByTestId('chat-vim-search-input')).toBeNull();
+
+    // Inline `:send` command submits AI Chat prompt cleanly
+    fireEvent.keyDown(chatTextarea, { key: ':' });
+    const chatCmd = screen.getByTestId('chat-vim-command-input');
+    fireEvent.change(chatCmd, { target: { value: 'send' } });
+    fireEvent.submit(chatCmd.closest('form')!);
+    expect(await screen.findByText(/3 requests in list/i)).toBeTruthy();
   });
 
   it('requires ZERO auth to read on localhost, prompts Host Passkey ONCE on first write, and reuses token on second write', async () => {

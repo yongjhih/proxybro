@@ -51,6 +51,7 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
   SunIcon,
+  TerminalIcon,
   Trash2Icon,
   WifiIcon,
   WifiOffIcon
@@ -84,6 +85,7 @@ import { MESSAGES } from '@/i18n/messages';
 import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/connection';
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
 import { cn } from '@/lib/utils';
+import { VimProvider } from '@/lib/vim-context';
 import {
   assertDiscoverablePasskey,
   assertExistingPasskey,
@@ -171,6 +173,13 @@ export function App() {
   const [tabletSidebarOpen, setTabletSidebarOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'sidebar' | 'traffic' | 'inspector' | 'chat'>('traffic');
+
+  // Global Vim Mode state (syncs with BodyViewerEditor & enables global Esc, /, : commands)
+  const [vimMode, setVimMode] = useState(false);
+  const [globalVimCmdOpen, setGlobalVimCmdOpen] = useState(false);
+  const [globalVimCmdText, setGlobalVimCmdText] = useState('');
+  const [globalVimNotice, setGlobalVimNotice] = useState<string | null>(null);
+  const globalVimPendingRef = useRef('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'settings'>('headers');
@@ -653,18 +662,265 @@ export function App() {
     [filteredRecords, records, view.selectedRecordId]
   );
 
+  const handleSimulateTraffic = useCallback(async () => {
+    setSimulating(true);
+    try {
+      if (!connected) {
+        const now = Date.now();
+        setRecords((prev) => {
+          const baseSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0);
+          const heartbeatBatch: TrafficRecord[] = [0, 1, 2].map((i) => ({
+            id: `sim-preview-${now}-${i}`,
+            seq: baseSeq + i + 1,
+            kind: 'https',
+            method: 'GET',
+            url: 'https://api.example.test/v1/heartbeat',
+            scheme: 'https',
+            host: 'api.example.test',
+            path: '/v1/heartbeat',
+            query: '',
+            status: 200,
+            contentType: 'application/json',
+            requestHeaders: { host: 'api.example.test' },
+            responseHeaders: { 'content-type': 'application/json' },
+            responseBody: {
+              encoding: 'utf8',
+              content: JSON.stringify({ status: 'ok', simulated: true, tick: i + 1 }),
+              byteLength: 42,
+              truncated: false
+            },
+            client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
+            timing: { startedAt: now + i * 25, waitingMs: 18, downloadingMs: 6, totalMs: 24 },
+            archived: false,
+            mutations: []
+          }));
+          return [...heartbeatBatch.reverse(), ...prev];
+        });
+      } else {
+        await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {
+          await client.simulateTraffic(1, wt);
+        });
+      }
+    } finally {
+      setSimulating(false);
+    }
+  }, [connected, client, executeWithWritePasskey]);
+
+  const executeGlobalVimCommand = useCallback(
+    (rawCmd: string) => {
+      const trimmed = rawCmd.trim();
+      setGlobalVimCmdOpen(false);
+      setGlobalVimCmdText('');
+      if (!trimmed) return;
+
+      const [cmdRaw, ...rest] = trimmed.split(/\s+/);
+      const cmd = (cmdRaw ?? '').toLowerCase();
+      const arg = rest.join(' ').trim();
+
+      // Jump directly to traffic item by #N or N
+      const seqMatch = /^#?(\d+)$/.exec(trimmed);
+      if (seqMatch) {
+        const num = Number(seqMatch[1]);
+        const target = records.find((r) => r.seq === num);
+        if (target) {
+          setSelectedFrameId(undefined);
+          setView((v) => ({ ...v, selectedRecordId: target.id }));
+          setGlobalVimNotice(`Jumped to #${num} ${target.path}`);
+        } else {
+          setGlobalVimNotice(`Record #${num} not found`);
+        }
+        return;
+      }
+
+      switch (cmd) {
+        case 'q':
+        case 'close':
+          setAiChatOpen(false);
+          setMockDialogOpen(false);
+          setDrawerOpen(false);
+          setCheckedRecordIds(new Set());
+          setGlobalVimNotice(null);
+          return;
+        case 'sim':
+          void handleSimulateTraffic();
+          setGlobalVimNotice('Simulated traffic triggered');
+          return;
+        case 'archive':
+        case 'ar':
+          void handleArchiveCurrentList();
+          setGlobalVimNotice('Archived traffic list');
+          return;
+        case 'unarchive':
+        case 'uar':
+          void handleUnarchiveAll();
+          setGlobalVimNotice('Unarchived all records');
+          return;
+        case 'clear':
+          setSelectedFrameId(undefined);
+          setCheckedRecordIds(new Set());
+          setExpandedGroupKeys(new Set());
+          setView(createEmptyViewState());
+          setGlobalVimNotice('Cleared filters');
+          return;
+        case 'chat':
+          setAiChatOpen((o) => !o);
+          return;
+        case 'mock':
+        case 'mocks':
+          setEditingMockId(null);
+          setMockDialogOpen(true);
+          return;
+        case 'settings':
+        case 'set':
+          setDrawerTab('headers');
+          setDrawerOpen(true);
+          return;
+        case 'stream':
+          setView((v) => ({ ...v, expandStreams: v.expandStreams === false ? true : false }));
+          return;
+        case 'group':
+          setView((v) => ({ ...v, groupConsecutive: v.groupConsecutive === false ? true : false }));
+          return;
+        case 'dark':
+          setDark(true);
+          return;
+        case 'light':
+          setDark(false);
+          return;
+        case 'theme':
+          setDark((d) => !d);
+          return;
+        case 'slow':
+        case 'throttle': {
+          const nextProfile = !arg || arg === 'off' || arg === 'none' ? null : arg;
+          void handleSelectNetworkProfile(nextProfile);
+          setGlobalVimNotice(`Throttle: ${nextProfile ?? 'off'}`);
+          return;
+        }
+        case 'novim':
+        case 'vim':
+          setVimMode(false);
+          setGlobalVimNotice(null);
+          return;
+        case 'h':
+        case 'help':
+          setGlobalVimNotice(':sim :archive :unarchive :chat :mocks :settings :stream :group :clear :slow <id|off> :#N :q');
+          return;
+        default:
+          setGlobalVimNotice(`Unknown command: :${trimmed}`);
+      }
+    },
+    [
+      records,
+      handleSimulateTraffic,
+      handleArchiveCurrentList,
+      handleUnarchiveAll,
+      handleSelectNetworkProfile
+    ]
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const inEditable =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
 
-      if (e.key === '/' && !inEditable) {
-        e.preventDefault();
-        filterInputRef.current?.focus();
+      // Global Esc: always returns cleanly to NORMAL state (exits command bar, blurs search/inputs, closes AI chat, clears checks)
+      if (e.key === 'Escape') {
+        globalVimPendingRef.current = '';
+        if (globalVimCmdOpen) {
+          e.preventDefault();
+          setGlobalVimCmdOpen(false);
+          setGlobalVimCmdText('');
+          return;
+        }
+        if (inEditable && vimMode) {
+          // Never blur <textarea> on Esc in Vim Mode — stay anchored inside the textarea!
+          if (target.tagName === 'TEXTAREA') return;
+          e.preventDefault();
+          target.blur();
+          return;
+        }
+        if (vimMode) {
+          setGlobalVimNotice(null);
+          if (checkedRecordIds.size > 0) {
+            setCheckedRecordIds(new Set());
+          } else if (aiChatOpen) {
+            setAiChatOpen(false);
+          }
+        }
         return;
       }
-      if (inEditable || trafficRows.length === 0) return;
+
+      if (inEditable) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        filterInputRef.current?.focus();
+        filterInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === ':' && vimMode) {
+        e.preventDefault();
+        globalVimPendingRef.current = '';
+        setGlobalVimNotice(null);
+        setGlobalVimCmdOpen(true);
+        setGlobalVimCmdText('');
+        return;
+      }
+
+      if (vimMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (globalVimPendingRef.current === 'g') {
+          globalVimPendingRef.current = '';
+          if (e.key === 'g' && trafficRows.length > 0) {
+            e.preventDefault();
+            const first = trafficRows[0]!;
+            const entry = first.rowType === 'group' ? first.latest : first.entry;
+            setView((v) => ({ ...v, selectedRecordId: entry.record.id }));
+            setSelectedFrameId(entry.entryType === 'stream_frame' ? entry.frame.id : undefined);
+            return;
+          }
+        }
+        if (e.key === 'g') {
+          e.preventDefault();
+          globalVimPendingRef.current = 'g';
+          return;
+        }
+        if (e.key === 'G' && trafficRows.length > 0) {
+          e.preventDefault();
+          const last = trafficRows[trafficRows.length - 1]!;
+          const entry = last.rowType === 'group' ? last.latest : last.entry;
+          setView((v) => ({ ...v, selectedRecordId: entry.record.id }));
+          setSelectedFrameId(entry.entryType === 'stream_frame' ? entry.frame.id : undefined);
+          return;
+        }
+        if (e.key === 'c') {
+          e.preventDefault();
+          setAiChatOpen((o) => !o);
+          return;
+        }
+        if (e.key === 's') {
+          e.preventDefault();
+          setView((v) => ({ ...v, expandStreams: v.expandStreams === false ? true : false }));
+          return;
+        }
+        if (e.key === 'u' && archivedCount > 0) {
+          e.preventDefault();
+          void handleUnarchiveAll();
+          return;
+        }
+        if (e.key === 'i') {
+          const editor = document.querySelector<HTMLTextAreaElement>('[data-testid="body-editor-textarea"]');
+          if (editor) {
+            e.preventDefault();
+            editor.focus();
+          }
+          return;
+        }
+      }
+
+      if (trafficRows.length === 0) return;
 
       const rowTargetEntry = (row: (typeof trafficRows)[number]) =>
         row.rowType === 'group' ? row.latest : row.entry;
@@ -696,7 +952,17 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [trafficRows, view.selectedRecordId, selectedFrameId]);
+  }, [
+    trafficRows,
+    view.selectedRecordId,
+    selectedFrameId,
+    vimMode,
+    globalVimCmdOpen,
+    checkedRecordIds.size,
+    aiChatOpen,
+    archivedCount,
+    handleUnarchiveAll
+  ]);
 
   const handleCopyViewLink = async () => {
     const link = `${window.location.origin}${window.location.pathname}${buildViewLink(view, boot.isHosted)}`;
@@ -731,6 +997,7 @@ export function App() {
   };
 
   return (
+    <VimProvider value={{ vimMode, toggleVimMode: () => setVimMode((v) => !v) }}>
     <TooltipProvider>
       <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground">
         {/* Top Toolbar (adapts gracefully down to 320px narrow phone) */}
@@ -765,6 +1032,12 @@ export function App() {
               ref={filterInputRef}
               value={view.query}
               onChange={(e) => setView((v) => ({ ...v, query: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
               placeholder={t.filterPlaceholder}
               className="h-8 bg-background pl-8 text-xs"
             />
@@ -803,49 +1076,7 @@ export function App() {
               variant="outline"
               disabled={simulating}
               data-testid="simulate-traffic-btn"
-              onClick={async () => {
-                setSimulating(true);
-                try {
-                  if (!connected) {
-                    const now = Date.now();
-                    setRecords((prev) => {
-                      const baseSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0);
-                      const heartbeatBatch: TrafficRecord[] = [0, 1, 2].map((i) => ({
-                        id: `sim-preview-${now}-${i}`,
-                        seq: baseSeq + i + 1,
-                        kind: 'https',
-                        method: 'GET',
-                        url: 'https://api.example.test/v1/heartbeat',
-                        scheme: 'https',
-                        host: 'api.example.test',
-                        path: '/v1/heartbeat',
-                        query: '',
-                        status: 200,
-                        contentType: 'application/json',
-                        requestHeaders: { host: 'api.example.test' },
-                        responseHeaders: { 'content-type': 'application/json' },
-                        responseBody: {
-                          encoding: 'utf8',
-                          content: JSON.stringify({ status: 'ok', simulated: true, tick: i + 1 }),
-                          byteLength: 42,
-                          truncated: false
-                        },
-                        client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
-                        timing: { startedAt: now + i * 25, waitingMs: 18, downloadingMs: 6, totalMs: 24 },
-                        archived: false,
-                        mutations: []
-                      }));
-                      return [...heartbeatBatch.reverse(), ...prev];
-                    });
-                  } else {
-                    await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {
-                      await client.simulateTraffic(1, wt);
-                    });
-                  }
-                } finally {
-                  setSimulating(false);
-                }
-              }}
+              onClick={() => void handleSimulateTraffic()}
               title={t.simulateTraffic}
               className="max-sm:px-2"
             >
@@ -875,6 +1106,28 @@ export function App() {
             <Button size="sm" variant="outline" onClick={() => void handleCopyViewLink()} className="max-sm:px-2">
               {copiedLink ? <CheckIcon data-icon="inline-start" /> : <Link2Icon data-icon="inline-start" />}
               <span className="max-md:hidden">{copiedLink ? t.copiedLink : t.copyLink}</span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant={vimMode ? 'default' : 'outline'}
+              aria-pressed={vimMode}
+              data-testid="global-vim-toggle-btn"
+              title={t.vimGlobalHint}
+              onClick={() => {
+                setVimMode((v) => {
+                  const next = !v;
+                  if (!next) {
+                    setGlobalVimCmdOpen(false);
+                    setGlobalVimNotice(null);
+                  }
+                  return next;
+                });
+              }}
+              className="max-sm:px-2"
+            >
+              <TerminalIcon data-icon="inline-start" />
+              <span className="max-md:hidden">{t.bodyVimMode}</span>
             </Button>
 
             <Button
@@ -1305,6 +1558,8 @@ export function App() {
               {...(selectedRecord ? { record: selectedRecord } : {})}
               {...(selectedFrameId ? { selectedFrameId } : {})}
               onSelectFrame={setSelectedFrameId}
+              vimMode={vimMode}
+              onToggleVimMode={() => setVimMode((v) => !v)}
               messages={t}
               onOpenMockEditor={(mockId) => handleOpenMockDialog(mockId ?? null)}
               onSaveDirectMock={async (rec, { body, status }) => {
@@ -1447,6 +1702,57 @@ export function App() {
           )}
         </div>
 
+        {/* Global Vim Mode Status & Command Line Bar (Esc, /, : commands across entire App) */}
+        {(vimMode || globalVimCmdOpen) && (
+          <div
+            data-testid="global-vim-bar"
+            className="flex shrink-0 items-center justify-between gap-3 border-t bg-sidebar px-3 py-1 font-mono text-xs"
+          >
+            {globalVimCmdOpen ? (
+              <form
+                className="flex flex-1 items-center gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  executeGlobalVimCommand(globalVimCmdText);
+                }}
+              >
+                <span className="font-bold text-primary">:</span>
+                <input
+                  autoFocus
+                  data-testid="global-vim-command-input"
+                  value={globalVimCmdText}
+                  onChange={(e) => setGlobalVimCmdText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setGlobalVimCmdOpen(false);
+                      setGlobalVimCmdText('');
+                    }
+                  }}
+                  placeholder={t.vimCommandPlaceholder}
+                  className="flex-1 bg-transparent text-foreground outline-none"
+                />
+              </form>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span data-testid="global-vim-mode-badge" className="shrink-0 font-semibold text-primary">
+                  -- NORMAL --
+                </span>
+                {globalVimNotice ? (
+                  <span data-testid="global-vim-notice" className="truncate text-foreground">
+                    {globalVimNotice}
+                  </span>
+                ) : (
+                  <span className="truncate text-[11px] text-muted-foreground max-sm:hidden">
+                    {t.vimGlobalHint}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Thumb-Friendly Bottom Tab Bar on Narrow Phones (< 768px) */}
         <nav
           aria-label="Mobile navigation"
@@ -1487,6 +1793,8 @@ export function App() {
           open={mockDialogOpen}
           onOpenChange={setMockDialogOpen}
           editingMockId={editingMockId}
+          vimMode={vimMode}
+          onToggleVimMode={() => setVimMode((v) => !v)}
           mocks={mocks}
           messages={t}
           onCreateMock={async (payload) => {
@@ -1782,5 +2090,6 @@ export function App() {
         />
       </div>
     </TooltipProvider>
+    </VimProvider>
   );
 }
