@@ -4,8 +4,16 @@
   "repoUrl": "https://github.com/yongjhih/proxybro",
   "baseUrl": "/proxybro/covpages/",
   "defaultBranch": "main",
-  "generatedAt": "2026-12-23T05:34:48.234Z",
+  "generatedAt": "2026-12-23T05:38:17.975Z",
   "currentCommit": {
+    "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+    "shortSha": "f52e8be",
+    "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+    "author": "Yongjhih Chen",
+    "date": "2026-12-23T05:36:51.000Z",
+    "branch": "main"
+  },
+  "previousCommit": {
     "sha": "93bf0127d1bc7191ac88b3991e93a3b68c336979",
     "shortSha": "93bf012",
     "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
@@ -13,18 +21,10 @@
     "date": "2026-12-23T05:27:48.000Z",
     "branch": "main"
   },
-  "previousCommit": {
-    "sha": "0000000000000000000000000000000000000000",
-    "shortSha": "0000000",
-    "message": "Initial commit",
-    "author": "developer",
-    "date": "2026-12-23T05:27:33.092Z",
-    "branch": "main"
-  },
   "delta": {
-    "linesPct": -0.69,
-    "functionsPct": 0.69,
-    "branchesPct": -0.42
+    "linesPct": 0,
+    "functionsPct": 0,
+    "branchesPct": 0
   },
   "summary": {
     "lines": {
@@ -17666,11 +17666,1005 @@
           }
         }
       }
+    },
+    {
+      "commit": {
+        "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+        "shortSha": "f52e8be",
+        "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+        "author": "Yongjhih Chen",
+        "date": "2026-12-23T05:36:51.000Z",
+        "branch": "main"
+      },
+      "summary": {
+        "lines": {
+          "total": 2579,
+          "covered": 1446,
+          "skipped": 1133,
+          "pct": 56.07
+        },
+        "functions": {
+          "total": 362,
+          "covered": 202,
+          "skipped": 160,
+          "pct": 55.8
+        },
+        "branches": {
+          "total": 2531,
+          "covered": 1042,
+          "skipped": 1489,
+          "pct": 41.17
+        }
+      },
+      "folderSummaries": {
+        "": {
+          "lines": {
+            "total": 2579,
+            "covered": 1446,
+            "skipped": 1133,
+            "pct": 56.07
+          },
+          "functions": {
+            "total": 362,
+            "covered": 202,
+            "skipped": 160,
+            "pct": 55.8
+          },
+          "branches": {
+            "total": 2531,
+            "covered": 1042,
+            "skipped": 1489,
+            "pct": 41.17
+          }
+        },
+        "packages": {
+          "lines": {
+            "total": 2579,
+            "covered": 1446,
+            "skipped": 1133,
+            "pct": 56.07
+          },
+          "functions": {
+            "total": 362,
+            "covered": 202,
+            "skipped": 160,
+            "pct": 55.8
+          },
+          "branches": {
+            "total": 2531,
+            "covered": 1042,
+            "skipped": 1489,
+            "pct": 41.17
+          }
+        },
+        "packages/cli": {
+          "lines": {
+            "total": 201,
+            "covered": 81,
+            "skipped": 120,
+            "pct": 40.3
+          },
+          "functions": {
+            "total": 15,
+            "covered": 7,
+            "skipped": 8,
+            "pct": 46.67
+          },
+          "branches": {
+            "total": 202,
+            "covered": 62,
+            "skipped": 140,
+            "pct": 30.69
+          }
+        },
+        "packages/cli/src": {
+          "lines": {
+            "total": 201,
+            "covered": 81,
+            "skipped": 120,
+            "pct": 40.3
+          },
+          "functions": {
+            "total": 15,
+            "covered": 7,
+            "skipped": 8,
+            "pct": 46.67
+          },
+          "branches": {
+            "total": 202,
+            "covered": 62,
+            "skipped": 140,
+            "pct": 30.69
+          }
+        },
+        "packages/client": {
+          "lines": {
+            "total": 93,
+            "covered": 0,
+            "skipped": 93,
+            "pct": 0
+          },
+          "functions": {
+            "total": 48,
+            "covered": 0,
+            "skipped": 48,
+            "pct": 0
+          },
+          "branches": {
+            "total": 76,
+            "covered": 0,
+            "skipped": 76,
+            "pct": 0
+          }
+        },
+        "packages/client/src": {
+          "lines": {
+            "total": 93,
+            "covered": 0,
+            "skipped": 93,
+            "pct": 0
+          },
+          "functions": {
+            "total": 48,
+            "covered": 0,
+            "skipped": 48,
+            "pct": 0
+          },
+          "branches": {
+            "total": 76,
+            "covered": 0,
+            "skipped": 76,
+            "pct": 0
+          }
+        },
+        "packages/core": {
+          "lines": {
+            "total": 455,
+            "covered": 361,
+            "skipped": 94,
+            "pct": 79.34
+          },
+          "functions": {
+            "total": 63,
+            "covered": 56,
+            "skipped": 7,
+            "pct": 88.89
+          },
+          "branches": {
+            "total": 619,
+            "covered": 314,
+            "skipped": 305,
+            "pct": 50.73
+          }
+        },
+        "packages/core/src": {
+          "lines": {
+            "total": 455,
+            "covered": 361,
+            "skipped": 94,
+            "pct": 79.34
+          },
+          "functions": {
+            "total": 63,
+            "covered": 56,
+            "skipped": 7,
+            "pct": 88.89
+          },
+          "branches": {
+            "total": 619,
+            "covered": 314,
+            "skipped": 305,
+            "pct": 50.73
+          }
+        },
+        "packages/devices": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/devices/src": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/proxy": {
+          "lines": {
+            "total": 669,
+            "covered": 368,
+            "skipped": 301,
+            "pct": 55.01
+          },
+          "functions": {
+            "total": 76,
+            "covered": 50,
+            "skipped": 26,
+            "pct": 65.79
+          },
+          "branches": {
+            "total": 579,
+            "covered": 222,
+            "skipped": 357,
+            "pct": 38.34
+          }
+        },
+        "packages/proxy/src": {
+          "lines": {
+            "total": 669,
+            "covered": 368,
+            "skipped": 301,
+            "pct": 55.01
+          },
+          "functions": {
+            "total": 76,
+            "covered": 50,
+            "skipped": 26,
+            "pct": 65.79
+          },
+          "branches": {
+            "total": 579,
+            "covered": 222,
+            "skipped": 357,
+            "pct": 38.34
+          }
+        },
+        "packages/server": {
+          "lines": {
+            "total": 1033,
+            "covered": 618,
+            "skipped": 415,
+            "pct": 59.83
+          },
+          "functions": {
+            "total": 138,
+            "covered": 85,
+            "skipped": 53,
+            "pct": 61.59
+          },
+          "branches": {
+            "total": 960,
+            "covered": 436,
+            "skipped": 524,
+            "pct": 45.42
+          }
+        },
+        "packages/server/src": {
+          "lines": {
+            "total": 1033,
+            "covered": 618,
+            "skipped": 415,
+            "pct": 59.83
+          },
+          "functions": {
+            "total": 138,
+            "covered": 85,
+            "skipped": 53,
+            "pct": 61.59
+          },
+          "branches": {
+            "total": 960,
+            "covered": 436,
+            "skipped": 524,
+            "pct": 45.42
+          }
+        },
+        "packages/web": {
+          "lines": {
+            "total": 97,
+            "covered": 1,
+            "skipped": 96,
+            "pct": 1.03
+          },
+          "functions": {
+            "total": 15,
+            "covered": 0,
+            "skipped": 15,
+            "pct": 0
+          },
+          "branches": {
+            "total": 76,
+            "covered": 0,
+            "skipped": 76,
+            "pct": 0
+          }
+        },
+        "packages/web/src": {
+          "lines": {
+            "total": 97,
+            "covered": 1,
+            "skipped": 96,
+            "pct": 1.03
+          },
+          "functions": {
+            "total": 15,
+            "covered": 0,
+            "skipped": 15,
+            "pct": 0
+          },
+          "branches": {
+            "total": 76,
+            "covered": 0,
+            "skipped": 76,
+            "pct": 0
+          }
+        },
+        "packages/web/src/hooks": {
+          "lines": {
+            "total": 25,
+            "covered": 0,
+            "skipped": 25,
+            "pct": 0
+          },
+          "functions": {
+            "total": 6,
+            "covered": 0,
+            "skipped": 6,
+            "pct": 0
+          },
+          "branches": {
+            "total": 18,
+            "covered": 0,
+            "skipped": 18,
+            "pct": 0
+          }
+        },
+        "packages/web/src/i18n": {
+          "lines": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib": {
+          "lines": {
+            "total": 71,
+            "covered": 0,
+            "skipped": 71,
+            "pct": 0
+          },
+          "functions": {
+            "total": 9,
+            "covered": 0,
+            "skipped": 9,
+            "pct": 0
+          },
+          "branches": {
+            "total": 58,
+            "covered": 0,
+            "skipped": 58,
+            "pct": 0
+          }
+        }
+      },
+      "fileSummaries": {
+        "packages/cli/src/index.ts": {
+          "lines": {
+            "total": 201,
+            "covered": 81,
+            "skipped": 120,
+            "pct": 40.3
+          },
+          "functions": {
+            "total": 15,
+            "covered": 7,
+            "skipped": 8,
+            "pct": 46.67
+          },
+          "branches": {
+            "total": 202,
+            "covered": 62,
+            "skipped": 140,
+            "pct": 30.69
+          }
+        },
+        "packages/client/src/index.ts": {
+          "lines": {
+            "total": 93,
+            "covered": 0,
+            "skipped": 93,
+            "pct": 0
+          },
+          "functions": {
+            "total": 48,
+            "covered": 0,
+            "skipped": 48,
+            "pct": 0
+          },
+          "branches": {
+            "total": 76,
+            "covered": 0,
+            "skipped": 76,
+            "pct": 0
+          }
+        },
+        "packages/core/src/decoders.ts": {
+          "lines": {
+            "total": 84,
+            "covered": 68,
+            "skipped": 16,
+            "pct": 80.95
+          },
+          "functions": {
+            "total": 7,
+            "covered": 5,
+            "skipped": 2,
+            "pct": 71.43
+          },
+          "branches": {
+            "total": 75,
+            "covered": 44,
+            "skipped": 31,
+            "pct": 58.67
+          }
+        },
+        "packages/core/src/filter.ts": {
+          "lines": {
+            "total": 94,
+            "covered": 71,
+            "skipped": 23,
+            "pct": 75.53
+          },
+          "functions": {
+            "total": 12,
+            "covered": 11,
+            "skipped": 1,
+            "pct": 91.67
+          },
+          "branches": {
+            "total": 148,
+            "covered": 84,
+            "skipped": 64,
+            "pct": 56.76
+          }
+        },
+        "packages/core/src/index.ts": {
+          "lines": {
+            "total": 8,
+            "covered": 8,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/core/src/pattern.ts": {
+          "lines": {
+            "total": 81,
+            "covered": 69,
+            "skipped": 12,
+            "pct": 85.19
+          },
+          "functions": {
+            "total": 7,
+            "covered": 6,
+            "skipped": 1,
+            "pct": 85.71
+          },
+          "branches": {
+            "total": 93,
+            "covered": 55,
+            "skipped": 38,
+            "pct": 59.14
+          }
+        },
+        "packages/core/src/recipes.ts": {
+          "lines": {
+            "total": 42,
+            "covered": 41,
+            "skipped": 1,
+            "pct": 97.62
+          },
+          "functions": {
+            "total": 18,
+            "covered": 17,
+            "skipped": 1,
+            "pct": 94.44
+          },
+          "branches": {
+            "total": 52,
+            "covered": 37,
+            "skipped": 15,
+            "pct": 71.15
+          }
+        },
+        "packages/core/src/secrets.ts": {
+          "lines": {
+            "total": 8,
+            "covered": 8,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 4,
+            "covered": 3,
+            "skipped": 1,
+            "pct": 75
+          }
+        },
+        "packages/core/src/types.ts": {
+          "lines": {
+            "total": 14,
+            "covered": 14,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 12,
+            "covered": 11,
+            "skipped": 1,
+            "pct": 91.67
+          }
+        },
+        "packages/core/src/validation.ts": {
+          "lines": {
+            "total": 89,
+            "covered": 50,
+            "skipped": 39,
+            "pct": 56.18
+          },
+          "functions": {
+            "total": 8,
+            "covered": 6,
+            "skipped": 2,
+            "pct": 75
+          },
+          "branches": {
+            "total": 174,
+            "covered": 52,
+            "skipped": 122,
+            "pct": 29.89
+          }
+        },
+        "packages/core/src/view-link.ts": {
+          "lines": {
+            "total": 35,
+            "covered": 32,
+            "skipped": 3,
+            "pct": 91.43
+          },
+          "functions": {
+            "total": 7,
+            "covered": 7,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 61,
+            "covered": 28,
+            "skipped": 33,
+            "pct": 45.9
+          }
+        },
+        "packages/devices/src/index.ts": {
+          "lines": {
+            "total": 31,
+            "covered": 17,
+            "skipped": 14,
+            "pct": 54.84
+          },
+          "functions": {
+            "total": 7,
+            "covered": 4,
+            "skipped": 3,
+            "pct": 57.14
+          },
+          "branches": {
+            "total": 19,
+            "covered": 8,
+            "skipped": 11,
+            "pct": 42.11
+          }
+        },
+        "packages/proxy/src/ca.ts": {
+          "lines": {
+            "total": 99,
+            "covered": 93,
+            "skipped": 6,
+            "pct": 93.94
+          },
+          "functions": {
+            "total": 18,
+            "covered": 18,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 27,
+            "covered": 16,
+            "skipped": 11,
+            "pct": 59.26
+          }
+        },
+        "packages/proxy/src/decode.ts": {
+          "lines": {
+            "total": 28,
+            "covered": 20,
+            "skipped": 8,
+            "pct": 71.43
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 39,
+            "covered": 22,
+            "skipped": 17,
+            "pct": 56.41
+          }
+        },
+        "packages/proxy/src/engine.ts": {
+          "lines": {
+            "total": 435,
+            "covered": 180,
+            "skipped": 255,
+            "pct": 41.38
+          },
+          "functions": {
+            "total": 46,
+            "covered": 21,
+            "skipped": 25,
+            "pct": 45.65
+          },
+          "branches": {
+            "total": 430,
+            "covered": 136,
+            "skipped": 294,
+            "pct": 31.63
+          }
+        },
+        "packages/proxy/src/index.ts": {
+          "lines": {
+            "total": 5,
+            "covered": 5,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/proxy/src/security.ts": {
+          "lines": {
+            "total": 37,
+            "covered": 25,
+            "skipped": 12,
+            "pct": 67.57
+          },
+          "functions": {
+            "total": 6,
+            "covered": 5,
+            "skipped": 1,
+            "pct": 83.33
+          },
+          "branches": {
+            "total": 48,
+            "covered": 28,
+            "skipped": 20,
+            "pct": 58.33
+          }
+        },
+        "packages/proxy/src/ws.ts": {
+          "lines": {
+            "total": 65,
+            "covered": 45,
+            "skipped": 20,
+            "pct": 69.23
+          },
+          "functions": {
+            "total": 3,
+            "covered": 3,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 35,
+            "covered": 20,
+            "skipped": 15,
+            "pct": 57.14
+          }
+        },
+        "packages/server/src/auth.ts": {
+          "lines": {
+            "total": 282,
+            "covered": 229,
+            "skipped": 53,
+            "pct": 81.21
+          },
+          "functions": {
+            "total": 39,
+            "covered": 28,
+            "skipped": 11,
+            "pct": 71.79
+          },
+          "branches": {
+            "total": 232,
+            "covered": 154,
+            "skipped": 78,
+            "pct": 66.38
+          }
+        },
+        "packages/server/src/index.ts": {
+          "lines": {
+            "total": 4,
+            "covered": 4,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/server/src/mcp.ts": {
+          "lines": {
+            "total": 104,
+            "covered": 29,
+            "skipped": 75,
+            "pct": 27.88
+          },
+          "functions": {
+            "total": 11,
+            "covered": 6,
+            "skipped": 5,
+            "pct": 54.55
+          },
+          "branches": {
+            "total": 148,
+            "covered": 27,
+            "skipped": 121,
+            "pct": 18.24
+          }
+        },
+        "packages/server/src/server.ts": {
+          "lines": {
+            "total": 496,
+            "covered": 281,
+            "skipped": 215,
+            "pct": 56.65
+          },
+          "functions": {
+            "total": 45,
+            "covered": 31,
+            "skipped": 14,
+            "pct": 68.89
+          },
+          "branches": {
+            "total": 523,
+            "covered": 231,
+            "skipped": 292,
+            "pct": 44.17
+          }
+        },
+        "packages/server/src/store.ts": {
+          "lines": {
+            "total": 147,
+            "covered": 75,
+            "skipped": 72,
+            "pct": 51.02
+          },
+          "functions": {
+            "total": 43,
+            "covered": 20,
+            "skipped": 23,
+            "pct": 46.51
+          },
+          "branches": {
+            "total": 57,
+            "covered": 24,
+            "skipped": 33,
+            "pct": 42.11
+          }
+        },
+        "packages/web/src/hooks/use-highlighted-code.ts": {
+          "lines": {
+            "total": 25,
+            "covered": 0,
+            "skipped": 25,
+            "pct": 0
+          },
+          "functions": {
+            "total": 6,
+            "covered": 0,
+            "skipped": 6,
+            "pct": 0
+          },
+          "branches": {
+            "total": 18,
+            "covered": 0,
+            "skipped": 18,
+            "pct": 0
+          }
+        },
+        "packages/web/src/i18n/messages.ts": {
+          "lines": {
+            "total": 1,
+            "covered": 1,
+            "skipped": 0,
+            "pct": 100
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/connection.ts": {
+          "lines": {
+            "total": 32,
+            "covered": 0,
+            "skipped": 32,
+            "pct": 0
+          },
+          "functions": {
+            "total": 3,
+            "covered": 0,
+            "skipped": 3,
+            "pct": 0
+          },
+          "branches": {
+            "total": 40,
+            "covered": 0,
+            "skipped": 40,
+            "pct": 0
+          }
+        },
+        "packages/web/src/lib/sampleData.ts": {
+          "lines": {
+            "total": 4,
+            "covered": 0,
+            "skipped": 4,
+            "pct": 0
+          },
+          "functions": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/utils.ts": {
+          "lines": {
+            "total": 1,
+            "covered": 0,
+            "skipped": 1,
+            "pct": 0
+          },
+          "functions": {
+            "total": 1,
+            "covered": 0,
+            "skipped": 1,
+            "pct": 0
+          },
+          "branches": {
+            "total": 0,
+            "covered": 0,
+            "skipped": 0,
+            "pct": 100
+          }
+        },
+        "packages/web/src/lib/webauthn.ts": {
+          "lines": {
+            "total": 34,
+            "covered": 0,
+            "skipped": 34,
+            "pct": 0
+          },
+          "functions": {
+            "total": 5,
+            "covered": 0,
+            "skipped": 5,
+            "pct": 0
+          },
+          "branches": {
+            "total": 18,
+            "covered": 0,
+            "skipped": 18,
+            "pct": 0
+          }
+        }
+      }
     }
   ],
   "refs": {
     "branches": {
-      "main": "93bf0127d1bc7191ac88b3991e93a3b68c336979"
+      "main": "f52e8be79b27707580b9161d97982eab1e9895ba"
     },
     "tags": {}
   },
@@ -17694,6 +18688,19 @@
         "shortSha": "93bf012",
         "date": "2026-12-23T05:27:48.000Z",
         "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+        "author": "Yongjhih Chen",
+        "branch": "main",
+        "linesPct": 56.07,
+        "functionsPct": 55.8,
+        "branchesPct": 41.17,
+        "linesCovered": 1446,
+        "linesTotal": 2579
+      },
+      {
+        "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+        "shortSha": "f52e8be",
+        "date": "2026-12-23T05:36:51.000Z",
+        "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
         "author": "Yongjhih Chen",
         "branch": "main",
         "linesPct": 56.07,
@@ -17730,6 +18737,19 @@
           "branchesPct": 41.17,
           "linesCovered": 1446,
           "linesTotal": 2579
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 56.07,
+          "functionsPct": 55.8,
+          "branchesPct": 41.17,
+          "linesCovered": 1446,
+          "linesTotal": 2579
         }
       ],
       "packages": [
@@ -17751,6 +18771,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 56.07,
+          "functionsPct": 55.8,
+          "branchesPct": 41.17,
+          "linesCovered": 1446,
+          "linesTotal": 2579
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 56.07,
@@ -17786,6 +18819,19 @@
           "branchesPct": 30.69,
           "linesCovered": 81,
           "linesTotal": 201
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 40.3,
+          "functionsPct": 46.67,
+          "branchesPct": 30.69,
+          "linesCovered": 81,
+          "linesTotal": 201
         }
       ],
       "packages/cli/src": [
@@ -17807,6 +18853,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 40.3,
+          "functionsPct": 46.67,
+          "branchesPct": 30.69,
+          "linesCovered": 81,
+          "linesTotal": 201
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 40.3,
@@ -17842,6 +18901,19 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 93
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 93
         }
       ],
       "packages/client/src": [
@@ -17863,6 +18935,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 93
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,
@@ -17898,6 +18983,19 @@
           "branchesPct": 50.73,
           "linesCovered": 361,
           "linesTotal": 455
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 79.34,
+          "functionsPct": 88.89,
+          "branchesPct": 50.73,
+          "linesCovered": 361,
+          "linesTotal": 455
         }
       ],
       "packages/core/src": [
@@ -17919,6 +19017,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 79.34,
+          "functionsPct": 88.89,
+          "branchesPct": 50.73,
+          "linesCovered": 361,
+          "linesTotal": 455
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 79.34,
@@ -17954,6 +19065,19 @@
           "branchesPct": 42.11,
           "linesCovered": 17,
           "linesTotal": 31
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
         }
       ],
       "packages/devices/src": [
@@ -17975,6 +19099,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 54.84,
@@ -18010,6 +19147,19 @@
           "branchesPct": 38.34,
           "linesCovered": 368,
           "linesTotal": 669
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 55.01,
+          "functionsPct": 65.79,
+          "branchesPct": 38.34,
+          "linesCovered": 368,
+          "linesTotal": 669
         }
       ],
       "packages/proxy/src": [
@@ -18031,6 +19181,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 55.01,
+          "functionsPct": 65.79,
+          "branchesPct": 38.34,
+          "linesCovered": 368,
+          "linesTotal": 669
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 55.01,
@@ -18066,6 +19229,19 @@
           "branchesPct": 45.42,
           "linesCovered": 618,
           "linesTotal": 1033
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 59.83,
+          "functionsPct": 61.59,
+          "branchesPct": 45.42,
+          "linesCovered": 618,
+          "linesTotal": 1033
         }
       ],
       "packages/server/src": [
@@ -18087,6 +19263,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 59.83,
+          "functionsPct": 61.59,
+          "branchesPct": 45.42,
+          "linesCovered": 618,
+          "linesTotal": 1033
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 59.83,
@@ -18122,6 +19311,19 @@
           "branchesPct": 0,
           "linesCovered": 1,
           "linesTotal": 97
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 1.03,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 1,
+          "linesTotal": 97
         }
       ],
       "packages/web/src": [
@@ -18143,6 +19345,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 1.03,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 1,
+          "linesTotal": 97
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 1.03,
@@ -18178,6 +19393,19 @@
           "branchesPct": 0,
           "linesCovered": 0,
           "linesTotal": 25
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 25
         }
       ],
       "packages/web/src/i18n": [
@@ -18206,6 +19434,19 @@
           "branchesPct": 100,
           "linesCovered": 1,
           "linesTotal": 1
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 1,
+          "linesTotal": 1
         }
       ],
       "packages/web/src/lib": [
@@ -18227,6 +19468,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 71
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,
@@ -18264,6 +19518,19 @@
           "branchesPct": 30.69,
           "linesCovered": 81,
           "linesTotal": 201
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 40.3,
+          "functionsPct": 46.67,
+          "branchesPct": 30.69,
+          "linesCovered": 81,
+          "linesTotal": 201
         }
       ],
       "packages/client/src/index.ts": [
@@ -18285,6 +19552,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 93
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,
@@ -18320,6 +19600,19 @@
           "branchesPct": 58.67,
           "linesCovered": 68,
           "linesTotal": 84
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 80.95,
+          "functionsPct": 71.43,
+          "branchesPct": 58.67,
+          "linesCovered": 68,
+          "linesTotal": 84
         }
       ],
       "packages/core/src/filter.ts": [
@@ -18341,6 +19634,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 75.53,
+          "functionsPct": 91.67,
+          "branchesPct": 56.76,
+          "linesCovered": 71,
+          "linesTotal": 94
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 75.53,
@@ -18376,6 +19682,19 @@
           "branchesPct": 100,
           "linesCovered": 8,
           "linesTotal": 8
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 8,
+          "linesTotal": 8
         }
       ],
       "packages/core/src/pattern.ts": [
@@ -18397,6 +19716,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 85.19,
+          "functionsPct": 85.71,
+          "branchesPct": 59.14,
+          "linesCovered": 69,
+          "linesTotal": 81
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 85.19,
@@ -18432,6 +19764,19 @@
           "branchesPct": 71.15,
           "linesCovered": 41,
           "linesTotal": 42
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 97.62,
+          "functionsPct": 94.44,
+          "branchesPct": 71.15,
+          "linesCovered": 41,
+          "linesTotal": 42
         }
       ],
       "packages/core/src/secrets.ts": [
@@ -18453,6 +19798,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 75,
+          "linesCovered": 8,
+          "linesTotal": 8
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 100,
@@ -18488,6 +19846,19 @@
           "branchesPct": 91.67,
           "linesCovered": 14,
           "linesTotal": 14
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 91.67,
+          "linesCovered": 14,
+          "linesTotal": 14
         }
       ],
       "packages/core/src/validation.ts": [
@@ -18509,6 +19880,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 56.18,
+          "functionsPct": 75,
+          "branchesPct": 29.89,
+          "linesCovered": 50,
+          "linesTotal": 89
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 56.18,
@@ -18544,6 +19928,19 @@
           "branchesPct": 45.9,
           "linesCovered": 32,
           "linesTotal": 35
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 91.43,
+          "functionsPct": 100,
+          "branchesPct": 45.9,
+          "linesCovered": 32,
+          "linesTotal": 35
         }
       ],
       "packages/devices/src/index.ts": [
@@ -18565,6 +19962,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 54.84,
+          "functionsPct": 57.14,
+          "branchesPct": 42.11,
+          "linesCovered": 17,
+          "linesTotal": 31
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 54.84,
@@ -18600,6 +20010,19 @@
           "branchesPct": 59.26,
           "linesCovered": 93,
           "linesTotal": 99
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 93.94,
+          "functionsPct": 100,
+          "branchesPct": 59.26,
+          "linesCovered": 93,
+          "linesTotal": 99
         }
       ],
       "packages/proxy/src/decode.ts": [
@@ -18621,6 +20044,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 71.43,
+          "functionsPct": 100,
+          "branchesPct": 56.41,
+          "linesCovered": 20,
+          "linesTotal": 28
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 71.43,
@@ -18656,6 +20092,19 @@
           "branchesPct": 31.63,
           "linesCovered": 180,
           "linesTotal": 435
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 41.38,
+          "functionsPct": 45.65,
+          "branchesPct": 31.63,
+          "linesCovered": 180,
+          "linesTotal": 435
         }
       ],
       "packages/proxy/src/index.ts": [
@@ -18677,6 +20126,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 5,
+          "linesTotal": 5
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 100,
@@ -18712,6 +20174,19 @@
           "branchesPct": 58.33,
           "linesCovered": 25,
           "linesTotal": 37
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 67.57,
+          "functionsPct": 83.33,
+          "branchesPct": 58.33,
+          "linesCovered": 25,
+          "linesTotal": 37
         }
       ],
       "packages/proxy/src/ws.ts": [
@@ -18733,6 +20208,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 69.23,
+          "functionsPct": 100,
+          "branchesPct": 57.14,
+          "linesCovered": 45,
+          "linesTotal": 65
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 69.23,
@@ -18768,6 +20256,19 @@
           "branchesPct": 66.38,
           "linesCovered": 229,
           "linesTotal": 282
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 81.21,
+          "functionsPct": 71.79,
+          "branchesPct": 66.38,
+          "linesCovered": 229,
+          "linesTotal": 282
         }
       ],
       "packages/server/src/index.ts": [
@@ -18789,6 +20290,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 4,
+          "linesTotal": 4
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 100,
@@ -18824,6 +20338,19 @@
           "branchesPct": 18.24,
           "linesCovered": 29,
           "linesTotal": 104
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 27.88,
+          "functionsPct": 54.55,
+          "branchesPct": 18.24,
+          "linesCovered": 29,
+          "linesTotal": 104
         }
       ],
       "packages/server/src/server.ts": [
@@ -18845,6 +20372,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 56.65,
+          "functionsPct": 68.89,
+          "branchesPct": 44.17,
+          "linesCovered": 281,
+          "linesTotal": 496
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 56.65,
@@ -18880,6 +20420,19 @@
           "branchesPct": 42.11,
           "linesCovered": 75,
           "linesTotal": 147
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 51.02,
+          "functionsPct": 46.51,
+          "branchesPct": 42.11,
+          "linesCovered": 75,
+          "linesTotal": 147
         }
       ],
       "packages/web/src/hooks/use-highlighted-code.ts": [
@@ -18901,6 +20454,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 25
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,
@@ -18936,6 +20502,19 @@
           "branchesPct": 100,
           "linesCovered": 1,
           "linesTotal": 1
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 100,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 1,
+          "linesTotal": 1
         }
       ],
       "packages/web/src/lib/connection.ts": [
@@ -18957,6 +20536,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 32
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,
@@ -18992,6 +20584,19 @@
           "branchesPct": 100,
           "linesCovered": 0,
           "linesTotal": 4
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 100,
+          "branchesPct": 100,
+          "linesCovered": 0,
+          "linesTotal": 4
         }
       ],
       "packages/web/src/lib/utils.ts": [
@@ -19020,6 +20625,19 @@
           "branchesPct": 100,
           "linesCovered": 0,
           "linesTotal": 1
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 100,
+          "linesCovered": 0,
+          "linesTotal": 1
         }
       ],
       "packages/web/src/lib/webauthn.ts": [
@@ -19041,6 +20659,19 @@
           "shortSha": "93bf012",
           "date": "2026-12-23T05:27:48.000Z",
           "message": "feat: initial proxybro v1 with MITM/WS/SSE proxy, mutual Passkey auth, AI Chat, 4-lang i18n, MCP Pages, and covpages",
+          "author": "Yongjhih Chen",
+          "branch": "main",
+          "linesPct": 0,
+          "functionsPct": 0,
+          "branchesPct": 0,
+          "linesCovered": 0,
+          "linesTotal": 34
+        },
+        {
+          "sha": "f52e8be79b27707580b9161d97982eab1e9895ba",
+          "shortSha": "f52e8be",
+          "date": "2026-12-23T05:36:51.000Z",
+          "message": "ci: add GitHub Actions workflow to deploy docs, hosted App, MCP Pages, and covpages to GitHub Pages",
           "author": "Yongjhih Chen",
           "branch": "main",
           "linesPct": 0,

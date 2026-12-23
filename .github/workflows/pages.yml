@@ -39,7 +39,7 @@ jobs:
         run: npm run test:coverage
 
       - name: Refresh covpages into docs/covpages
-        run: npm run covpages || true
+        run: npm run covpages
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
