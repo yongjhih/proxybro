@@ -270,7 +270,8 @@ export function App() {
   const globalVimPendingRef = useRef('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'appearance' | 'settings'>('headers');
+  const [drawerMode, setDrawerMode] = useState<'settings' | 'rules'>('settings');
+  const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'appearance' | 'settings'>('settings');
   const [mockDialogOpen, setMockDialogOpen] = useState(false);
   const [editingMockId, setEditingMockId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -1299,6 +1300,12 @@ export function App() {
           return;
         case 'settings':
         case 'set':
+          setDrawerMode('settings');
+          setDrawerTab('settings');
+          setDrawerOpen(true);
+          return;
+        case 'rules':
+          setDrawerMode('rules');
           setDrawerTab('headers');
           setDrawerOpen(true);
           return;
@@ -1605,6 +1612,7 @@ export function App() {
               data-testid="connection-status-btn"
               title={connected ? t.multiServersTitle : t.browseModeHint}
               onClick={() => {
+                setDrawerMode('settings');
                 setDrawerTab('settings');
                 setDrawerOpen(true);
               }}
@@ -1774,8 +1782,10 @@ export function App() {
             <Button
               size="sm"
               variant="default"
+              data-testid="topbar-settings-btn"
               onClick={() => {
-                setDrawerTab('headers');
+                setDrawerMode('settings');
+                setDrawerTab('settings');
                 setDrawerOpen(true);
               }}
               className="max-sm:px-2"
@@ -2196,7 +2206,9 @@ export function App() {
               )}
               <button
                 type="button"
+                data-testid="sidebar-headers-btn"
                 onClick={() => {
+                  setDrawerMode('rules');
                   setDrawerTab('headers');
                   setDrawerOpen(true);
                 }}
@@ -2209,7 +2221,9 @@ export function App() {
               </button>
               <button
                 type="button"
+                data-testid="sidebar-streams-btn"
                 onClick={() => {
+                  setDrawerMode('rules');
                   setDrawerTab('streams');
                   setDrawerOpen(true);
                 }}
@@ -2680,10 +2694,11 @@ export function App() {
           }}
         />
 
-        {/* Rules, Security & Settings Modal (Headers, Streams, Security, Connection — no Mocks mixed in) */}
+        {/* Separated Settings Modal (Connection / Appearance / Security) OR Sidebar Rules Modal (Headers / Streams) */}
         <RuleDrawer
           open={drawerOpen}
           onOpenChange={setDrawerOpen}
+          mode={drawerMode}
           initialTab={drawerTab}
           headers={headerRules}
           streamRules={streamRules}

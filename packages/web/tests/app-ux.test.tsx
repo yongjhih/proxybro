@@ -209,8 +209,8 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.change(throttleSelect, { target: { value: 'offline' } });
     expect(throttleSelect.value).toBe('offline');
 
-    // Open Rules & Settings -> Connection tab -> apply custom slow profile
-    fireEvent.click(screen.getByRole('button', { name: /Rules & Settings/i }));
+    // Open Settings -> Connection tab -> apply custom slow profile
+    fireEvent.click(screen.getByTestId('topbar-settings-btn'));
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply custom profile' }));
 
@@ -638,9 +638,12 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.pointerUp(window);
     expect(screen.getByTestId('workspace-sidebar').style.width).toBe('280px');
 
-    // 3. Appearance & Layout tab: Theme Preset (macOS Studio), Syntax Highlight (Monokai), Stream/REST Group Keys
-    fireEvent.click(screen.getByRole('button', { name: /Rules & Settings/i }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Appearance & Layout' }));
+    // 3. Appearance & Layout tab inside pure Settings dialog (no Header/Stream rule tabs mixed in!)
+    fireEvent.click(screen.getByTestId('topbar-settings-btn'));
+    const settingsDlg = screen.getByTestId('settings-dialog');
+    expect(within(settingsDlg).queryByRole('tab', { name: 'Headers' })).toBeNull();
+    expect(within(settingsDlg).queryByRole('tab', { name: 'Streams' })).toBeNull();
+    fireEvent.click(within(settingsDlg).getByRole('tab', { name: 'Appearance & Layout' }));
 
     fireEvent.change(screen.getByTestId('theme-preset-select'), { target: { value: 'macos-studio' } });
     fireEvent.change(screen.getByTestId('syntax-theme-select'), { target: { value: 'monokai' } });
@@ -653,12 +656,22 @@ describe('@proxybro/web full UX interactions', () => {
     expect(getTrafficRows()).toHaveLength(6);
 
     // Switch Stream Event Group Key to `json_fields` with `symbol` -> groups the 2 BTC ticks back together (5 rows)!
-    fireEvent.click(screen.getByRole('button', { name: /Rules & Settings/i }));
+    fireEvent.click(screen.getByTestId('topbar-settings-btn'));
     fireEvent.click(screen.getByRole('tab', { name: 'Appearance & Layout' }));
     fireEvent.change(screen.getByTestId('stream-group-mode-select'), { target: { value: 'json_fields' } });
     fireEvent.change(screen.getByTestId('stream-group-fields-input'), { target: { value: 'symbol' } });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(getTrafficRows()).toHaveLength(5);
+
+    // Sidebar Header Rules opens pure Rules dialog (only Headers & Streams, no Settings/Security/Appearance tabs!)
+    fireEvent.click(screen.getByTestId('sidebar-headers-btn'));
+    const rulesDlg = screen.getByTestId('rules-dialog');
+    expect(within(rulesDlg).getByRole('tab', { name: 'Headers' })).toBeTruthy();
+    expect(within(rulesDlg).getByRole('tab', { name: 'Streams' })).toBeTruthy();
+    expect(within(rulesDlg).queryByRole('tab', { name: 'Connection' })).toBeNull();
+    expect(within(rulesDlg).queryByRole('tab', { name: 'Appearance & Layout' })).toBeNull();
+    expect(within(rulesDlg).queryByRole('tab', { name: 'Security & Passkey' })).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     // Unmount and remount -> themePreset, syntaxTheme, inspectorPosition, sidebarWidth, and streamGroupKeyMode persist!
     first.unmount();
@@ -1036,7 +1049,7 @@ describe('@proxybro/web full UX interactions', () => {
     );
 
     // Settings -> Connection tab shows direct `mcp add` commands pointing at the active auto-hopped port (8889)
-    fireEvent.click(screen.getByRole('button', { name: 'Rules & Settings' }));
+    fireEvent.click(screen.getByTestId('topbar-settings-btn'));
     const connTab = await screen.findByRole('tab', { name: 'Connection' });
     fireEvent.click(connTab);
     const mcpSection = await screen.findByTestId('mcp-connect-section');

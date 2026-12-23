@@ -50,6 +50,7 @@ export interface ProxyServerEndpoint {
 interface RuleDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly mode?: 'settings' | 'rules';
   readonly initialTab?: 'headers' | 'streams' | 'security' | 'appearance' | 'settings';
   readonly headers: readonly HeaderRule[];
   readonly streamRules: readonly StreamRule[];
@@ -109,7 +110,8 @@ function buildScope(clientsCsv: string) {
 export function RuleDrawer({
   open,
   onOpenChange,
-  initialTab = 'headers',
+  mode = 'settings',
+  initialTab = 'settings',
   headers,
   streamRules,
   settings,
@@ -214,12 +216,19 @@ export function RuleDrawer({
     }
   };
 
+  const isRulesMode = mode === 'rules';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        data-testid={isRulesMode ? 'rules-dialog' : 'settings-dialog'}
+        className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
-          <DialogTitle>{messages.dialogRulesTitle}</DialogTitle>
-          <DialogDescription>{messages.dialogRulesDesc}</DialogDescription>
+          <DialogTitle>{isRulesMode ? messages.dialogRulesTitle : messages.dialogSettingsTitle}</DialogTitle>
+          <DialogDescription>
+            {isRulesMode ? messages.dialogRulesDesc : messages.dialogSettingsDesc}
+          </DialogDescription>
         </DialogHeader>
 
         {errorMsg && (
@@ -231,11 +240,18 @@ export function RuleDrawer({
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-3">
           <TabsList className="flex-wrap">
-            <TabsTrigger value="headers">{messages.tabHeaderRules}</TabsTrigger>
-            <TabsTrigger value="streams">{messages.tabStreamRules}</TabsTrigger>
-            <TabsTrigger value="security">{messages.tabSecurity}</TabsTrigger>
-            <TabsTrigger value="appearance">{messages.tabAppearance}</TabsTrigger>
-            <TabsTrigger value="settings">{messages.tabSettings}</TabsTrigger>
+            {isRulesMode ? (
+              <>
+                <TabsTrigger value="headers">{messages.tabHeaderRules}</TabsTrigger>
+                <TabsTrigger value="streams">{messages.tabStreamRules}</TabsTrigger>
+              </>
+            ) : (
+              <>
+                <TabsTrigger value="settings">{messages.tabSettings}</TabsTrigger>
+                <TabsTrigger value="appearance">{messages.tabAppearance}</TabsTrigger>
+                <TabsTrigger value="security">{messages.tabSecurity}</TabsTrigger>
+              </>
+            )}
           </TabsList>
 
           <TabsContent value="headers" className="flex flex-col gap-3">
