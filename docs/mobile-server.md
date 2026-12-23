@@ -31,7 +31,7 @@ flowchart TB
       API["Local HTTP Multiplexer (:8888)<br/>/api/* · /api/events · /mcp · /app/mcp · /ca"]
     end
 
-    WEB["Reused proxybro Web App<br/>(packages/web/dist in WebView or Safari/Chrome)"]
+    WEB["Reused @proxybro/ui + @proxybro/client<br/>(Bundled @proxybro/web in WebView + HostBridge)"]
   end
 
   UPSTREAM["Real Upstream Servers<br/>(Direct Socket Excluded from VPN)"]
@@ -46,11 +46,38 @@ flowchart TB
   REMOTE -.->|"LAN + Passkey / API Key"| API
 ```
 
-### Key Architectural Principle: Reuse Everything Above `:8888`
+### Key Architectural Principle: Reuse `@proxybro/ui` + `@proxybro/client` Above `:8888`
 
-Because `packages/web` is already a pure browser client (responsive phone single-pane UI, Surface Duo support, 4-language i18n, ReJSON, Vim Mode, Perfetto timeline tracks, AI Chat, Mutual Passkey):
+Yes — both the **UI** and **client** layers should directly reuse the existing Web App stack rather than rewriting Traffic Table, Perfetto Timeline, ReJSON, Vim Mode, Shiki highlighting, Mock editors, AI Chat, and 4-language i18n separately in Kotlin Compose and SwiftUI.
 
-- **Zero duplicated frontend**: The mobile app bundles `packages/web/dist` and renders it inside an in-app WebView (or opens `http://localhost:8888/` in mobile Safari/Chrome).
+To support **Web (Local / GitHub Pages)**, **Desktop**, and **Mobile WebView (Android / iOS)** cleanly without coupling UI components to browser-only globals, `packages/web` should be split into three clean layers:
+
+```mermaid
+flowchart TD
+  core["@proxybro/core<br/>(types, filters, ReJSON/Proto decoders, recipes, i18n types)"]
+  client["@proxybro/client<br/>(HTTP/SSE client, port hopping, multi-server,<br/>Passkey/WebAuthn session, offline browse store)"]
+  ui["@proxybro/ui<br/>(TrafficTable, Timeline, Inspector, BodyEditor,<br/>Vim, Shiki, Mock/Rule/AI panes, 4-lang i18n,<br/>injectable HostBridge)"]
+  web["@proxybro/web<br/>(thin Vite app shell: Local :8888 & GH Pages)"]
+  mobile["Mobile WebView Shell<br/>(Android WebView / iOS WKWebView + Native HostBridge)"]
+
+  client --> core
+  ui --> core
+  ui --> client
+  web --> ui
+  web --> client
+  mobile --> ui
+  mobile --> client
+```
+
+| Layer | Responsibility | Shared Across |
+|---|---|---|
+| **`@proxybro/client`** | Typed HTTP/SSE SDK (`ProxybroClient`) **plus** connection bootstrap, loopback port hopping, multi-server switcher, Passkey/WebAuthn handshake helpers, and offline sample/browse adapter (zero React dependency) | Web App, Mobile WebView, CLI, E2E runners |
+| **`@proxybro/ui`** | Pure React UI kit (`TrafficTable`, `TimelineOverview`, `RecordInspector`, `BodyViewerEditor`, `MockDialog`, `RuleDrawer`, `AiChatPane`, `PasskeyDialogs`, `VimProvider`, Shiki highlighter, 4-language `i18n`, theme tokens) parameterized by an optional `HostBridge` interface | `@proxybro/web`, Mobile WebView app, future Desktop/Electron/Tauri shell |
+| **`@proxybro/web`** | Thin Vite entry shell wiring browser `location`/`history` + `HostBridge` (default web implementation) to `@proxybro/ui` and `@proxybro/client` | Local `http://127.0.0.1:8888/`, hosted `docs/app/` |
+| **Thin Native Mobile Shell** | Only OS-mandatory pieces: VPN toggle (`VpnService` / `NEPacketTunnelProvider`), Android Per-App picker, OS CA install trigger, foreground notification, and injecting `window.__PROXYBRO_HOST_BRIDGE__` into the WebView | `apps/android` (Kotlin) & `apps/ios` (Swift) |
+
+- **Zero duplicated frontend**: The mobile app bundles the built `@proxybro/ui` + `@proxybro/client` static bundle inside an in-app WebView (or lets users open `http://localhost:8888/` in mobile Safari/Chrome).
+- **Native capabilities via `HostBridge`**: When running inside Android/iOS WebView, `@proxybro/ui` detects the injected `HostBridge` to surface native actions (e.g., **Start/Stop VPN**, **Pick Target Apps**, **Install Root CA Profile**, **Share HAR/JSON**), while gracefully hiding them in a regular browser.
 - **Exact same wire contract**: The mobile server exposes the identical `/api/*`, `/api/events`, `/ca`, `/mcp`, and `/app/mcp` contract as `@proxybro/server`.
 - **Phone as an AI-debuggable host**: A developer's laptop or AI agent (`claude mcp add --transport http phone-proxy http://<phone-ip>:8888/mcp`) can connect to the phone's proxybro server protected by Mutual Passkey authentication.
 
@@ -157,8 +184,10 @@ To prevent drift between the Node.js desktop server (`@proxybro/server`) and the
 
 ## 7. Phased Rollout Plan
 
-1. **Phase 0 — Architecture & Shared Contract (This Document)**
-   - Define the on-device VPN + Rust core + reused Web App architecture and honest OS limits.
+1. **Phase 0 — Architecture & Web App Split (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)**
+   - Define the on-device VPN + Rust core + reused Web App architecture and honest OS limits (this document).
+   - Extract browser/session connection, loopback port hopping, WebAuthn/Passkey helpers, and offline sample helpers out of `packages/web/src/lib/` into `@proxybro/client`.
+   - Extract reusable React components, i18n catalogs, Vim mode, Shiki highlighter, and `HostBridge` contract out of `packages/web` into a dedicated `@proxybro/ui` package, keeping `@proxybro/web` as a thin Vite entry shell.
 2. **Phase 1 — `proxybro-mobile-core` (Rust Crate + Contract Tests)**
    - Implement HTTP/HTTPS MITM (`rustls` + `rcgen`), WS/SSE capture, Mock / `forwardTo` / Header / Throttle rules, bounded store, `/api/*`, `/api/events`, and Streamable HTTP `/mcp` + `/app/mcp`.
    - Verify parity using the existing `@proxybro/client` contract tests.

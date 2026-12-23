@@ -98,6 +98,16 @@ flowchart TD
   web --> client
 ```
 
+### Planned Package Split for Multi-Surface UI Reuse (`@proxybro/client` + `@proxybro/ui` + `@proxybro/web`)
+
+To cleanly reuse the proxybro frontend across Local Web (`:8888`), Hosted GitHub Pages (`docs/app/`), Desktop wrappers, and the upcoming Android/iOS Mobile Server WebView shells without duplicating UI or client logic, `packages/web` is scheduled to split into:
+
+- **`@proxybro/client`** *(expanded)*: Moves browser connection bootstrap (`connection.ts`), loopback port discovery, multi-server connection helpers, WebAuthn/Passkey helpers (`webauthn.ts`), and offline browse-mode fixtures out of `packages/web` into `@proxybro/client` (zero React dependency).
+- **`@proxybro/ui`** *(new 8th workspace package)*: Houses reusable React UI components (`TrafficTable`, `TimelineOverview`, `RecordInspector`, `BodyViewerEditor`, `MockDialog`, `RuleDrawer`, `AiChatPane`, `PasskeyDialogs`), `VimProvider`, Shiki highlighter, 4-language i18n (`zh-TW` / `en` / `ja` / `ko`), theme tokens, and an injectable `HostBridge` for native mobile/desktop hooks. Allowed internal imports: `@proxybro/core`, `@proxybro/client`.
+- **`@proxybro/web`** *(thin Vite shell)*: Wires browser routing (`location` / `history.state`), default web `HostBridge`, and Vite bundling around `@proxybro/ui` + `@proxybro/client`.
+
+See [docs/mobile-server.md](./mobile-server.md) for how Android/iOS WebView shells consume `@proxybro/ui` + `@proxybro/client`.
+
 ### Hard Boundary Rules (Tested on Every Commit)
 
 1. `@proxybro/core` must have **zero** runtime `dependencies` and zero `node:*` built-in imports so it runs cleanly in both browsers and Node.js.
@@ -258,6 +268,6 @@ Once this architecture and scaffold are approved, implementation proceeds in tes
 1. **Phase 1 — `@proxybro/core` + Boundary & Unit Tests**: Domain types, i18n locale negotiation (`zh-TW`/`en`/`ja`/`ko`), URL pattern matcher, query parser, no-silent-widening validators, body decoders (gzip/brotli/zstd/protobuf/base64), secret redactor, view-link codec, recipe formatters.
 2. **Phase 2 — `@proxybro/proxy`, `@proxybro/devices` & `~/.proxybro` Persistence**: First-run CA & dynamic leaf cert generation, HTTP/1.1 + HTTPS MITM proxy, client attribution, USB `adb reverse` & LAN device registry, localhost SSRF guard, mocks/forwards/header rules, throttling, upstream proxy, WebSocket/SSE capture + stream rules + close (`tcp_reset` / `ws_close`), resend.
 3. **Phase 3 — `@proxybro/server`, `@proxybro/client`, `@proxybro/cli`, MCP**: Unified `:8888` multiplexer, API key + passkey approval, `/mcp` & `/app/mcp`, full CLI commands, e2e integration tests.
-4. **Future — On-Device Mobile Server App (Android & iOS)**: See [docs/mobile-server.md](./mobile-server.md) for the local loopback VPN + shared Rust core (`libproxybro_mobile`) + reused Web App architecture.
 4. **Phase 4 — `@proxybro/web` (Impeccable + shadcn/ui + 4-language i18n)**: Complete Operate-mode App, 50k virtualized list, timeline scrubber, inline mock/rule editors, click-to-reveal secrets, `zh-TW`/`en`/`ja`/`ko` i18n, hosted mode (`#view=` / `#key=`), Impeccable `detect` & finish review + `DESIGN.md`.
 5. **Phase 5 — Docs Site, MCP Pages & Covpages**: Full 4-language docs site, live hosted App build, LCOV coverage publication to `docs/covpages/`, CI security scan verification.
+6. **Phase 6 — Web App Split (`@proxybro/client` + `@proxybro/ui` + thin `@proxybro/web`) & On-Device Mobile Server App (Android & iOS)**: Extract client session/connection helpers into `@proxybro/client` and reusable UI + `HostBridge` into `@proxybro/ui`, then pair with the shared Rust core (`libproxybro_mobile`) and local loopback VPN shells described in [docs/mobile-server.md](./mobile-server.md).
