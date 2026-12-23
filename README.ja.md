@@ -3,6 +3,7 @@
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 [![Coverage](https://yongjhih.github.io/proxybro/covpages/badge.svg)](https://yongjhih.github.io/proxybro/covpages/)
+[![Gitleaks](https://github.com/yongjhih/proxybro/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/yongjhih/proxybro/actions/workflows/gitleaks.yml)
 [![MCP Pages: Connect](https://img.shields.io/badge/MCP%20Pages-Connect-238636?logo=github&logoColor=white)](https://yongjhih.github.io/ai-proxy/dashboard#add-url=https%3A%2F%2Fyongjhih.github.io%2Fproxybro%2Fmcp.html)
 [![Devcontainer](https://img.shields.io/badge/devcontainer-ready-blue.svg)](.devcontainer/README.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#ライセンス)

@@ -24,6 +24,7 @@
     "test:boundaries": "vitest run tests/boundaries.test.ts",
     "test:coverage": "vitest run --coverage",
     "covpages": "node scripts/run-covpages.mjs",
+    "scan:gitleaks": "sh scripts/run-gitleaks.sh",
     "mcp:doctor": "ai-proxy doctor --dir docs",
     "dev:web": "npm --workspace=@proxybro/web run dev"
   },

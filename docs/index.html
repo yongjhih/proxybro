@@ -1256,6 +1256,14 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
           <p data-i18n="honestyBody">
             proxybro 預設僅監聽本機 127.0.0.1、阻擋遠端裝置透過代理存取本機服務、將託管版 #key= 嚴格保留於分頁記憶體（絕不寫入 localStorage / sessionStorage / IndexedDB / cookie），並以釘選主機 Passkey 與雙向 Passkey 保護遠端操作。但我們也誠實說明：在共用區域網路中，已核准的 IP 仍可能遭同網段惡意裝置偽造；且未來若啟用使用者 JavaScript 攔截外掛，其將以本機使用者權限執行而非安全沙盒。
           </p>
+          <div class="cta-row" style="margin-top: 0.85rem; align-items: center;">
+            <a href="https://github.com/yongjhih/proxybro/actions/workflows/gitleaks.yml" target="_blank" rel="noreferrer">
+              <img src="https://github.com/yongjhih/proxybro/actions/workflows/gitleaks.yml/badge.svg" alt="Gitleaks Secret Scan Status" height="20" />
+            </a>
+            <a href="covpages/">
+              <img src="covpages/badge.svg" alt="Test Coverage Badge" height="20" />
+            </a>
+          </div>
         </div>
       </div>
     </section>

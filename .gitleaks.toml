@@ -1,0 +1,16 @@
+title = "proxybro Gitleaks Secret Scanning Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Skip third-party dependencies and generated binary/coverage outputs only (no secret exceptions)."
+paths = [
+  '''^node_modules/''',
+  '''^coverage/''',
+  '''^release/''',
+  '''^docs/media/''',
+  '''^docs/covpages/''',
+  '''^docs/app/assets/''',
+  '''^package-lock\.json$'''
+]
