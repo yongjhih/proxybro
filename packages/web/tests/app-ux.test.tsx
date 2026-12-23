@@ -837,6 +837,204 @@ describe('@proxybro/web full UX interactions', () => {
     expect(mockAssertPasskey).toHaveBeenCalledTimes(1);
     expect(mockWriteCalls).toBe(3); // initial 403 + retry 200 + second write 200
   });
+
+  it('pauses and resumes traffic recording via toolbar toggle without breaking simulation', async () => {
+    render(<App />);
+    const toggleBtn = screen.getByTestId('toggle-recording-btn');
+    const simBtn = screen.getByTestId('simulate-traffic-btn');
+
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+    const initialCount = getTrafficRows().length;
+
+    // Pause recording -> simulating traffic should NOT add new traffic rows
+    fireEvent.click(toggleBtn);
+    await waitFor(() => {
+      expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    fireEvent.click(simBtn);
+    await waitFor(() => {
+      expect(getTrafficRows().length).toBe(initialCount);
+    });
+
+    // Resume recording -> simulating traffic records new rows again
+    fireEvent.click(toggleBtn);
+    await waitFor(() => {
+      expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    fireEvent.click(simBtn);
+    await waitFor(() => {
+      expect(getTrafficRows().length).toBeGreaterThan(initialCount);
+    });
+  });
+
+  it('lets user pick target clients interactively in MockDialog and refuses empty selected list', async () => {
+    render(<App />);
+
+    // Open the first mock item in MockDialog from sidebar
+    const mockItem = screen.getAllByTestId('sidebar-mock-item')[0]!;
+    const mockOpenBtn = within(mockItem).getAllByRole('button')[0]!;
+    fireEvent.click(mockOpenBtn);
+
+    const dialog = await screen.findByTestId('pure-mock-dialog');
+    expect(within(dialog).getByTestId('mock-client-scope-picker')).toBeTruthy();
+
+    // Switch to "Selected clients"
+    const selectedBtn = within(dialog).getByTestId('mock-scope-selected-btn');
+    fireEvent.click(selectedBtn);
+
+    // Deselect any currently selected client chip(s) to test "no silent widening" refusal
+    const chipsBefore = within(dialog).getAllByTestId('mock-client-chip');
+    expect(chipsBefore.length).toBeGreaterThan(0);
+    for (const chip of chipsBefore) {
+      if (chip.getAttribute('aria-pressed') === 'true') {
+        fireEvent.click(chip);
+      }
+    }
+
+    // Saving with 0 clients selected in Selected mode must be refused with validation error
+    const saveBtn = within(dialog).getByTestId('mock-dialog-save-btn');
+    fireEvent.click(saveBtn);
+    await waitFor(() => {
+      expect(within(dialog).getByText(/at least one client|至少需勾選一個來源/i)).toBeTruthy();
+    });
+
+    // Pick a known client chip + add a custom client ID -> save succeeds and updates sidebar badge to 2c
+    fireEvent.click(within(dialog).getAllByTestId('mock-client-chip')[0]!);
+    const customInput = within(dialog).getByTestId('mock-custom-client-input') as HTMLInputElement;
+    fireEvent.change(customInput, { target: { value: 'lan:192.168.1.99' } });
+    fireEvent.click(within(dialog).getByTestId('mock-custom-client-add-btn'));
+
+    expect(
+      within(dialog)
+        .getAllByTestId('mock-client-chip')
+        .filter((c) => c.getAttribute('aria-pressed') === 'true').length
+    ).toBe(2);
+
+    fireEvent.click(saveBtn);
+    await waitFor(() => {
+      const badge = screen.getAllByTestId('sidebar-mock-client-badge')[0];
+      expect(badge?.textContent).toBe('2c');
+    });
+  });
+
+  it('shows Add as New Mock button beside Update Mock only when match rule (method/path) changes', async () => {
+    render(<App />);
+    const initialMockCount = screen.getAllByTestId('sidebar-mock-item').length;
+
+    const mockItem = screen.getAllByTestId('sidebar-mock-item')[0]!;
+    fireEvent.click(within(mockItem).getAllByRole('button')[0]!);
+
+    const dialog = await screen.findByTestId('pure-mock-dialog');
+    // Unchanged match rule -> no duplicate Add as New button
+    expect(within(dialog).queryByTestId('mock-dialog-save-as-new-btn')).toBeNull();
+
+    // Change URL pattern -> Add as New button appears next to Update Mock
+    const patternInput = within(dialog).getByLabelText(/URL Pattern/i) as HTMLInputElement;
+    fireEvent.change(patternInput, { target: { value: 'https://api.example.test/v2/new-endpoint' } });
+
+    const saveAsNewBtn = await within(dialog).findByTestId('mock-dialog-save-as-new-btn');
+    fireEvent.click(saveAsNewBtn);
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('sidebar-mock-item').length).toBe(initialMockCount + 1);
+    });
+  });
+
+  it('auto-hops localhost client connection when default port 8888 is unavailable and server is on 8889', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      // Primary port 8888 fails (occupied by another app), fallback port 8889 responds as proxybro
+      if (url.startsWith('http://127.0.0.1:8889/api/health')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            version: '0.1.1',
+            host: '127.0.0.1',
+            port: 8889,
+            isLoopback: true,
+            authorized: true,
+            hostWriteAuthorized: true,
+            hasRegisteredDevices: false,
+            authMode: 'loopback',
+            security: {
+              requireRemoteAuth: true,
+              requireMutualPasskey: true,
+              requireWritePasskey: false,
+              requireLoopbackWritePasskey: false,
+              allowRemoteSecurityViaMutualPasskey: true,
+              writePasskeyGraceSeconds: 0,
+              sessionTtlMinutes: 60
+            },
+            recordCount: 0,
+            activeStreams: 0
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/records')) {
+        return new Response(JSON.stringify({ records: [], total: 0 }), { status: 200 });
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/mocks')) {
+        return new Response(JSON.stringify({ mocks: [] }), { status: 200 });
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/headers')) {
+        return new Response(JSON.stringify({ headers: [] }), { status: 200 });
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/streams/rules')) {
+        return new Response(JSON.stringify({ rules: [] }), { status: 200 });
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/settings')) {
+        return new Response(
+          JSON.stringify({
+            settings: {
+              mocksEnabled: true,
+              recordingEnabled: true,
+              activeNetworkProfileId: null,
+              networkProfiles: [],
+              upstreamProxies: [],
+              requirePasskeyApproval: true,
+              security: {
+                requireRemoteAuth: true,
+                requireMutualPasskey: true,
+                requireWritePasskey: false,
+                requireLoopbackWritePasskey: false,
+                allowRemoteSecurityViaMutualPasskey: true,
+                writePasskeyGraceSeconds: 0,
+                sessionTtlMinutes: 60
+              },
+              defaultLocale: 'en'
+            }
+          }),
+          { status: 200 }
+        );
+      }
+      if (
+        url.startsWith('http://127.0.0.1:8889/api/auth/sessions') ||
+        url.startsWith('http://127.0.0.1:8889/api/auth/pair/pending') ||
+        url.startsWith('http://127.0.0.1:8889/api/auth/security-change/pending')
+      ) {
+        return new Response(JSON.stringify({ sessions: [], pairings: [], changes: [] }), { status: 200 });
+      }
+      if (url.startsWith('http://127.0.0.1:8889/api/events')) {
+        return new Response('', { status: 200 });
+      }
+      throw new Error('ECONNREFUSED');
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    render(<App />);
+
+    await waitFor(() => {
+      const connBtn = screen.getByTestId('connection-status-btn');
+      expect(connBtn.textContent).toContain('Connected');
+    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      'http://127.0.0.1:8889/api/health',
+      expect.anything()
+    );
+  });
 });
 
 describe('PasskeyDialogs UX', () => {

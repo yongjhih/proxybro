@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_BIND_HOST,
   DEFAULT_PORT,
+  DEFAULT_PORT_FALLBACK_RANGE,
   type ClientScope,
   type RecipeName,
   type StreamCloseMode
@@ -42,6 +44,74 @@ export function createClientFromEnv(
     ...(baseUrl ? { baseUrl } : {}),
     ...(env.PROXYBRO_KEY ? { apiKey: env.PROXYBRO_KEY } : {})
   });
+}
+
+async function isLiveProxybroAt(baseUrl: string, apiKey?: string): Promise<boolean> {
+  try {
+    const c = new ProxybroClient({ baseUrl, ...(apiKey ? { apiKey } : {}) });
+    const h = await c.health();
+    return Boolean(h.ok && typeof h.port === 'number' && typeof h.recordCount === 'number');
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveClientFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  portOverride?: number,
+  dataDir = join(homedir(), '.proxybro')
+): Promise<ProxybroClient> {
+  // Explicit PROXYBRO_URL bypasses local port discovery
+  if (env.PROXYBRO_URL) {
+    return createClientFromEnv(env, portOverride);
+  }
+  const apiKey = env.PROXYBRO_KEY;
+  const startPort =
+    portOverride ?? (env.PROXYBRO_PORT ? Number(env.PROXYBRO_PORT) : DEFAULT_PORT);
+  const validStartPort =
+    Number.isInteger(startPort) && startPort >= 1 && startPort <= 65535 ? startPort : DEFAULT_PORT;
+
+  // 1. Try the requested/default localhost port first
+  const primaryUrl = `http://${DEFAULT_BIND_HOST}:${validStartPort}`;
+  if (await isLiveProxybroAt(primaryUrl, apiKey)) {
+    return new ProxybroClient({ baseUrl: primaryUrl, ...(apiKey ? { apiKey } : {}) });
+  }
+
+  // 2. If no explicit --port was forced, check ~/.proxybro/runtime.json written by auto-hopped server
+  if (!portOverride) {
+    try {
+      const runtimePath = join(dataDir, 'runtime.json');
+      if (existsSync(runtimePath)) {
+        const parsed = JSON.parse(readFileSync(runtimePath, 'utf8')) as { port?: number };
+        if (
+          typeof parsed.port === 'number' &&
+          Number.isInteger(parsed.port) &&
+          parsed.port >= 1 &&
+          parsed.port <= 65535 &&
+          parsed.port !== validStartPort
+        ) {
+          const rtUrl = `http://${DEFAULT_BIND_HOST}:${parsed.port}`;
+          if (await isLiveProxybroAt(rtUrl, apiKey)) {
+            return new ProxybroClient({ baseUrl: rtUrl, ...(apiKey ? { apiKey } : {}) });
+          }
+        }
+      }
+    } catch {
+      // ignore invalid runtime.json
+    }
+  }
+
+  // 3. Probe consecutive fallback ports (startPort + 1 .. startPort + DEFAULT_PORT_FALLBACK_RANGE - 1)
+  for (let offset = 1; offset < DEFAULT_PORT_FALLBACK_RANGE; offset++) {
+    const candidatePort = validStartPort + offset;
+    if (candidatePort > 65535) break;
+    const candidateUrl = `http://${DEFAULT_BIND_HOST}:${candidatePort}`;
+    if (await isLiveProxybroAt(candidateUrl, apiKey)) {
+      return new ProxybroClient({ baseUrl: candidateUrl, ...(apiKey ? { apiKey } : {}) });
+    }
+  }
+
+  return createClientFromEnv(env, portOverride);
 }
 
 export function openBrowserUrl(url: string): void {
@@ -83,8 +153,9 @@ export function formatHelp(dataDir = '~/.proxybro'): string {
     '  proxybro get <record-id> [--json]',
     '  proxybro archive [record-id] [--undo]         # archive current list (or one record)',
     '  proxybro delete --archived | <archived-id>    # delete archived records to free space',
+    '  proxybro pause | resume                       # pause or resume recording incoming traffic',
     '  proxybro resend <record-id> [--method M] [--url U] [--body B]',
-    '  proxybro mock list|add|delete ...',
+    '  proxybro mock list|add|delete|enable|disable ...',
     '  proxybro header list|add|delete ...',
     '  proxybro stream rules|add-rule|send|close ...',
     '  proxybro device list|approve ...',
@@ -171,8 +242,12 @@ export async function runCli(
         ? 'localhost'
         : started.host;
     const appUrl = `http://${displayHost}:${started.port}/`;
+    const hopNotice =
+      started.port !== port
+        ? `Notice: port ${port} was already in use; automatically switched to port ${started.port}.\n`
+        : '';
     io.stdout(
-      `proxybro listening on http://${started.host}:${started.port}\n` +
+      `${hopNotice}proxybro listening on http://${started.host}:${started.port}\n` +
         `  App & CA: ${appUrl} (direct CA: /ca)\n` +
         `  MCP:      http://${displayHost}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
         `  API Key:  ${server.apiKey}`
@@ -189,7 +264,8 @@ export async function runCli(
 
   const portFlag = flagOne(flags, 'port');
   const parsedPortFlag = portFlag ? Number(portFlag) : undefined;
-  const client = createClientFromEnv(io.env ?? process.env, parsedPortFlag);
+  const dataDirFlag = flagOne(flags, 'data-dir') ?? join(homedir(), '.proxybro');
+  const client = await resolveClientFromEnv(io.env ?? process.env, parsedPortFlag, dataDirFlag);
 
   try {
     if (cmd === 'status') {
@@ -286,6 +362,12 @@ export async function runCli(
         ...(body ? { body } : {})
       });
       io.stdout(asJson ? JSON.stringify(rec, null, 2) : `Resent -> ${rec.id} (${rec.status ?? 'ERR'})`);
+      return 0;
+    }
+
+    if (cmd === 'pause' || cmd === 'resume') {
+      const updated = await client.setRecordingEnabled(cmd === 'resume');
+      io.stdout(JSON.stringify({ recordingEnabled: updated.recordingEnabled !== false }, null, 2));
       return 0;
     }
 

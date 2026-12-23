@@ -90,6 +90,7 @@ export class ProxybroStore {
   private loadSettings(): ProxySettings {
     const defaults: ProxySettings = {
       mocksEnabled: true,
+      recordingEnabled: true,
       activeNetworkProfileId: null,
       networkProfiles: DEFAULT_NETWORK_PROFILES,
       upstreamProxies: [],
@@ -114,6 +115,7 @@ export class ProxybroStore {
         ...defaults,
         ...parsed,
         mocksEnabled: parsed.mocksEnabled !== false,
+        recordingEnabled: parsed.recordingEnabled !== false,
         networkProfiles: savedProfiles.length > 0 ? mergedProfiles : defaults.networkProfiles,
         upstreamProxies: parsed.upstreamProxies ?? [],
         failoverRelay: parsed.failoverRelay

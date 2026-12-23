@@ -581,6 +581,10 @@ export class ProxybroClient {
     return this.updateSettings({ mocksEnabled: enabled }, writeToken);
   }
 
+  async setRecordingEnabled(enabled: boolean, writeToken?: string): Promise<ProxySettings> {
+    return this.updateSettings({ recordingEnabled: enabled }, writeToken);
+  }
+
   simulateTraffic(rounds = 1, writeToken?: string): Promise<{ ok: true; sent: number; rounds: number; kinds: string[] }> {
     return this.request(
       '/api/sim/traffic',

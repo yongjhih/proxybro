@@ -55,6 +55,9 @@ proxybro resend <record-id> --header "x-debug: 1"
 # Bulk-archive current traffic list to refocus, and purge archived items to free space
 proxybro archive
 proxybro delete --archived
+# Pause or resume recording new traffic (forwarding & mocks stay active)
+proxybro pause
+proxybro resume
 ```
 
 ### 4. Mocks, Forward (`forwardTo`), and Request Headers

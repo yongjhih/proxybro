@@ -318,6 +318,18 @@ const ALL_TOOLS: readonly McpToolDef[] = [
     }
   },
   {
+    name: 'set_recording_enabled',
+    description: 'Pause or resume recording incoming traffic into the traffic list (proxy forwarding and mocks continue working while paused).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean' }
+      },
+      required: ['enabled']
+    }
+  },
+  {
     name: 'configure_failover_relay',
     description: 'Configure automatic failover relay to peer proxy servers when upstream requests fail (network error or 5xx).',
     readOnly: false,
@@ -667,6 +679,12 @@ export async function handleMcpRequest(
       const enabled = Boolean(args.enabled);
       const updated = ctx.store.updateSettings({ mocksEnabled: enabled });
       return { jsonrpc: '2.0', id, result: toolResult({ mocksEnabled: updated.mocksEnabled !== false }) };
+    }
+
+    if (name === 'set_recording_enabled') {
+      const enabled = Boolean(args.enabled);
+      const updated = ctx.store.updateSettings({ recordingEnabled: enabled });
+      return { jsonrpc: '2.0', id, result: toolResult({ recordingEnabled: updated.recordingEnabled !== false }) };
     }
 
     if (name === 'configure_failover_relay') {

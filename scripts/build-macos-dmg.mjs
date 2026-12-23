@@ -81,41 +81,67 @@ exec "$NODE_BIN" "$RES_DIR/app/packages/cli/dist/index.js" "$@"
 `;
 writeFileSync(join(BIN_DIR, 'proxybro'), cliWrapper, { mode: 0o755 });
 
-// 4. Create native macOS App Launcher executable
+// 4. Create native macOS App Launcher executable (supports automatic port hopping)
 const launcherScript = `#!/bin/sh
 set -eu
 CONTENTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 RES_DIR="$CONTENTS_DIR/Resources"
 LOG_DIR="$HOME/Library/Logs"
 DATA_DIR="$HOME/.proxybro"
+RUNTIME_JSON="$DATA_DIR/runtime.json"
 mkdir -p "$LOG_DIR" "$DATA_DIR"
 
 PORT="\${PROXYBRO_PORT:-8888}"
-HEALTH_URL="http://127.0.0.1:$PORT/api/health"
-APP_URL="http://localhost:$PORT/"
 
-# If proxybro is already running on this port, open the App immediately!
-if curl -fsS --max-time 1 "$HEALTH_URL" >/dev/null 2>&1; then
-  open "$APP_URL"
+is_proxybro_port() {
+  curl -fsS --max-time 1 "http://127.0.0.1:$1/api/health" 2>/dev/null | grep -q '"recordCount"'
+}
+
+read_runtime_port() {
+  if [ -f "$RUNTIME_JSON" ]; then
+    sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' "$RUNTIME_JSON" | head -n 1
+  fi
+}
+
+# 1. If proxybro is already running on the recorded runtime port or PORT..PORT+19, open it immediately!
+RT_PORT="$(read_runtime_port || true)"
+if [ -n "$RT_PORT" ] && is_proxybro_port "$RT_PORT"; then
+  open "http://localhost:$RT_PORT/"
   exit 0
 fi
 
-# Start proxybro daemon cleanly in the background and open the App once healthy
+OFFSET=0
+while [ "$OFFSET" -lt 20 ]; do
+  CAND=$((PORT + OFFSET))
+  if is_proxybro_port "$CAND"; then
+    open "http://localhost:$CAND/"
+    exit 0
+  fi
+  OFFSET=$((OFFSET + 1))
+done
+
+# 2. Start proxybro daemon cleanly in the background (auto-increments if PORT is busy)
+rm -f "$RUNTIME_JSON"
 nohup "$RES_DIR/bin/proxybro" start --port "$PORT" --no-open >>"$LOG_DIR/proxybro.log" 2>&1 &
 SERVER_PID=$!
 echo "$SERVER_PID" > "$DATA_DIR/proxybro.pid"
 
 i=0
 while [ "$i" -lt 40 ]; do
-  if curl -fsS --max-time 1 "$HEALTH_URL" >/dev/null 2>&1; then
-    open "$APP_URL"
+  ACTIVE_PORT="$(read_runtime_port || true)"
+  if [ -n "$ACTIVE_PORT" ] && is_proxybro_port "$ACTIVE_PORT"; then
+    open "http://localhost:$ACTIVE_PORT/"
+    exit 0
+  fi
+  if is_proxybro_port "$PORT"; then
+    open "http://localhost:$PORT/"
     exit 0
   fi
   sleep 0.25
   i=$((i + 1))
 done
 
-open "$APP_URL"
+open "http://localhost:$PORT/"
 exit 0
 `;
 writeFileSync(join(MACOS_DIR, 'proxybro-launcher'), launcherScript, { mode: 0o755 });

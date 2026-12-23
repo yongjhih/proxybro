@@ -1,5 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -195,6 +196,63 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       const purgeArch = await fetch(`${baseUrl}/api/records/archived`, { method: 'DELETE' });
       expect(purgeArch.status).toBe(200);
       expect(((await purgeArch.json()) as { deleted: number }).deleted).toBeGreaterThanOrEqual(8);
+
+      // 6d. Pausing traffic recording stops storing new records while keeping proxy/mocks functional
+      const sendProxiedGet = (targetUrl: string) =>
+        new Promise<{ status: number; body: string }>((resolve, reject) => {
+          const req = http.request(
+            {
+              hostname: '127.0.0.1',
+              port,
+              path: targetUrl,
+              method: 'GET',
+              headers: { host: 'demo.test' }
+            },
+            (res) => {
+              let body = '';
+              res.on('data', (c) => (body += c));
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+            }
+          );
+          req.on('error', reject);
+          req.end();
+        });
+
+      const pauseRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ recordingEnabled: false })
+      });
+      expect(pauseRes.status).toBe(200);
+      expect(((await pauseRes.json()) as { settings: { recordingEnabled: boolean } }).settings.recordingEnabled).toBe(false);
+
+      const pausedProxyRes = await sendProxiedGet('http://demo.test/items/1');
+      expect(pausedProxyRes.status).toBe(200);
+      expect(JSON.parse(pausedProxyRes.body)).toEqual({ items: ['proxybro'] });
+
+      const afterPauseRecs = (await (await fetch(`${baseUrl}/api/records?limit=50`)).json()) as {
+        records: { id: string }[];
+      };
+      expect(afterPauseRecs.records).toHaveLength(0);
+
+      // Resume recording via MCP set_recording_enabled tool
+      const resumeRpc = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 4,
+          method: 'tools/call',
+          params: { name: 'set_recording_enabled', arguments: { enabled: true } }
+        })
+      });
+      expect(resumeRpc.status).toBe(200);
+      const resumedProxyRes = await sendProxiedGet('http://demo.test/items/1');
+      expect(resumedProxyRes.status).toBe(200);
+      const afterResumeRecs = (await (await fetch(`${baseUrl}/api/records?limit=50`)).json()) as {
+        records: { id: string }[];
+      };
+      expect(afterResumeRecs.records.length).toBeGreaterThanOrEqual(1);
     } finally {
       await server1.stop();
     }
@@ -210,9 +268,47 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       const mocksJson = (await mocksRes.json()) as { mocks: { hitCount: number; name: string }[] };
       expect(mocksJson.mocks).toHaveLength(1);
       expect(mocksJson.mocks[0]?.name).toBe('Demo 200');
-      expect(mocksJson.mocks[0]?.hitCount).toBe(1);
+      expect(mocksJson.mocks[0]?.hitCount).toBe(3);
     } finally {
       await server2.stop();
     }
+  });
+
+  it('automatically increments port on EADDRINUSE and writes/cleans runtime.json', async () => {
+    const dir = makeTempDir();
+    // Occupy an ephemeral port on 127.0.0.1 to simulate another process holding the port
+    const blocker = net.createServer();
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', () => resolve()));
+    const occupiedPort = (blocker.address() as net.AddressInfo).port;
+
+    const server = new ProxybroServer({
+      ...createDefaultServerConfig(dir),
+      bindHost: '127.0.0.1',
+      port: occupiedPort
+    });
+
+    try {
+      const started = await server.start();
+      expect(started.requestedPort).toBe(occupiedPort);
+      expect(started.port).toBeGreaterThan(occupiedPort);
+      expect(started.port).toBeLessThan(occupiedPort + 20);
+
+      const runtimePath = join(dir, 'runtime.json');
+      expect(existsSync(runtimePath)).toBe(true);
+      const rt = JSON.parse(readFileSync(runtimePath, 'utf8')) as { port: number; requestedPort: number };
+      expect(rt.port).toBe(started.port);
+      expect(rt.requestedPort).toBe(occupiedPort);
+
+      const healthRes = await fetch(`http://127.0.0.1:${started.port}/api/health`);
+      expect(healthRes.status).toBe(200);
+      const health = (await healthRes.json()) as { ok: boolean; port: number };
+      expect(health.ok).toBe(true);
+      expect(health.port).toBe(started.port);
+    } finally {
+      await server.stop();
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
+
+    expect(existsSync(join(dir, 'runtime.json'))).toBe(false);
   });
 });

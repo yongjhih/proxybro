@@ -11,6 +11,9 @@ export interface AppMessages {
   readonly copiedLink: string;
   readonly simulateTraffic: string;
   readonly simulatingTraffic: string;
+  readonly recordingPause: string;
+  readonly recordingPaused: string;
+  readonly recordingResume: string;
   readonly rulesAndSettings: string;
   readonly languageLabel: string;
   readonly themeToggle: string;
@@ -116,6 +119,7 @@ export interface AppMessages {
   readonly dialogMockDesc: string;
   readonly editMock: string;
   readonly updateMock: string;
+  readonly saveAsNewMock: string;
   readonly newMock: string;
   readonly tabMocks: string;
   readonly tabHeaderRules: string;
@@ -161,6 +165,10 @@ export interface AppMessages {
   readonly fieldDelay: string;
   readonly fieldForwardTo: string;
   readonly fieldClients: string;
+  readonly mockScopeSelected: string;
+  readonly mockClientAddPlaceholder: string;
+  readonly mockClientAddBtn: string;
+  readonly mockNoClientsSelected: string;
   readonly fieldHeaderName: string;
   readonly fieldHeaderValue: string;
   readonly fieldOperation: string;
@@ -268,6 +276,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     copiedLink: '已複製',
     simulateTraffic: '模擬流量',
     simulatingTraffic: '發送中…',
+    recordingPause: '暫停收錄',
+    recordingPaused: '已暫停',
+    recordingResume: '恢復收錄',
     rulesAndSettings: '規則與設定',
     languageLabel: '語言',
     themeToggle: '切換明暗主題',
@@ -373,6 +384,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     dialogMockDesc: '新增或編輯單筆 Mock 回應、forwardTo 轉發重寫或阻擋規則。',
     editMock: '編輯 Mock',
     updateMock: '更新 Mock',
+    saveAsNewMock: '另存為新 Mock',
     newMock: '新增 Mock',
     tabMocks: 'Mock / 轉發',
     tabHeaderRules: '標頭規則',
@@ -417,7 +429,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     fieldBody: '回應內容',
     fieldDelay: '延遲 (ms)',
     fieldForwardTo: '轉發目標 (forwardTo)',
-    fieldClients: '限定來源（逗號分隔，留空表全部）',
+    fieldClients: '套用的來源（Clients）',
+    mockScopeSelected: '僅指定來源',
+    mockClientAddPlaceholder: '自訂來源 ID（例：lan:192.168.1.42）',
+    mockClientAddBtn: '加入',
+    mockNoClientsSelected: '「僅指定來源」至少需勾選一個來源（拒絕自動套用至全部）。',
     fieldHeaderName: '標頭名稱',
     fieldHeaderValue: '標頭值',
     fieldOperation: '操作',
@@ -521,6 +537,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     copiedLink: 'Copied',
     simulateTraffic: 'Simulate',
     simulatingTraffic: 'Sending…',
+    recordingPause: 'Pause Capture',
+    recordingPaused: 'Paused',
+    recordingResume: 'Resume Capture',
     rulesAndSettings: 'Rules & Settings',
     languageLabel: 'Language',
     themeToggle: 'Toggle Light/Dark Theme',
@@ -626,6 +645,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     dialogMockDesc: 'Create or edit mock responses, forwardTo rewrites, or network block rules.',
     editMock: 'Edit Mock',
     updateMock: 'Update Mock',
+    saveAsNewMock: 'Add as New',
     newMock: 'New Mock',
     tabMocks: 'Mocks / Forward',
     tabHeaderRules: 'Headers',
@@ -670,7 +690,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     fieldBody: 'Response Body',
     fieldDelay: 'Delay (ms)',
     fieldForwardTo: 'Forward To URL',
-    fieldClients: 'Target Clients (comma-separated, blank for all)',
+    fieldClients: 'Target Clients',
+    mockScopeSelected: 'Selected clients',
+    mockClientAddPlaceholder: 'Add client ID (e.g. lan:192.168.1.42)',
+    mockClientAddBtn: 'Add',
+    mockNoClientsSelected: 'Select at least one client when using "Selected clients" (refusing silent widening to all).',
     fieldHeaderName: 'Header Name',
     fieldHeaderValue: 'Header Value',
     fieldOperation: 'Operation',
@@ -774,6 +798,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     copiedLink: 'コピー済み',
     simulateTraffic: '模擬通信',
     simulatingTraffic: '送信中…',
+    recordingPause: '記録を一時停止',
+    recordingPaused: '一時停止中',
+    recordingResume: '記録を再開',
     rulesAndSettings: 'ルールと設定',
     languageLabel: '言語',
     themeToggle: 'ライト／ダーク切替',
@@ -879,6 +906,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     dialogMockDesc: 'モック応答、forwardTo リライト転送、またはブロックルールを作成・編集します。',
     editMock: 'モックを編集',
     updateMock: 'モックを更新',
+    saveAsNewMock: '新規として追加',
     newMock: '新規モック',
     tabMocks: 'モック／転送',
     tabHeaderRules: 'ヘッダー',
@@ -923,7 +951,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     fieldBody: 'レスポンスボディ',
     fieldDelay: '遅延 (ms)',
     fieldForwardTo: '転送先 (forwardTo)',
-    fieldClients: '対象クライアント（カンマ区切り、空で全体）',
+    fieldClients: '適用クライアント',
+    mockScopeSelected: '選択したクライアントのみ',
+    mockClientAddPlaceholder: 'クライアント ID を追加（例: lan:192.168.1.42）',
+    mockClientAddBtn: '追加',
+    mockNoClientsSelected: '「選択したクライアントのみ」では1件以上選択してください（全体への暗黙拡大を拒否）。',
     fieldHeaderName: 'ヘッダー名',
     fieldHeaderValue: 'ヘッダー値',
     fieldOperation: '操作',
@@ -1027,6 +1059,9 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     copiedLink: '복사됨',
     simulateTraffic: '모의 트래픽',
     simulatingTraffic: '전송 중…',
+    recordingPause: '수집 일시정지',
+    recordingPaused: '일시정지됨',
+    recordingResume: '수집 재개',
     rulesAndSettings: '규칙 및 설정',
     languageLabel: '언어',
     themeToggle: '라이트/다크 전환',
@@ -1132,6 +1167,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     dialogMockDesc: 'Mock 응답, forwardTo 리라이트 전달 또는 차단 규칙을 생성·편집합니다.',
     editMock: 'Mock 편집',
     updateMock: 'Mock 업데이트',
+    saveAsNewMock: '새 Mock으로 추가',
     newMock: '새 Mock',
     tabMocks: 'Mock / 포워드',
     tabHeaderRules: '헤더 규칙',
@@ -1176,7 +1212,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     fieldBody: '응답 본문',
     fieldDelay: '지연 (ms)',
     fieldForwardTo: '포워드 대상 (forwardTo)',
-    fieldClients: '대상 클라이언트 (쉼표 구분, 비우면 전체)',
+    fieldClients: '적용 클라이언트',
+    mockScopeSelected: '선택한 클라이언트만',
+    mockClientAddPlaceholder: '클라이언트 ID 추가 (예: lan:192.168.1.42)',
+    mockClientAddBtn: '추가',
+    mockNoClientsSelected: '"선택한 클라이언트만" 모드에서는 최소 1개의 클라이언트를 선택해야 합니다.',
     fieldHeaderName: '헤더 이름',
     fieldHeaderValue: '헤더 값',
     fieldOperation: '작업',

@@ -2,7 +2,7 @@
   "name": "proxybro-monorepo",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "HTTP/HTTPS, WebSocket, and SSE debugging proxy with App (zh-TW/en/ja/ko), CLI/API, and MCP server",
   "license": "MIT",
   "engines": {

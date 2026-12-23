@@ -59,6 +59,7 @@ import {
   PanelBottomIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  PauseIcon,
   PlayIcon,
   RadioIcon,
   SearchIcon,
@@ -96,7 +97,13 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
-import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/connection';
+import {
+  bootstrapFromLocation,
+  discoverLoopbackProxyUrl,
+  isLoopbackProxyUrl,
+  sanitizeProxyUrl,
+  syncViewToUrl
+} from '@/lib/connection';
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
 import {
   loadUiPreferences,
@@ -239,6 +246,7 @@ export function App() {
   const [streamRules, setStreamRules] = useState<readonly StreamRule[]>([]);
   const [settings, setSettings] = useState<ProxySettings>(() => ({
     mocksEnabled: true,
+    recordingEnabled: true,
     activeNetworkProfileId: null,
     networkProfiles: [...BUILTIN_NETWORK_PROFILES],
     upstreamProxies: [],
@@ -389,9 +397,30 @@ export function App() {
         setSessions([]);
       }
     } catch {
+      // If localhost default/configured port is occupied and server auto-incremented (e.g. 8888 -> 8889),
+      // probe consecutive loopback ports automatically and hop the client connection to it.
+      const fallbackSeed =
+        proxyUrl ||
+        (typeof window !== 'undefined' && isLoopbackProxyUrl(window.location.origin)
+          ? `http://127.0.0.1:${defaultProxyPort}`
+          : '');
+      if (fallbackSeed && isLoopbackProxyUrl(fallbackSeed)) {
+        const discovered = await discoverLoopbackProxyUrl(fallbackSeed, {
+          defaultPort: defaultProxyPort,
+          ...(apiKey ? { apiKey } : {}),
+          ...(sessionToken ? { sessionToken } : {})
+        });
+        if (discovered && discovered !== proxyUrl) {
+          setProxyUrl(discovered);
+          setProxyServers((prev) =>
+            prev.map((s) => (s.id === activeServerId ? { ...s, url: discovered } : s))
+          );
+          return;
+        }
+      }
       setConnected(false);
     }
-  }, [client]);
+  }, [client, proxyUrl, defaultProxyPort, apiKey, sessionToken, activeServerId]);
 
   useEffect(() => {
     void loadAll();
@@ -747,6 +776,37 @@ export function App() {
     [connected, client, executeWithWritePasskey]
   );
 
+  const handleToggleRecording = useCallback(
+    async (enabled: boolean) => {
+      if (!connected) {
+        setSettings((prev) => ({ ...prev, recordingEnabled: enabled }));
+        return;
+      }
+      await executeWithWritePasskey('PATCH /api/settings (recordingEnabled)', async (wt) => {
+        const updated = await client.setRecordingEnabled(enabled, wt);
+        setSettings(updated);
+      });
+    },
+    [connected, client, executeWithWritePasskey]
+  );
+
+  const availableMockClients = useMemo(() => {
+    const map = new Map<string, { readonly id: string; readonly label: string }>();
+    for (const r of allRecords) {
+      if (r.client.id && !map.has(r.client.id)) {
+        map.set(r.client.id, { id: r.client.id, label: r.client.label || r.client.id });
+      }
+    }
+    for (const m of mocks) {
+      if (m.clientScope.mode === 'selected') {
+        for (const cid of m.clientScope.clients) {
+          if (cid && !map.has(cid)) map.set(cid, { id: cid, label: cid });
+        }
+      }
+    }
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }, [allRecords, mocks]);
+
   const handleUpdateFailoverRelay = useCallback(
     async (nextRelay: FailoverRelayConfig) => {
       if (!connected) {
@@ -1028,16 +1088,24 @@ export function App() {
         const now = Date.now();
         // Evaluate local Mock Rules in Browse Mode so playing with Mocks + Simulate works end-to-end offline!
         const checkoutUrl = 'https://api.example.test/v1/checkout';
+        const checkoutClientId = 'lan:192.168.1.42';
         const matchedMock =
           settings.mocksEnabled === false
             ? undefined
             : mocks.find(
-                (m) => m.enabled && matchMethod(m.method, 'POST') && matchUrlPattern(m.urlPattern, checkoutUrl)
+                (m) =>
+                  m.enabled &&
+                  matchMethod(m.method, 'POST') &&
+                  matchUrlPattern(m.urlPattern, checkoutUrl) &&
+                  (m.clientScope.mode === 'all' || m.clientScope.clients.includes(checkoutClientId))
               );
         if (matchedMock) {
           setMocks((prev) =>
             prev.map((m) => (m.id === matchedMock.id ? { ...m, hitCount: m.hitCount + 1 } : m))
           );
+        }
+        if (settings.recordingEnabled === false) {
+          return;
         }
         setRecords((prev) => {
           const baseSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0);
@@ -1155,7 +1223,7 @@ export function App() {
     } finally {
       setSimulating(false);
     }
-  }, [connected, client, mocks, settings.mocksEnabled, executeWithWritePasskey]);
+  }, [connected, client, mocks, settings.mocksEnabled, settings.recordingEnabled, executeWithWritePasskey]);
 
   const executeGlobalVimCommand = useCallback(
     (rawCmd: string) => {
@@ -1195,6 +1263,14 @@ export function App() {
         case 'sim':
           void handleSimulateTraffic();
           setGlobalVimNotice('Simulated traffic triggered');
+          return;
+        case 'pause':
+          void handleToggleRecording(false);
+          setGlobalVimNotice('Recording paused');
+          return;
+        case 'resume':
+          void handleToggleRecording(true);
+          setGlobalVimNotice('Recording resumed');
           return;
         case 'archive':
         case 'ar':
@@ -1264,6 +1340,7 @@ export function App() {
     [
       records,
       handleSimulateTraffic,
+      handleToggleRecording,
       handleArchiveCurrentList,
       handleUnarchiveAll,
       handleSelectNetworkProfile
@@ -1596,6 +1673,25 @@ export function App() {
                 ))}
               </select>
             </label>
+
+            <Button
+              size="sm"
+              variant={settings.recordingEnabled === false ? 'destructive' : 'outline'}
+              aria-pressed={settings.recordingEnabled === false}
+              data-testid="toggle-recording-btn"
+              onClick={() => void handleToggleRecording(settings.recordingEnabled === false)}
+              title={settings.recordingEnabled === false ? t.recordingResume : t.recordingPause}
+              className="max-sm:px-2"
+            >
+              {settings.recordingEnabled === false ? (
+                <PlayIcon data-icon="inline-start" />
+              ) : (
+                <PauseIcon data-icon="inline-start" />
+              )}
+              <span className="max-lg:hidden">
+                {settings.recordingEnabled === false ? t.recordingPaused : t.recordingPause}
+              </span>
+            </Button>
 
             <Button
               size="sm"
@@ -2065,7 +2161,7 @@ export function App() {
                         'flex items-center justify-between gap-1.5 rounded px-1.5 py-1 text-[11px] hover:bg-accent',
                         !m.enabled && 'opacity-55'
                       )}
-                      title={m.urlPattern}
+                      title={`${m.urlPattern} · ${m.clientScope.mode === 'all' ? t.allClients : m.clientScope.clients.join(', ')}`}
                     >
                       <button
                         type="button"
@@ -2078,6 +2174,14 @@ export function App() {
                         <span className="truncate font-mono text-sidebar-foreground">
                           {m.name || m.urlPattern}
                         </span>
+                        {m.clientScope.mode === 'selected' && (
+                          <span
+                            data-testid="sidebar-mock-client-badge"
+                            className="shrink-0 rounded bg-muted px-1 font-mono text-[9px] text-muted-foreground"
+                          >
+                            {m.clientScope.clients.length}c
+                          </span>
+                        )}
                       </button>
                       <Switch
                         size="sm"
@@ -2517,6 +2621,7 @@ export function App() {
           open={mockDialogOpen}
           onOpenChange={setMockDialogOpen}
           editingMockId={editingMockId}
+          availableClients={availableMockClients}
           vimMode={vimMode}
           onToggleVimMode={() => setVimMode((v) => !v)}
           mocks={mocks}

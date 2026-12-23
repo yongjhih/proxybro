@@ -433,7 +433,64 @@
       border: 1px solid var(--border);
     }
 
-    /* Quick Start Strip */
+    /* Quick Start & Download Strip */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .install-card {
+      min-width: 0;
+      padding: 1.35rem 1.4rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .install-card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .install-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--rail);
+      color: var(--muted);
+    }
+    .install-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .install-card pre {
+      margin: 0.25rem 0 0;
+      padding: 0.7rem 0.85rem;
+      border-radius: 0.5rem;
+      background: var(--rail);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    .install-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 0.35rem;
+    }
     .steps-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -603,6 +660,7 @@
       .hero-top,
       .feature-row,
       .feature-row.reverse,
+      .install-grid,
       .steps-grid {
         grid-template-columns: 1fr;
       }
@@ -665,13 +723,14 @@
           </div>
           <div class="hero-cta-box">
             <div class="cta-row">
-              <a class="btn btn-hero-primary" href="app/" data-i18n="heroPrimaryCta">立即開啟託管版 App</a>
-              <a class="btn btn-hero-ghost" href="https://github.com/yongjhih/proxybro/releases/latest" data-i18n="heroDmgCta">下載 macOS DMG</a>
-              <a class="btn btn-hero-ghost" href="#architecture" data-i18n="heroArchCta">檢視技術架構與原理</a>
+              <a class="btn btn-hero-primary" href="https://github.com/yongjhih/proxybro/releases/download/v0.1.1/proxybro-v0.1.1-macos-arm64.dmg" data-i18n="heroDmgCta">下載 macOS DMG</a>
+              <a class="btn btn-hero-ghost" href="app/" data-i18n="heroPrimaryCta">開啟託管版 App</a>
+              <a class="btn btn-hero-ghost" href="#quickstart" data-i18n="heroSourceCta">Source / Node Serve</a>
+              <a class="btn btn-hero-ghost" href="#architecture" data-i18n="heroArchCta">技術架構</a>
               <a class="btn btn-hero-ghost" href="https://github.com/yongjhih/proxybro">GitHub</a>
             </div>
             <div class="cmd-pill">
-              <code id="hero-cmd">npm run serve</code>
+              <code id="hero-cmd">git clone https://github.com/yongjhih/proxybro.git &amp;&amp; cd proxybro &amp;&amp; npm i &amp;&amp; npm run build &amp;&amp; npm run serve</code>
               <button class="copy-btn" type="button" id="copy-cmd-btn" data-i18n="copyBtn">複製</button>
             </div>
           </div>
@@ -768,19 +827,50 @@
       </div>
     </section>
 
-    <!-- 30-Second Quick Start -->
+    <!-- Download & 30-Second Quick Start -->
     <section class="section section-tinted" id="quickstart">
       <div class="wrap">
         <div class="section-head">
-          <h2 data-i18n="qsHeading">30 秒開始攔截第一筆流量</h2>
-          <p data-i18n="qsSub">單一 Node.js 22 程序，不修改系統設定，所有本機憑證與規則集中保存於 ~/.proxybro。</p>
+          <h2 data-i18n="qsHeading">下載 macOS DMG 或從原始碼啟動，30 秒開始抓包</h2>
+          <p data-i18n="qsSub">無論使用免安裝 Node 的 macOS .dmg，或是從 git clone 執行 node serve，啟動後皆會自動開啟本機瀏覽器 Web App（http://localhost:8888/），所有憑證與規則集中保存在 ~/.proxybro。</p>
         </div>
+
+        <div class="install-grid">
+          <div class="install-card">
+            <h3>
+              <span data-i18n="dlDmgTitle">方案 A：下載 macOS App (.dmg)</span>
+              <span class="install-tag">Apple Silicon · v0.1.1</span>
+            </h3>
+            <p data-i18n="dlDmgDesc">內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App。</p>
+            <div class="install-actions">
+              <a class="btn btn-primary btn-sm" href="https://github.com/yongjhih/proxybro/releases/download/v0.1.1/proxybro-v0.1.1-macos-arm64.dmg" data-i18n="dlDmgBtn">下載 proxybro-v0.1.1-macos-arm64.dmg</a>
+              <a class="btn btn-sm" href="https://github.com/yongjhih/proxybro/releases" data-i18n="dlReleasesBtn">所有 Release 版本</a>
+            </div>
+          </div>
+
+          <div class="install-card">
+            <h3>
+              <span data-i18n="dlSrcTitle">方案 B：原始碼（git clone + node serve）</span>
+              <span class="install-tag">macOS / Linux / Windows</span>
+            </h3>
+            <p data-i18n="dlSrcDesc">需要 Node.js 22+。執行 <code>npm run serve</code>（或 <code>node packages/cli/dist/index.js start</code>）會監聽 <code>:8888</code> 並自動在預設瀏覽器開啟本機 Web App（加上 <code>--no-open</code> 可關閉自動開頁）。</p>
+            <pre><code id="source-cmd">git clone https://github.com/yongjhih/proxybro.git
+cd proxybro
+npm install &amp;&amp; npm run build
+npm run serve   # 等同 node packages/cli/dist/index.js start（自動開啟瀏覽器 Web App）</code></pre>
+            <div class="install-actions">
+              <button class="btn btn-sm" type="button" id="copy-source-btn" data-i18n="copyBtn">複製</button>
+              <a class="btn btn-sm" href="https://github.com/yongjhih/proxybro" data-i18n="dlRepoBtn">檢視 GitHub 原始碼</a>
+            </div>
+          </div>
+        </div>
+
         <div class="steps-grid">
           <div class="step-item">
-            <h3 data-i18n="qs1Title">1. 啟動並自動開啟本機 App</h3>
-            <p data-i18n="qs1Desc">預設僅監聽 127.0.0.1:8888，啟動後會自動於預設瀏覽器打開管理介面。</p>
-            <pre><code>npm install &amp;&amp; npm run build
-npm run serve</code></pre>
+            <h3 data-i18n="qs1Title">1. 啟動即自動開啟本機 Web App</h3>
+            <p data-i18n="qs1Desc">預設僅監聽 127.0.0.1:8888，啟動後立即在預設瀏覽器打開管理介面（http://localhost:8888/）。</p>
+            <pre><code>node packages/cli/dist/index.js start
+# 或 npm run serve（可加 --port 8899 / --host 0.0.0.0）</code></pre>
           </div>
           <div class="step-item">
             <h3 data-i18n="qs2Title">2. 信任本機自動產生的 Root CA</h3>
@@ -790,7 +880,7 @@ npm run serve</code></pre>
           </div>
           <div class="step-item">
             <h3 data-i18n="qs3Title">3. 開始抓包、Mock 或用 CLI / MCP</h3>
-            <p data-i18n="qs3Desc">將瀏覽器、手機或 curl 指向 127.0.0.1:8888，並隨時以低 Token Recipe 檢視。</p>
+            <p data-i18n="qs3Desc">將瀏覽器、手機或 curl 指向 127.0.0.1:8888，隨時暫停收錄、切換 Mock 總開關或以低 Token Recipe 檢視。</p>
             <pre><code>curl -x http://127.0.0.1:8888 https://example.com
 npx proxybro recipe failures</code></pre>
           </div>
@@ -1031,9 +1121,10 @@ npx proxybro recipe failures</code></pre>
         navLaunch: '開啟 App',
         heroTitle: '看懂每一筆 App 與網頁請求，就在你的瀏覽器裡。',
         heroLead: 'proxybro 是專為行動與網頁開發者、QA 與 AI Agent 打造的跨平台 HTTP/HTTPS、WebSocket 與 SSE 除錯代理。單一 Node.js 程序啟動後自動開啟本機 App，一鍵下載 CA、精準鎖定單台測試手機 Mock 與轉發，並內建 AI 對話與雙向 Passkey 安全認證。',
-        heroPrimaryCta: '立即開啟託管版 App',
-        heroDmgCta: '下載 macOS DMG',
-        heroArchCta: '檢視技術架構與原理',
+        heroPrimaryCta: '開啟託管版 App',
+        heroDmgCta: '下載 macOS DMG (v0.1.1)',
+        heroSourceCta: 'Source / Node Serve',
+        heroArchCta: '技術架構',
         copyBtn: '複製',
         copiedBtn: '已複製',
         tabVideo: '操作錄屏 Demo',
@@ -1058,14 +1149,21 @@ npx proxybro recipe failures</code></pre>
         f3Li1: '非 loopback 遠端連線需透過主機＋手機雙向 Passkey 互相認證，並支援已註冊裝置免重複配對',
         f3Li2: '多 Proxy Server 同時連線彙整流量 ＋ 伺服器端請求失敗（斷線／5xx）自動 Relay 備援',
         f3Li3: '完整支援繁體中文、English、日本語、한국어 四語系與明暗佈景即時切換',
-        qsHeading: '30 秒開始攔截第一筆流量',
-        qsSub: '單一 Node.js 22 程序，不修改系統設定，所有本機憑證與規則集中保存於 ~/.proxybro。',
-        qs1Title: '1. 啟動並自動開啟本機 App',
-        qs1Desc: '預設僅監聽 127.0.0.1:8888，啟動後會自動於預設瀏覽器打開管理介面。',
+        qsHeading: '下載 macOS DMG 或從原始碼啟動，30 秒開始抓包',
+        qsSub: '無論使用免安裝 Node 的 macOS .dmg，或是從 git clone 執行 node serve，啟動後皆會自動開啟本機瀏覽器 Web App（http://localhost:8888/），所有憑證與規則集中保存在 ~/.proxybro。',
+        dlDmgTitle: '方案 A：下載 macOS App (.dmg)',
+        dlDmgDesc: '內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App。',
+        dlDmgBtn: '下載 proxybro-v0.1.1-macos-arm64.dmg',
+        dlReleasesBtn: '所有 Release 版本',
+        dlSrcTitle: '方案 B：原始碼（git clone + node serve）',
+        dlSrcDesc: '跨平台支援（需 Node.js 22+）。執行 npm run serve（或 node packages/cli/dist/index.js start）會監聽 :8888 並自動在預設瀏覽器開啟本機 Web App（加 --no-open 可略過開頁）。',
+        dlRepoBtn: '檢視 GitHub 原始碼',
+        qs1Title: '1. 啟動即自動開啟本機 Web App',
+        qs1Desc: '預設僅監聽 127.0.0.1:8888，啟動後立即在預設瀏覽器打開管理介面（http://localhost:8888/）。',
         qs2Title: '2. 信任本機自動產生的 Root CA',
         qs2Desc: '點擊首頁上方 CA 按鈕或直接以手機瀏覽器開啟精簡網址下載憑證。',
         qs3Title: '3. 開始抓包、Mock 或用 CLI / MCP',
-        qs3Desc: '將瀏覽器、手機或 curl 指向 127.0.0.1:8888，並隨時以低 Token Recipe 檢視。',
+        qs3Desc: '將瀏覽器、手機或 curl 指向 127.0.0.1:8888，隨時暫停收錄、切換 Mock 總開關或以低 Token Recipe 檢視。',
         archHeading: '技術架構與運作原理',
         archSub: '深入了解單一埠號 :8888 多工攔截管線、雙向 WebAuthn ES256 Passkey 認證狀態機，以及由自動化測試強制把關的 7 套件依賴邊界。',
         diag1Title: '1. 單一埠號 (:8888) 多工伺服器與 HTTPS MITM 攔截管線',
@@ -1095,9 +1193,10 @@ npx proxybro recipe failures</code></pre>
         navLaunch: 'Open App',
         heroTitle: 'Inspect and shape every HTTP, HTTPS, WebSocket & SSE request right in your browser.',
         heroLead: 'proxybro is a cross-platform debugging proxy built for mobile & web developers, QA, and AI agents. One Node.js process auto-opens the local App, serves 1-click CA downloads at /ca, scopes mocks and forwards to a single phone, and protects remote access with Mutual Passkeys.',
-        heroPrimaryCta: 'Launch Hosted App',
-        heroDmgCta: 'Download macOS DMG',
-        heroArchCta: 'Explore Architecture',
+        heroPrimaryCta: 'Open Hosted App',
+        heroDmgCta: 'Download macOS DMG (v0.1.1)',
+        heroSourceCta: 'Source / Node Serve',
+        heroArchCta: 'Architecture',
         copyBtn: 'Copy',
         copiedBtn: 'Copied',
         tabVideo: 'Walkthrough Demo',
@@ -1122,14 +1221,21 @@ npx proxybro recipe failures</code></pre>
         f3Li1: 'Non-loopback clients authenticate via Mutual Host + Client WebAuthn Passkeys with instant device reconnect',
         f3Li2: 'Multi-server traffic aggregation + configurable server-side failover relay to peer proxy servers',
         f3Li3: 'Full 4-language runtime i18n (zh-TW / EN / JA / KO) + Light & Dark themes everywhere',
-        qsHeading: 'Capture your first request in 30 seconds',
-        qsSub: 'One Node.js 22 process, zero system modifications, all local CA & rules stored neatly in ~/.proxybro.',
-        qs1Title: '1. Start & auto-open the local App',
-        qs1Desc: 'Binds to 127.0.0.1:8888 by default and opens your browser automatically.',
+        qsHeading: 'Download macOS DMG or run from source in 30 seconds',
+        qsSub: 'Use the self-contained macOS .dmg or git clone + node serve — either way, starting proxybro automatically opens the local browser Web App at http://localhost:8888/ with all CA certs and rules stored in ~/.proxybro.',
+        dlDmgTitle: 'Option A: Download macOS App (.dmg)',
+        dlDmgDesc: 'Bundles the Node.js 22 runtime with zero prerequisites. Drag to Applications and double-click to start the local proxy and auto-open the browser Web App.',
+        dlDmgBtn: 'Download proxybro-v0.1.1-macos-arm64.dmg',
+        dlReleasesBtn: 'All Releases',
+        dlSrcTitle: 'Option B: From Source (git clone + node serve)',
+        dlSrcDesc: 'Cross-platform (requires Node.js 22+). Running npm run serve (or node packages/cli/dist/index.js start) listens on :8888 and automatically opens the local Web App in your browser (pass --no-open to skip).',
+        dlRepoBtn: 'Browse Source on GitHub',
+        qs1Title: '1. Start & auto-open the local Web App',
+        qs1Desc: 'Binds to 127.0.0.1:8888 by default and opens http://localhost:8888/ automatically in your browser.',
         qs2Title: '2. Trust the auto-generated Root CA',
         qs2Desc: 'Click CA in the top bar or visit the short /ca URL directly on your phone.',
-        qs3Title: '3. Capture, mock, or query via CLI / MCP',
-        qs3Desc: 'Point any browser, phone, or curl at 127.0.0.1:8888 and run low-token recipes.',
+        qs3Title: '3. Capture, mock, pause, or query via CLI / MCP',
+        qs3Desc: 'Point any browser, phone, or curl at 127.0.0.1:8888, pause/resume capture anytime, and run low-token recipes.',
         archHeading: 'Technical Architecture & Principles',
         archSub: 'Explore the single-port :8888 multiplexer, ES256 Mutual Passkey state machine, and test-enforced 7-package dependency boundaries.',
         diag1Title: '1. Single-Port (:8888) Multiplexer & HTTPS MITM Pipeline',
@@ -1160,8 +1266,9 @@ npx proxybro recipe failures</code></pre>
         heroTitle: 'すべての通信を、ブラウザひとつで可視化・改変。',
         heroLead: 'proxybro はモバイル・Web 開発者、QA、AI エージェント向けの HTTP/HTTPS・WebSocket・SSE デバッグプロキシです。単一 Node.js プロセス起動時にローカル App を自動で開き、/ca からワンクリックで CA 取得、特定端末のみのモックや相互 Passkey 認証に対応します。',
         heroPrimaryCta: 'ホスト版 App を開く',
-        heroDmgCta: 'macOS DMG ダウンロード',
-        heroArchCta: '技術アーキテクチャを見る',
+        heroDmgCta: 'macOS DMG ダウンロード (v0.1.1)',
+        heroSourceCta: 'ソース / Node Serve',
+        heroArchCta: '技術アーキテクチャ',
         copyBtn: 'コピー',
         copiedBtn: 'コピー済み',
         tabVideo: '操作デモ動画',
@@ -1186,14 +1293,21 @@ npx proxybro recipe failures</code></pre>
         f3Li1: 'loopback 外の接続にはホスト＋端末の相互 WebAuthn Passkey 認証と登録済み端末の高速再接続に対応',
         f3Li2: '複数 Proxy Server 集約 ＋ ネットワークエラー／5xx 時のピアプロキシ自動 Relay 設定',
         f3Li3: '繁體中文・English・日本語・한국어 の 4 言語 & ライト／ダークテーマ完全対応',
-        qsHeading: '30 秒で最初の通信を捕捉',
-        qsSub: 'Node.js 22 単一プロセスで動作し、CA やルールは ~/.proxybro に整理して保存されます。',
-        qs1Title: '1. 起動してローカル App を自動表示',
+        qsHeading: 'macOS DMG またはソースから 30 秒で開始',
+        qsSub: 'Node 同梱の macOS .dmg でも git clone + node serve でも、起動と同時にローカル Web App（http://localhost:8888/）をブラウザで自動表示します。CA やルールは ~/.proxybro に保存されます。',
+        dlDmgTitle: '方法 A：macOS App (.dmg) をダウンロード',
+        dlDmgDesc: 'Node.js 22 ランタイム同梱で事前準備不要。Applications にドラッグして開くだけでローカルプロキシと Web App を自動起動します。',
+        dlDmgBtn: 'proxybro-v0.1.1-macos-arm64.dmg をダウンロード',
+        dlReleasesBtn: 'すべてのリリース',
+        dlSrcTitle: '方法 B：ソースから実行（git clone + node serve）',
+        dlSrcDesc: 'クロスプラットフォーム対応（Node.js 22+）。npm run serve（または node packages/cli/dist/index.js start）で :8888 を待受し、既定ブラウザでローカル Web App を自動で開きます。',
+        dlRepoBtn: 'GitHub ソースを見る',
+        qs1Title: '1. 起動してローカル Web App を自動表示',
         qs1Desc: 'デフォルトは 127.0.0.1:8888 のみ待受し、起動と同時にブラウザを開きます。',
         qs2Title: '2. 自動生成された Root CA を信頼',
         qs2Desc: '上部バーの CA ボタン、または端末から /ca を直接開いてダウンロードします。',
-        qs3Title: '3. 捕捉・モック・CLI / MCP 連携',
-        qs3Desc: 'プロキシ先を 127.0.0.1:8888 に向け、レシピで即座に解析します。',
+        qs3Title: '3. 捕捉・モック・一時停止・CLI / MCP 連携',
+        qs3Desc: 'プロキシ先を 127.0.0.1:8888 に向け、記録一時停止やモック一括切替、レシピ解析を活用します。',
         archHeading: '技術アーキテクチャと動作原理',
         archSub: '単一ポート :8888 多重化パイプライン、ES256 相互 Passkey 状態遷移、自動テストで保護される 7 パッケージ境界を図解します。',
         diag1Title: '1. 単一ポート (:8888) 多重化 & HTTPS MITM パイプライン',
@@ -1224,8 +1338,9 @@ npx proxybro recipe failures</code></pre>
         heroTitle: '모든 앱과 웹의 네트워크 요청을 브라우저에서 바로 디버깅하세요.',
         heroLead: 'proxybro는 모바일·웹 개발자, QA, AI 에이전트를 위한 HTTP/HTTPS, WebSocket, SSE 디버깅 프록시입니다. 단일 Node.js 프로세스로 실행 시 로컬 App을 자동 실행하고 /ca 원클릭 CA 다운로드, 특정 기기 Mock, AI 채팅 및 상호 Passkey 인증을 제공합니다.',
         heroPrimaryCta: '호스팅 App 열기',
-        heroDmgCta: 'macOS DMG 다운로드',
-        heroArchCta: '기술 아키텍처 보기',
+        heroDmgCta: 'macOS DMG 다운로드 (v0.1.1)',
+        heroSourceCta: '소스 / Node Serve',
+        heroArchCta: '기술 아키텍처',
         copyBtn: '복사',
         copiedBtn: '복사됨',
         tabVideo: '데모 영상',
@@ -1250,14 +1365,21 @@ npx proxybro recipe failures</code></pre>
         f3Li1: 'loopback 외 원격 연결은 호스트+기기 양방향 WebAuthn Passkey 상호 인증 및 빠른 재연결 지원',
         f3Li2: '다중 Proxy Server 트래픽 통합 + 네트워크 오류/5xx 발생 시 피어 프록시 자동 Relay',
         f3Li3: '繁體中文 · English · 日本語 · 한국어 4개 국어 및 라이트/다크 테마 완벽 지원',
-        qsHeading: '30초 만에 첫 트래픽 캡처 시작',
-        qsSub: 'Node.js 22 단일 프로세스, 시스템 설정 무변경, 모든 CA와 규칙은 ~/.proxybro에 저장됩니다.',
-        qs1Title: '1. 실행 및 로컬 App 자동 열기',
+        qsHeading: 'macOS DMG 다운로드 또는 소스 실행으로 30초 만에 시작',
+        qsSub: 'Node 내장 macOS .dmg 또는 git clone + node serve 모두 실행 시 로컬 브라우저 Web App(http://localhost:8888/)을 자동으로 엽니다. 모든 CA와 규칙은 ~/.proxybro에 저장됩니다.',
+        dlDmgTitle: '방법 A: macOS App (.dmg) 다운로드',
+        dlDmgDesc: 'Node.js 22 런타임이 내장되어 별도 설치가 필요 없습니다. 응용 프로그램으로 드래그해 실행하면 로컬 프록시와 브라우저 Web App이 자동으로 열립니다.',
+        dlDmgBtn: 'proxybro-v0.1.1-macos-arm64.dmg 다운로드',
+        dlReleasesBtn: '전체 릴리스 보기',
+        dlSrcTitle: '방법 B: 소스에서 실행 (git clone + node serve)',
+        dlSrcDesc: '크로스 플랫폼 지원(Node.js 22+). npm run serve(또는 node packages/cli/dist/index.js start) 실행 시 :8888에서 대기하며 기본 브라우저로 로컬 Web App을 자동 실행합니다.',
+        dlRepoBtn: 'GitHub 소스 보기',
+        qs1Title: '1. 실행 및 로컬 Web App 자동 열기',
         qs1Desc: '기본 127.0.0.1:8888에 바인딩되며 기본 브라우저에서 App을 자동으로 엽니다.',
         qs2Title: '2. 자동 생성 Root CA 신뢰',
         qs2Desc: '상단 CA 버튼 또는 휴대폰 브라우저에서 /ca 단축 주소로 바로 다운로드하세요.',
-        qs3Title: '3. 캡처, Mock 또는 CLI / MCP 활용',
-        qs3Desc: '브라우저·모바일·curl 프록시를 127.0.0.1:8888로 지정하고 레시피를 실행하세요.',
+        qs3Title: '3. 캡처, 일시정지, Mock 또는 CLI / MCP 활용',
+        qs3Desc: '브라우저·모바일·curl 프록시를 127.0.0.1:8888로 지정하고 수집 일시정지, Mock 전체 토글 및 레시피를 실행하세요.',
         archHeading: '기술 아키텍처 및 동작 원리',
         archSub: '단일 포트 :8888 멀티플렉서, ES256 상호 Passkey 상태 머신, 자동 테스트로 강제되는 7개 패키지 경계를 확인하세요.',
         diag1Title: '1. 단일 포트 (:8888) 멀티플렉서 & HTTPS MITM 파이프라인',
@@ -1319,7 +1441,7 @@ npx proxybro recipe failures</code></pre>
       });
     }
 
-    // Copy quickstart command
+    // Copy quickstart & source commands
     const copyBtn = document.getElementById('copy-cmd-btn');
     copyBtn.addEventListener('click', async () => {
       try {
@@ -1328,6 +1450,16 @@ npx proxybro recipe failures</code></pre>
         setTimeout(() => (copyBtn.textContent = I18N[currentLang].copyBtn), 1600);
       } catch {}
     });
+    const copySourceBtn = document.getElementById('copy-source-btn');
+    if (copySourceBtn) {
+      copySourceBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(document.getElementById('source-cmd').textContent);
+          copySourceBtn.textContent = I18N[currentLang].copiedBtn;
+          setTimeout(() => (copySourceBtn.textContent = I18N[currentLang].copyBtn), 1600);
+        } catch {}
+      });
+    }
 
     // Theme toggle (Light / Dark) with system fallback + Mermaid diagram live re-theme
     const THEME_STORAGE_KEY = 'proxybro:docs-theme';

@@ -8,6 +8,7 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export const DEFAULT_MAX_RECORDS = 50_000;
 export const DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_PORT = 8888;
+export const DEFAULT_PORT_FALLBACK_RANGE = 20;
 export const DEFAULT_BIND_HOST = '127.0.0.1';
 
 export interface ClientRef {
@@ -267,6 +268,7 @@ export const DEFAULT_FAILOVER_RELAY: FailoverRelayConfig = {
 
 export interface ProxySettings {
   readonly mocksEnabled?: boolean;
+  readonly recordingEnabled?: boolean;
   readonly activeNetworkProfileId: string | null;
   readonly networkProfiles: readonly NetworkProfile[];
   readonly upstreamProxies: readonly UpstreamProxyRule[];

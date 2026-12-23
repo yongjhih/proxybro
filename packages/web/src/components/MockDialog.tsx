@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BodySnapshot, MockRule } from '@proxybro/core';
-import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { BodyViewerEditor } from '@/components/BodyViewerEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import type { AppMessages } from '@/i18n/messages';
+import { cn } from '@/lib/utils';
+
+export interface MockClientOption {
+  readonly id: string;
+  readonly label: string;
+}
 
 export interface MockDraft {
   name: string;
@@ -24,7 +30,8 @@ export interface MockDraft {
   body: string;
   delayMs: string;
   forwardTo: string;
-  clients: string;
+  clientScopeMode: 'all' | 'selected';
+  selectedClients: readonly string[];
 }
 
 interface MockDialogProps {
@@ -32,6 +39,7 @@ interface MockDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly editingMockId?: string | null;
   readonly initialDraft?: MockDraft | null;
+  readonly availableClients?: readonly MockClientOption[];
   readonly vimMode?: boolean;
   readonly onToggleVimMode?: () => void;
   readonly mocks: readonly MockRule[];
@@ -51,7 +59,8 @@ const EMPTY_MOCK: MockDraft = {
   body: '{\n  "ok": true\n}',
   delayMs: '0',
   forwardTo: '',
-  clients: ''
+  clientScopeMode: 'all',
+  selectedClients: []
 };
 
 function mockToDraft(mock: MockRule): MockDraft {
@@ -64,18 +73,9 @@ function mockToDraft(mock: MockRule): MockDraft {
     body: mock.body ?? '',
     delayMs: String(mock.delayMs ?? 0),
     forwardTo: mock.forwardTo ?? '',
-    clients: mock.clientScope.mode === 'selected' ? mock.clientScope.clients.join(', ') : ''
+    clientScopeMode: mock.clientScope.mode === 'selected' ? 'selected' : 'all',
+    selectedClients: mock.clientScope.mode === 'selected' ? [...mock.clientScope.clients] : []
   };
-}
-
-function buildScope(clientsCsv: string) {
-  const trimmed = clientsCsv.trim();
-  if (!trimmed) return { mode: 'all' };
-  const clients = trimmed
-    .split(',')
-    .map((c) => c.trim())
-    .filter(Boolean);
-  return { mode: 'selected', clients };
 }
 
 /**
@@ -88,6 +88,7 @@ export function MockDialog({
   onOpenChange,
   editingMockId,
   initialDraft,
+  availableClients = [],
   vimMode,
   onToggleVimMode,
   mocks,
@@ -99,12 +100,14 @@ export function MockDialog({
 }: MockDialogProps) {
   const [selectedMockId, setSelectedMockId] = useState<string | null>(editingMockId ?? null);
   const [draft, setDraft] = useState<MockDraft>(initialDraft ?? EMPTY_MOCK);
+  const [customClientInput, setCustomClientInput] = useState('');
   const [editorSessionKey, setEditorSessionKey] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setErrorMsg(null);
+    setCustomClientInput('');
     if (editingMockId) {
       const target = mocks.find((m) => m.id === editingMockId);
       if (target) {
@@ -118,6 +121,42 @@ export function MockDialog({
     setDraft(initialDraft ?? EMPTY_MOCK);
     setEditorSessionKey((k) => k + 1);
   }, [open, editingMockId, initialDraft]);
+
+  const clientOptions = useMemo<readonly MockClientOption[]>(() => {
+    const map = new Map<string, MockClientOption>();
+    for (const c of availableClients) {
+      if (c.id) map.set(c.id, c);
+    }
+    for (const id of draft.selectedClients) {
+      if (id && !map.has(id)) map.set(id, { id, label: id });
+    }
+    return [...map.values()];
+  }, [availableClients, draft.selectedClients]);
+
+  const toggleDraftClient = (clientId: string) => {
+    setErrorMsg(null);
+    setDraft((prev) => {
+      const exists = prev.selectedClients.includes(clientId);
+      const next = exists
+        ? prev.selectedClients.filter((c) => c !== clientId)
+        : [...prev.selectedClients, clientId];
+      return { ...prev, clientScopeMode: 'selected', selectedClients: next };
+    });
+  };
+
+  const handleAddCustomClient = () => {
+    const trimmed = customClientInput.trim();
+    if (!trimmed) return;
+    setErrorMsg(null);
+    setDraft((prev) => ({
+      ...prev,
+      clientScopeMode: 'selected',
+      selectedClients: prev.selectedClients.includes(trimmed)
+        ? prev.selectedClients
+        : [...prev.selectedClients, trimmed]
+    }));
+    setCustomClientInput('');
+  };
 
   const editorBodySnapshot = useMemo<BodySnapshot>(
     () => ({
@@ -145,20 +184,55 @@ export function MockDialog({
     }
   };
 
+  const currentMock = useMemo(
+    () => (selectedMockId ? mocks.find((m) => m.id === selectedMockId) : undefined),
+    [selectedMockId, mocks]
+  );
+
+  const hasMatchRuleChanged = useMemo(() => {
+    if (!currentMock) return false;
+    if (currentMock.method.trim().toUpperCase() !== draft.method.trim().toUpperCase()) return true;
+    if (currentMock.urlPattern.trim() !== draft.urlPattern.trim()) return true;
+    if (currentMock.clientScope.mode !== draft.clientScopeMode) return true;
+    if (currentMock.clientScope.mode === 'selected' && draft.clientScopeMode === 'selected') {
+      const orig = [...currentMock.clientScope.clients].sort().join('\0');
+      const next = [...draft.selectedClients].sort().join('\0');
+      if (orig !== next) return true;
+    }
+    return false;
+  }, [currentMock, draft.method, draft.urlPattern, draft.clientScopeMode, draft.selectedClients]);
+
+  const buildPayload = (asNew = false): Record<string, unknown> => {
+    if (draft.clientScopeMode === 'selected' && draft.selectedClients.length === 0) {
+      throw new Error(messages.mockNoClientsSelected);
+    }
+    const clientScope =
+      draft.clientScopeMode === 'selected'
+        ? { mode: 'selected', clients: [...draft.selectedClients] }
+        : { mode: 'all' };
+    const autoName = `${draft.method.trim().toUpperCase() || 'ALL'} ${draft.urlPattern.trim()}`;
+    const trimmedName = draft.name.trim();
+    const resolvedName =
+      asNew && currentMock && (!trimmedName || trimmedName === currentMock.name)
+        ? autoName
+        : trimmedName || autoName;
+    return {
+      name: resolvedName,
+      method: draft.method,
+      urlPattern: draft.urlPattern,
+      action: draft.action,
+      clientScope,
+      ...(draft.action === 'respond'
+        ? { status: Number(draft.status || 200), body: draft.body }
+        : {}),
+      ...(Number(draft.delayMs) > 0 ? { delayMs: Number(draft.delayMs) } : { delayMs: 0 }),
+      ...(draft.action === 'forward' ? { forwardTo: draft.forwardTo } : {})
+    };
+  };
+
   const handleSave = () => {
     void runGuarded(async () => {
-      const payload: Record<string, unknown> = {
-        name: draft.name.trim() || `${draft.method} ${draft.urlPattern}`,
-        method: draft.method,
-        urlPattern: draft.urlPattern,
-        action: draft.action,
-        clientScope: buildScope(draft.clients),
-        ...(draft.action === 'respond'
-          ? { status: Number(draft.status || 200), body: draft.body }
-          : {}),
-        ...(Number(draft.delayMs) > 0 ? { delayMs: Number(draft.delayMs) } : { delayMs: 0 }),
-        ...(draft.action === 'forward' ? { forwardTo: draft.forwardTo } : {})
-      };
+      const payload = buildPayload(false);
       if (selectedMockId) {
         await onUpdateMock(selectedMockId, payload);
       } else {
@@ -166,6 +240,14 @@ export function MockDialog({
         setDraft(EMPTY_MOCK);
         setEditorSessionKey((k) => k + 1);
       }
+    });
+  };
+
+  const handleSaveAsNew = () => {
+    void runGuarded(async () => {
+      const payload = buildPayload(true);
+      await onCreateMock(payload);
+      onOpenChange(false);
     });
   };
 
@@ -291,14 +373,107 @@ export function MockDialog({
               </label>
             )}
 
-            <label className="col-span-2 flex flex-col gap-1 text-xs">
-              <span>{messages.fieldClients}</span>
-              <Input
-                value={draft.clients}
-                onChange={(e) => setDraft({ ...draft, clients: e.target.value })}
-                placeholder="lan:192.168.1.42, local:Chrome"
-              />
-            </label>
+            <div className="col-span-2 flex flex-col gap-2 text-xs" data-testid="mock-client-scope-picker">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{messages.fieldClients}</span>
+                <div className="inline-flex rounded-md border border-input bg-background p-0.5">
+                  <button
+                    type="button"
+                    data-testid="mock-scope-all-btn"
+                    aria-pressed={draft.clientScopeMode === 'all'}
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setDraft((prev) => ({ ...prev, clientScopeMode: 'all' }));
+                    }}
+                    className={cn(
+                      'rounded px-2 py-0.5 text-[11px] font-medium transition-colors',
+                      draft.clientScopeMode === 'all'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {messages.allClients}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mock-scope-selected-btn"
+                    aria-pressed={draft.clientScopeMode === 'selected'}
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setDraft((prev) => ({ ...prev, clientScopeMode: 'selected' }));
+                    }}
+                    className={cn(
+                      'rounded px-2 py-0.5 text-[11px] font-medium transition-colors',
+                      draft.clientScopeMode === 'selected'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {messages.mockScopeSelected}
+                    {draft.clientScopeMode === 'selected' && draft.selectedClients.length > 0
+                      ? ` (${draft.selectedClients.length})`
+                      : ''}
+                  </button>
+                </div>
+              </div>
+
+              {draft.clientScopeMode === 'selected' && (
+                <div className="flex flex-col gap-2 rounded-md border bg-card p-2">
+                  {clientOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {clientOptions.map((c) => {
+                        const active = draft.selectedClients.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            data-testid="mock-client-chip"
+                            data-client-id={c.id}
+                            aria-pressed={active}
+                            onClick={() => toggleDraftClient(c.id)}
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors',
+                              active
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-input bg-background text-foreground hover:bg-muted'
+                            )}
+                            title={c.id}
+                          >
+                            {active && <CheckIcon className="size-3" />}
+                            <span>{c.label !== c.id ? `${c.label} (${c.id})` : c.id}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      data-testid="mock-custom-client-input"
+                      value={customClientInput}
+                      onChange={(e) => setCustomClientInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomClient();
+                        }
+                      }}
+                      placeholder={messages.mockClientAddPlaceholder}
+                      className="h-7 text-xs font-mono"
+                    />
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      data-testid="mock-custom-client-add-btn"
+                      onClick={handleAddCustomClient}
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      {messages.mockClientAddBtn}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="col-span-2 flex items-center justify-between gap-2 pt-1">
               {selectedMockId ? (
@@ -319,10 +494,23 @@ export function MockDialog({
               ) : (
                 <span />
               )}
-              <Button size="sm" data-testid="mock-dialog-save-btn" onClick={handleSave}>
-                {selectedMockId ? <PencilIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-                {selectedMockId ? messages.updateMock : messages.addMock}
-              </Button>
+              <div className="flex items-center gap-2">
+                {selectedMockId && hasMatchRuleChanged && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="mock-dialog-save-as-new-btn"
+                    onClick={handleSaveAsNew}
+                  >
+                    <PlusIcon data-icon="inline-start" />
+                    {messages.saveAsNewMock}
+                  </Button>
+                )}
+                <Button size="sm" data-testid="mock-dialog-save-btn" onClick={handleSave}>
+                  {selectedMockId ? <PencilIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
+                  {selectedMockId ? messages.updateMock : messages.addMock}
+                </Button>
+              </div>
             </div>
           </div>
 

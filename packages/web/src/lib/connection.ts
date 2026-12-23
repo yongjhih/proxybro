@@ -1,6 +1,7 @@
 import {
   DEFAULT_BIND_HOST,
   DEFAULT_PORT,
+  DEFAULT_PORT_FALLBACK_RANGE,
   buildViewLink,
   createEmptyViewState,
   decodeViewParams,
@@ -86,6 +87,114 @@ export function bootstrapFromLocation(defaultPort?: number): BootstrapSession {
     proxyUrl,
     initialView
   };
+}
+
+export function isLoopbackProxyUrl(raw?: string): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw.trim());
+    const h = parsed.hostname.toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1';
+  } catch {
+    return false;
+  }
+}
+
+export function getLoopbackFallbackUrls(
+  baseUrl: string,
+  range = DEFAULT_PORT_FALLBACK_RANGE
+): readonly string[] {
+  if (!isLoopbackProxyUrl(baseUrl)) return [];
+  try {
+    const parsed = new URL(baseUrl.trim());
+    const basePort = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
+    if (!Number.isInteger(basePort) || basePort < 1 || basePort > 65535) return [];
+    const urls: string[] = [];
+    const maxOffset = Math.max(1, range);
+    for (let offset = 1; offset < maxOffset; offset++) {
+      const nextPort = basePort + offset;
+      if (nextPort > 65535) break;
+      urls.push(`${parsed.protocol}//${parsed.hostname}:${nextPort}`);
+    }
+    return urls;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * When the configured localhost proxy port is occupied and the proxy server
+ * auto-incremented (e.g. 8888 -> 8889), probe consecutive loopback ports for a
+ * live proxybro `/api/health` endpoint. Strictly restricted to loopback origins.
+ */
+export async function discoverLoopbackProxyUrl(
+  baseUrl: string,
+  opts?: {
+    readonly range?: number;
+    readonly defaultPort?: number;
+    readonly apiKey?: string;
+    readonly sessionToken?: string;
+    readonly timeoutMs?: number;
+  }
+): Promise<string | null> {
+  const range = opts?.range ?? DEFAULT_PORT_FALLBACK_RANGE;
+  const candidateSet = new Set<string>(getLoopbackFallbackUrls(baseUrl, range));
+  if (
+    typeof opts?.defaultPort === 'number' &&
+    Number.isInteger(opts.defaultPort) &&
+    opts.defaultPort >= 1 &&
+    opts.defaultPort <= 65535
+  ) {
+    const defaultOrigin = `http://${DEFAULT_BIND_HOST}:${opts.defaultPort}`;
+    if (defaultOrigin !== baseUrl) {
+      candidateSet.add(defaultOrigin);
+      for (const u of getLoopbackFallbackUrls(defaultOrigin, range)) {
+        if (u !== baseUrl) candidateSet.add(u);
+      }
+    }
+  }
+  const candidates = [...candidateSet];
+  if (candidates.length === 0) return null;
+
+  const headers: Record<string, string> = {};
+  if (opts?.apiKey) headers['x-proxybro-key'] = opts.apiKey;
+  if (opts?.sessionToken) headers['x-proxybro-session'] = opts.sessionToken;
+  const timeoutMs = opts?.timeoutMs ?? 800;
+
+  const probe = async (candidate: string): Promise<string | null> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+    try {
+      const res = await fetch(`${candidate}/api/health`, {
+        headers,
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        ok?: unknown;
+        port?: unknown;
+        recordCount?: unknown;
+      };
+      if (data.ok === true && typeof data.port === 'number' && typeof data.recordCount === 'number') {
+        return candidate;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  };
+
+  // Probe in small ordered batches so we always prefer the lowest auto-hopped port
+  const batchSize = 5;
+  for (let i = 0; i < candidates.length; i += batchSize) {
+    const slice = candidates.slice(i, i + batchSize);
+    const results = await Promise.all(slice.map(probe));
+    const found = results.find((u): u is string => u !== null);
+    if (found) return found;
+  }
+  return null;
 }
 
 export function syncViewToUrl(view: ViewState, isHosted: boolean): void {

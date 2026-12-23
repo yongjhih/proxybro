@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
@@ -6,6 +6,7 @@ import {
   DEFAULT_BIND_HOST,
   DEFAULT_MAX_RECORDS,
   DEFAULT_PORT,
+  DEFAULT_PORT_FALLBACK_RANGE,
   decodeViewParams,
   matchesViewFilter,
   rejectUnknownFields,
@@ -37,6 +38,8 @@ export interface ServerConfig {
   readonly maxRecords: number;
   readonly requirePasskeyApproval: boolean;
   readonly defaultLocale: Locale;
+  readonly autoIncrementPort?: boolean;
+  readonly maxPortAttempts?: number;
   readonly webDistDir?: string;
   readonly onHostAttentionNeeded?: (url: string) => void;
 }
@@ -143,9 +146,15 @@ export class ProxybroServer {
           this.devices.recordLanClient(ip, this.store.getSettings().security.requireRemoteAuth);
           this.store.emit({ type: 'devices_updated' });
         }
-        this.store.upsertRecord(rec);
+        if (this.store.getSettings().recordingEnabled !== false) {
+          this.store.upsertRecord(rec);
+        }
       },
-      onRecordUpdated: (rec) => this.store.upsertRecord(rec),
+      onRecordUpdated: (rec) => {
+        if (this.store.getSettings().recordingEnabled !== false) {
+          this.store.upsertRecord(rec);
+        }
+      },
       resolveClientAlias: (ip) => this.devices.getByIp(ip)?.alias
     });
 
@@ -172,21 +181,87 @@ export class ProxybroServer {
     return this.store.apiKey;
   }
 
-  async start(): Promise<{ host: string; port: number }> {
-    await new Promise<void>((resolveStart, rejectStart) => {
-      this.httpServer.once('error', rejectStart);
-      this.httpServer.listen(this.config.port, this.config.bindHost, () => {
-        this.httpServer.off('error', rejectStart);
-        const addr = this.httpServer.address() as AddressInfo;
-        this.actualPort = addr.port;
-        resolveStart();
-      });
-    });
-    return { host: this.config.bindHost, port: this.actualPort };
+  async start(): Promise<{ host: string; port: number; requestedPort: number }> {
+    const requestedPort = this.config.port;
+    const autoIncrement = this.config.autoIncrementPort !== false && requestedPort > 0;
+    const maxAttempts = autoIncrement
+      ? Math.max(1, this.config.maxPortAttempts ?? DEFAULT_PORT_FALLBACK_RANGE)
+      : 1;
+
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const candidatePort = requestedPort === 0 ? 0 : requestedPort + attempt;
+      if (candidatePort > 65535) break;
+      try {
+        await new Promise<void>((resolveStart, rejectStart) => {
+          const onError = (err: NodeJS.ErrnoException) => {
+            this.httpServer.off('listening', onListening);
+            rejectStart(err);
+          };
+          const onListening = () => {
+            this.httpServer.off('error', onError);
+            const addr = this.httpServer.address() as AddressInfo;
+            this.actualPort = addr.port;
+            resolveStart();
+          };
+          this.httpServer.once('error', onError);
+          this.httpServer.once('listening', onListening);
+          this.httpServer.listen(candidatePort, this.config.bindHost);
+        });
+        this.writeRuntimeState();
+        return { host: this.config.bindHost, port: this.actualPort, requestedPort };
+      } catch (err) {
+        lastErr = err;
+        const code = (err as NodeJS.ErrnoException | undefined)?.code;
+        if (code === 'EADDRINUSE' && autoIncrement && attempt + 1 < maxAttempts) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr ?? new Error(`Failed to bind proxybro starting at port ${requestedPort}`);
+  }
+
+  private get runtimeFilePath(): string {
+    return join(this.config.dataDir, 'runtime.json');
+  }
+
+  private writeRuntimeState(): void {
+    try {
+      writeFileSync(
+        this.runtimeFilePath,
+        `${JSON.stringify({
+          host: this.config.bindHost,
+          port: this.actualPort,
+          requestedPort: this.config.port,
+          pid: process.pid,
+          startedAt: Date.now()
+        }, null, 2)}\n`,
+        { encoding: 'utf8', mode: 0o600 }
+      );
+    } catch {
+      // non-fatal
+    }
+  }
+
+  private clearRuntimeState(): void {
+    try {
+      if (!existsSync(this.runtimeFilePath)) return;
+      const parsed = JSON.parse(readFileSync(this.runtimeFilePath, 'utf8')) as {
+        pid?: number;
+        port?: number;
+      };
+      if (parsed.pid === process.pid && parsed.port === this.actualPort) {
+        rmSync(this.runtimeFilePath, { force: true });
+      }
+    } catch {
+      // ignore
+    }
   }
 
   async stop(): Promise<void> {
     this.store.flush();
+    this.clearRuntimeState();
     for (const client of this.sseClients) {
       client.res.end();
     }
@@ -477,7 +552,7 @@ export class ProxybroServer {
         const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
         sendJson(res, 200, {
           ok: true,
-          version: '0.1.0',
+          version: '0.1.1',
           host: this.config.bindHost,
           port: this.actualPort,
           isLoopback,
@@ -1063,6 +1138,7 @@ export class ProxybroServer {
             body,
             new Set([
               'mocksEnabled',
+              'recordingEnabled',
               'activeNetworkProfileId',
               'networkProfiles',
               'upstreamProxies',
@@ -1076,6 +1152,9 @@ export class ProxybroServer {
 
           if ('mocksEnabled' in body && typeof body.mocksEnabled !== 'boolean') {
             return sendJson(res, 400, { error: 'mocksEnabled must be a boolean.' });
+          }
+          if ('recordingEnabled' in body && typeof body.recordingEnabled !== 'boolean') {
+            return sendJson(res, 400, { error: 'recordingEnabled must be a boolean.' });
           }
 
           if ('failoverRelay' in body && body.failoverRelay !== undefined) {
