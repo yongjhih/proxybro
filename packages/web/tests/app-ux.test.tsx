@@ -365,11 +365,35 @@ describe('@proxybro/web full UX interactions', () => {
     const caLink = screen.getByRole('button', { name: 'CA' });
     expect(caLink.getAttribute('href')).toContain('/ca.pem');
 
-    // 1-click Simulate Traffic button appends 3 consecutive identical heartbeat requests -> grouped as ×3!
+    // Offline Browse Mode lets user freely play with Simulate Traffic (×3 heartbeat group + ReJSON profile + checkout)!
+    expect(screen.getByTestId('connection-status-btn').textContent).toContain('Browse Mode');
     expect(getTrafficRows()).toHaveLength(5);
     fireEvent.click(screen.getByTestId('simulate-traffic-btn'));
-    expect(getTrafficRows()).toHaveLength(6); // 5 existing + 1 new ×3 group row
+    expect(getTrafficRows()).toHaveLength(8); // 5 existing + 1 ×3 heartbeat group + /v2/profile + /v1/checkout
     expect(screen.getAllByTestId('group-count-badge').map((el) => el.textContent)).toContain('×3');
+
+    // Clicking connection badge opens Settings Connection tab with Multi-Proxy Server + Failover Relay controls
+    fireEvent.click(screen.getByTestId('connection-status-btn'));
+    expect(screen.getByTestId('multi-server-section')).toBeTruthy();
+    expect(screen.getByTestId('failover-relay-section')).toBeTruthy();
+
+    // Add a second proxy server and verify it appears in the multi-server list
+    fireEvent.change(screen.getByTestId('multi-server-name-input'), { target: { value: 'QA Mac' } });
+    fireEvent.change(screen.getByTestId('multi-server-url-input'), {
+      target: { value: 'http://192.168.1.50:8888' }
+    });
+    fireEvent.click(screen.getByTestId('multi-server-add-btn'));
+    expect(screen.getAllByTestId('multi-server-item')).toHaveLength(2);
+
+    // Configure Failover Relay to a backup peer proxy server and toggle 5xx failover
+    fireEvent.change(screen.getByTestId('failover-relay-name-input'), { target: { value: 'Backup Peer' } });
+    fireEvent.change(screen.getByTestId('failover-relay-url-input'), {
+      target: { value: 'http://192.168.1.99:8888' }
+    });
+    fireEvent.click(screen.getByTestId('failover-relay-add-btn'));
+    expect(screen.getAllByTestId('failover-relay-target-item')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('failover-relay-on-5xx-switch'));
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     // Traffic columns can be edited (toggle visibility, reorder) and resized via drag handle
     fireEvent.click(screen.getByTestId('columns-config-btn'));

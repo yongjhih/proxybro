@@ -244,10 +244,32 @@ export interface RegisteredDeviceView {
   readonly lastConnectedAt: number;
 }
 
+export interface RelayServerTarget {
+  readonly id: string;
+  readonly name: string;
+  readonly url: string;
+  readonly enabled: boolean;
+}
+
+export interface FailoverRelayConfig {
+  readonly enabled: boolean;
+  readonly onNetworkError: boolean;
+  readonly on5xx: boolean;
+  readonly targets: readonly RelayServerTarget[];
+}
+
+export const DEFAULT_FAILOVER_RELAY: FailoverRelayConfig = {
+  enabled: false,
+  onNetworkError: true,
+  on5xx: false,
+  targets: []
+};
+
 export interface ProxySettings {
   readonly activeNetworkProfileId: string | null;
   readonly networkProfiles: readonly NetworkProfile[];
   readonly upstreamProxies: readonly UpstreamProxyRule[];
+  readonly failoverRelay?: FailoverRelayConfig;
   readonly requirePasskeyApproval: boolean;
   readonly security: SecurityPolicy;
   readonly defaultLocale: Locale;

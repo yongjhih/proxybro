@@ -1,6 +1,7 @@
 import {
   matchesViewFilter,
   runRecipe,
+  validateFailoverRelayInput,
   validateHeaderRuleInput,
   validateMockRuleInput,
   validateStreamRuleInput,
@@ -302,6 +303,33 @@ const ALL_TOOLS: readonly McpToolDef[] = [
         body: { type: 'string' }
       },
       required: ['id']
+    }
+  },
+  {
+    name: 'configure_failover_relay',
+    description: 'Configure automatic failover relay to peer proxy servers when upstream requests fail (network error or 5xx).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean' },
+        onNetworkError: { type: 'boolean' },
+        on5xx: { type: 'boolean' },
+        targets: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              name: { type: 'string' },
+              url: { type: 'string' },
+              enabled: { type: 'boolean' }
+            },
+            required: ['url']
+          }
+        }
+      },
+      required: ['enabled', 'targets']
     }
   },
   {
@@ -621,6 +649,13 @@ export async function handleMcpRequest(
         ...(ctx.callerClientIp ? { callerClientIp: ctx.callerClientIp } : {})
       });
       return { jsonrpc: '2.0', id, result: toolResult(resent) };
+    }
+
+    if (name === 'configure_failover_relay') {
+      const validated = validateFailoverRelayInput(args);
+      if (!validated.ok) return { jsonrpc: '2.0', id, result: toolResult(validated, true) };
+      const updated = ctx.store.updateSettings({ failoverRelay: validated.value });
+      return { jsonrpc: '2.0', id, result: toolResult({ failoverRelay: updated.failoverRelay }) };
     }
 
     if (name === 'simulate_traffic') {

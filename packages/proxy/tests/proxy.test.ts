@@ -410,6 +410,126 @@ describe('ProxyEngine end-to-end HTTP, rules, forwardTo, and HTTPS MITM', () => 
       proxyServer.close();
     }
   });
+
+  it('automatically relays failed upstream requests (network error and 5xx) to peer proxy server when failoverRelay is enabled', async () => {
+    const dir = makeTempDir();
+    const records: TrafficRecord[] = [];
+    let relayHits = 0;
+    let lastHopHeader = '';
+
+    // Peer backup proxy server that rescues failed requests
+    const peerProxy = http.createServer((req, res) => {
+      relayHits += 1;
+      lastHopHeader = String(req.headers['x-proxybro-relay-hop'] ?? '');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ relayed: true, url: req.url, hop: lastHopHeader }));
+    });
+    await new Promise<void>((r) => peerProxy.listen(0, '127.0.0.1', r));
+    const peerAddr = peerProxy.address() as AddressInfo;
+
+    // Failing upstream that returns HTTP 503
+    const flakyUpstream = http.createServer((_req, res) => {
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'upstream_503' }));
+    });
+    await new Promise<void>((r) => flakyUpstream.listen(0, '127.0.0.1', r));
+    const flakyAddr = flakyUpstream.address() as AddressInfo;
+
+    // Grab and immediately close a dead port to deterministically trigger ECONNREFUSED
+    const deadServer = http.createServer();
+    await new Promise<void>((r) => deadServer.listen(0, '127.0.0.1', r));
+    const deadPort = (deadServer.address() as AddressInfo).port;
+    await new Promise<void>((r) => deadServer.close(() => r()));
+
+    let failoverConfig = {
+      enabled: true,
+      onNetworkError: true,
+      on5xx: true,
+      targets: [
+        {
+          id: 'peer-1',
+          name: 'Backup Peer Proxy',
+          url: `http://127.0.0.1:${peerAddr.port}`,
+          enabled: true
+        }
+      ]
+    };
+
+    const proxyServer = http.createServer();
+    await new Promise<void>((r) => proxyServer.listen(0, '127.0.0.1', r));
+    const proxyAddr = proxyServer.address() as AddressInfo;
+
+    const engine = new ProxyEngine(
+      { bindHost: '127.0.0.1', port: proxyAddr.port, dataDir: dir, blockRemoteLocalhost: false },
+      {
+        getMocks: () => [],
+        getHeaderRules: () => [],
+        getStreamRules: () => [],
+        getActiveNetworkProfile: () => null,
+        getUpstreamProxies: () => [],
+        getFailoverRelay: () => failoverConfig,
+        onMockHit: () => {},
+        onHeaderRuleHit: () => {},
+        onStreamRuleHit: () => {},
+        onRecordCreated: (r) => records.push(r),
+        onRecordUpdated: (r) => {
+          const idx = records.findIndex((x) => x.id === r.id);
+          if (idx >= 0) records[idx] = r;
+        }
+      }
+    );
+    proxyServer.on('request', (req, res) => void engine.handleProxyRequest(req, res, { scheme: 'http' }));
+
+    const sendThroughPrimary = (targetUrl: string) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const u = new URL(targetUrl);
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: proxyAddr.port,
+            path: targetUrl,
+            method: 'GET',
+            headers: { host: u.host }
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (c) => (data += c));
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
+          }
+        );
+        req.on('error', reject);
+        req.end();
+      });
+
+    try {
+      // 1. Network error (ECONNREFUSED on dead port) -> relayed to Backup Peer Proxy!
+      const netRes = await sendThroughPrimary(`http://127.0.0.1:${deadPort}/orders`);
+      expect(netRes.status).toBe(200);
+      expect(JSON.parse(netRes.body)).toMatchObject({ relayed: true, hop: '1' });
+      expect(records[0]?.mutations.some((m) => m.kind === 'forward' && m.summary.includes('Backup Peer Proxy'))).toBe(
+        true
+      );
+
+      // 2. Upstream HTTP 503 with on5xx=true -> relayed to Backup Peer Proxy!
+      const res5xx = await sendThroughPrimary(`http://127.0.0.1:${flakyAddr.port}/checkout`);
+      expect(res5xx.status).toBe(200);
+      expect(JSON.parse(res5xx.body)).toMatchObject({ relayed: true, hop: '1' });
+      expect(
+        records[1]?.mutations.some((m) => m.kind === 'forward' && m.summary.includes('HTTP 503'))
+      ).toBe(true);
+      expect(relayHits).toBe(2);
+
+      // 3. When failoverRelay is disabled, upstream 503 is returned as-is without relaying
+      failoverConfig = { ...failoverConfig, enabled: false };
+      const raw503 = await sendThroughPrimary(`http://127.0.0.1:${flakyAddr.port}/checkout`);
+      expect(raw503.status).toBe(503);
+      expect(relayHits).toBe(2);
+    } finally {
+      proxyServer.close();
+      peerProxy.close();
+      flakyUpstream.close();
+    }
+  });
 });
 
 function makeClientTaggedRecord(rec: TrafficRecord): TrafficRecord {

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BUILTIN_NETWORK_PROFILES,
+  DEFAULT_FAILOVER_RELAY,
   DEFAULT_SECURITY_POLICY,
   SUPPORTED_LOCALES,
   buildTrafficListEntries,
   buildViewLink,
   createEmptyViewState,
+  encodeUtf8ToBase64,
   groupConsecutiveTrafficEntries,
+  matchMethod,
+  matchUrlPattern,
   matchesViewFilter,
   resolveLocale,
   summarizeSidebar,
+  type FailoverRelayConfig,
   type HeaderRule,
   type Locale,
   type MockRule,
@@ -65,7 +70,7 @@ import {
   WritePasskeyPromptDialog
 } from '@/components/PasskeyDialogs';
 import { RecordInspector } from '@/components/RecordInspector';
-import { RuleDrawer } from '@/components/RuleDrawer';
+import { RuleDrawer, type ProxyServerEndpoint } from '@/components/RuleDrawer';
 import { TimelineOverview } from '@/components/TimelineOverview';
 import { TrafficTable } from '@/components/TrafficTable';
 import { Badge } from '@/components/ui/badge';
@@ -140,6 +145,20 @@ export function App() {
   const savedPrefs = useMemo(() => loadUiPreferences(), []);
   const [proxyUrl, setProxyUrl] = useState(boot.proxyUrl);
   const [apiKey, setApiKey] = useState(boot.apiKey ?? '');
+  const [proxyServers, setProxyServers] = useState<readonly ProxyServerEndpoint[]>(() => [
+    {
+      id: 'primary',
+      name: boot.isHosted ? 'Local Proxy' : 'Host Proxy',
+      url: boot.proxyUrl || 'http://127.0.0.1:8888',
+      enabled: true
+    }
+  ]);
+  const [activeServerId, setActiveServerId] = useState('primary');
+  const serverKeysRef = useRef<Map<string, string>>(
+    new Map(boot.apiKey ? [['primary', boot.apiKey]] : [])
+  );
+  const [extraServerStatuses, setExtraServerStatuses] = useState<Record<string, boolean>>({});
+  const [extraServerRecords, setExtraServerRecords] = useState<Record<string, readonly TrafficRecord[]>>({});
   const [sessionToken, setSessionToken] = useState<string>('');
   const [hostWriteToken, setHostWriteToken] = useState<string>('');
   const [isLoopbackHost, setIsLoopbackHost] = useState(!boot.isHosted);
@@ -179,6 +198,7 @@ export function App() {
     activeNetworkProfileId: null,
     networkProfiles: [...BUILTIN_NETWORK_PROFILES],
     upstreamProxies: [],
+    failoverRelay: DEFAULT_FAILOVER_RELAY,
     requirePasskeyApproval: true,
     security: DEFAULT_SECURITY_POLICY,
     defaultLocale: 'en'
@@ -553,9 +573,102 @@ export function App() {
     [connected, client, executeWithWritePasskey]
   );
 
+  // Poll any additional enabled peer proxy servers and aggregate their records seamlessly
+  useEffect(() => {
+    const secondary = proxyServers.filter((s) => s.id !== activeServerId && s.enabled);
+    if (secondary.length === 0) {
+      setExtraServerStatuses({});
+      setExtraServerRecords({});
+      return;
+    }
+    let cancelled = false;
+    const pollPeers = async () => {
+      const nextStatuses: Record<string, boolean> = {};
+      const nextRecords: Record<string, readonly TrafficRecord[]> = {};
+      await Promise.all(
+        secondary.map(async (srv) => {
+          try {
+            const key = serverKeysRef.current.get(srv.id);
+            const peerClient = new ProxybroClient({
+              baseUrl: srv.url,
+              ...(key ? { apiKey: key } : {})
+            });
+            const health = await peerClient.health();
+            if (!health.ok || !health.authorized) {
+              nextStatuses[srv.id] = false;
+              return;
+            }
+            nextStatuses[srv.id] = true;
+            const res = await peerClient.listRecords({ includeArchived: true }, 500);
+            nextRecords[srv.id] = res.records.map((r) => ({
+              ...r,
+              id: `${srv.id}::${r.id}`,
+              client: {
+                ...r.client,
+                id: `${srv.id}:${r.client.id}`,
+                label: `[${srv.name}] ${r.client.label}`
+              }
+            }));
+          } catch {
+            nextStatuses[srv.id] = false;
+          }
+        })
+      );
+      if (!cancelled) {
+        setExtraServerStatuses(nextStatuses);
+        setExtraServerRecords(nextRecords);
+      }
+    };
+    void pollPeers();
+    const timer = window.setInterval(() => void pollPeers(), 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [proxyServers, activeServerId]);
+
+  const allRecords = useMemo(() => {
+    const extras = Object.values(extraServerRecords).flat();
+    if (extras.length === 0) return records;
+    return [...records, ...extras].sort((a, b) => b.timing.startedAt - a.timing.startedAt);
+  }, [records, extraServerRecords]);
+
+  const onlineServerCount = useMemo(() => {
+    let count = connected ? 1 : 0;
+    for (const srv of proxyServers) {
+      if (srv.id !== activeServerId && srv.enabled && extraServerStatuses[srv.id]) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [connected, proxyServers, activeServerId, extraServerStatuses]);
+
+  const serversWithStatus = useMemo<readonly ProxyServerEndpoint[]>(
+    () =>
+      proxyServers.map((s) => ({
+        ...s,
+        online: s.id === activeServerId ? connected : Boolean(extraServerStatuses[s.id])
+      })),
+    [proxyServers, activeServerId, connected, extraServerStatuses]
+  );
+
+  const handleUpdateFailoverRelay = useCallback(
+    async (nextRelay: FailoverRelayConfig) => {
+      if (!connected) {
+        setSettings((prev) => ({ ...prev, failoverRelay: nextRelay }));
+        return;
+      }
+      await executeWithWritePasskey('PATCH /api/settings (failoverRelay)', async (wt) => {
+        const updated = await client.updateFailoverRelay(nextRelay, wt);
+        setSettings(updated);
+      });
+    },
+    [connected, client, executeWithWritePasskey]
+  );
+
   const filteredRecords = useMemo(
-    () => records.filter((r) => matchesViewFilter(r, view)),
-    [records, view]
+    () => allRecords.filter((r) => matchesViewFilter(r, view)),
+    [allRecords, view]
   );
 
   const expandStreams = view.expandStreams !== false;
@@ -735,6 +848,16 @@ export function App() {
     try {
       if (!connected) {
         const now = Date.now();
+        // Evaluate local Mock Rules in Browse Mode so playing with Mocks + Simulate works end-to-end offline!
+        const checkoutUrl = 'https://api.example.test/v1/checkout';
+        const matchedMock = mocks.find(
+          (m) => m.enabled && matchMethod(m.method, 'POST') && matchUrlPattern(m.urlPattern, checkoutUrl)
+        );
+        if (matchedMock) {
+          setMocks((prev) =>
+            prev.map((m) => (m.id === matchedMock.id ? { ...m, hitCount: m.hitCount + 1 } : m))
+          );
+        }
         setRecords((prev) => {
           const baseSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0);
           const heartbeatBatch: TrafficRecord[] = [0, 1, 2].map((i) => ({
@@ -762,7 +885,86 @@ export function App() {
             archived: false,
             mutations: []
           }));
-          return [...heartbeatBatch.reverse(), ...prev];
+          const rejsonBody = JSON.stringify({
+            user: 'demo',
+            meta: JSON.stringify({ plan: 'pro', flags: JSON.stringify({ rejson: true }) }),
+            configB64: encodeUtf8ToBase64(JSON.stringify({ region: 'ap-east-1', sandbox: true }))
+          });
+          const profileRec: TrafficRecord = {
+            id: `sim-preview-${now}-profile`,
+            seq: baseSeq + 4,
+            kind: 'https',
+            method: 'GET',
+            url: 'https://api.example.test/v2/profile',
+            scheme: 'https',
+            host: 'api.example.test',
+            path: '/v2/profile',
+            query: '',
+            status: 200,
+            contentType: 'application/json',
+            requestHeaders: { host: 'api.example.test' },
+            responseHeaders: { 'content-type': 'application/json' },
+            responseBody: {
+              encoding: 'utf8',
+              content: rejsonBody,
+              byteLength: rejsonBody.length,
+              truncated: false,
+              contentType: 'application/json'
+            },
+            client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
+            timing: { startedAt: now + 90, waitingMs: 22, downloadingMs: 9, totalMs: 31 },
+            archived: false,
+            mutations: []
+          };
+          const checkoutBody =
+            matchedMock && matchedMock.action === 'respond'
+              ? (matchedMock.body ?? '{}')
+              : JSON.stringify({ ok: false, error: 'simulated_upstream_timeout' });
+          const checkoutRec: TrafficRecord = {
+            id: `sim-preview-${now}-checkout`,
+            seq: baseSeq + 5,
+            kind: 'https',
+            method: 'POST',
+            url: checkoutUrl,
+            scheme: 'https',
+            host: 'api.example.test',
+            path: '/v1/checkout',
+            query: '',
+            status:
+              matchedMock && matchedMock.action === 'respond'
+                ? (matchedMock.status ?? 200)
+                : matchedMock?.action === 'block'
+                  ? undefined
+                  : 503,
+            ...(matchedMock?.action === 'block' ? { error: 'Blocked by local mock' } : {}),
+            contentType: 'application/json',
+            requestHeaders: { host: 'api.example.test', 'content-type': 'application/json' },
+            responseHeaders: { 'content-type': 'application/json' },
+            responseBody: {
+              encoding: 'utf8',
+              content: checkoutBody,
+              byteLength: checkoutBody.length,
+              truncated: false,
+              contentType: 'application/json'
+            },
+            client: { id: 'lan:192.168.1.42', kind: 'lan', label: 'QA Phone' },
+            timing: { startedAt: now + 130, waitingMs: 44, downloadingMs: 12, totalMs: 56 },
+            archived: false,
+            mutations: matchedMock
+              ? [
+                  {
+                    ruleId: matchedMock.id,
+                    ruleName: matchedMock.name,
+                    kind: 'mock',
+                    summary:
+                      matchedMock.action === 'block'
+                        ? 'blocked'
+                        : `mock ${matchedMock.status ?? 200}`
+                  }
+                ]
+              : []
+          };
+          return [checkoutRec, profileRec, ...heartbeatBatch.reverse(), ...prev];
         });
       } else {
         await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {
@@ -772,7 +974,7 @@ export function App() {
     } finally {
       setSimulating(false);
     }
-  }, [connected, client, executeWithWritePasskey]);
+  }, [connected, client, mocks, executeWithWritePasskey]);
 
   const executeGlobalVimCommand = useCallback(
     (rawCmd: string) => {
@@ -1082,16 +1284,33 @@ export function App() {
             </Button>
             <BrandMark />
             <h1 className="text-sm font-semibold tracking-tight">{t.appName}</h1>
-            <Badge
-              variant={connected ? 'secondary' : 'outline'}
-              className={cn(
-                'gap-1 text-[11px]',
-                connected ? 'text-status-ok' : 'text-status-warn'
-              )}
+            <button
+              type="button"
+              data-testid="connection-status-btn"
+              title={connected ? t.multiServersTitle : t.browseModeHint}
+              onClick={() => {
+                setDrawerTab('settings');
+                setDrawerOpen(true);
+              }}
+              className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {connected ? <WifiIcon className="size-3" /> : <WifiOffIcon className="size-3" />}
-              <span className="max-sm:hidden">{connected ? t.connected : t.previewMode}</span>
-            </Badge>
+              <Badge
+                variant={connected ? 'secondary' : 'outline'}
+                className={cn(
+                  'gap-1 text-[11px]',
+                  connected ? 'text-status-ok' : 'text-status-warn'
+                )}
+              >
+                {connected ? <WifiIcon className="size-3" /> : <WifiOffIcon className="size-3" />}
+                <span className="max-sm:hidden">
+                  {connected
+                    ? onlineServerCount > 1
+                      ? `${t.connected} (${onlineServerCount})`
+                      : t.connected
+                    : t.previewMode}
+                </span>
+              </Badge>
+            </button>
           </div>
 
           <div className="relative flex min-w-36 flex-1 items-center">
@@ -1694,7 +1913,20 @@ export function App() {
                 return createdId;
               }}
               onResend={(rec) => {
-                if (!connected) return;
+                if (!connected) {
+                  const now = Date.now();
+                  setRecords((prev) => {
+                    const nextSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0) + 1;
+                    const cloned: TrafficRecord = {
+                      ...rec,
+                      id: `resend-local-${now}`,
+                      seq: nextSeq,
+                      timing: { ...rec.timing, startedAt: now }
+                    };
+                    return [cloned, ...prev];
+                  });
+                  return;
+                }
                 void executeWithWritePasskey(`POST /api/records/${rec.id}/resend`, async (wt) => {
                   const resent = await client.resendRecord(rec.id, undefined, wt);
                   setView((v) => ({ ...v, selectedRecordId: resent.id }));
@@ -1720,13 +1952,39 @@ export function App() {
                 });
               }}
               onSendStream={(id, dir, data) => {
-                if (!connected) return;
+                if (!connected) {
+                  setRecords((prev) =>
+                    prev.map((r) =>
+                      r.id === id
+                        ? {
+                            ...r,
+                            frames: [
+                              ...(r.frames ?? []),
+                              {
+                                id: `f-local-${Date.now()}`,
+                                timestamp: Date.now(),
+                                direction: dir,
+                                opcode: r.kind === 'sse' ? 'sse' : 'text',
+                                data
+                              }
+                            ]
+                          }
+                        : r
+                    )
+                  );
+                  return;
+                }
                 void executeWithWritePasskey(`POST /api/streams/${id}/send`, async (wt) => {
                   await client.sendStreamMessage(id, dir, data, wt);
                 });
               }}
               onCloseStream={(id, mode: StreamCloseMode) => {
-                if (!connected) return;
+                if (!connected) {
+                  setRecords((prev) =>
+                    prev.map((r) => (r.id === id ? { ...r, streamState: 'closed' } : r))
+                  );
+                  return;
+                }
                 void executeWithWritePasskey(`POST /api/streams/close (${mode})`, async (wt) => {
                   await client.closeStream(
                     {
@@ -1956,6 +2214,8 @@ export function App() {
           isLoopbackHost={isLoopbackHost}
           proxyUrl={proxyUrl}
           apiKey={apiKey}
+          servers={serversWithStatus}
+          activeServerId={activeServerId}
           messages={t}
           onCreateHeaderRule={async (payload) => {
             if (!connected) return;
@@ -2040,10 +2300,48 @@ export function App() {
           }}
           onUpdateConnection={(url, key) => {
             const safe = url.trim() === '' ? '' : sanitizeProxyUrl(url);
-            if (safe !== undefined) setProxyUrl(safe);
+            if (safe !== undefined) {
+              setProxyUrl(safe);
+              setProxyServers((prev) =>
+                prev.map((s) =>
+                  s.id === activeServerId ? { ...s, url: safe || 'http://127.0.0.1:8888' } : s
+                )
+              );
+            }
             setApiKey(key);
+            if (key) serverKeysRef.current.set(activeServerId, key);
+            else serverKeysRef.current.delete(activeServerId);
             setDrawerOpen(false);
           }}
+          onAddServer={(name, url, key) => {
+            const safe = sanitizeProxyUrl(url);
+            if (!safe) return;
+            const id = `srv-${Date.now().toString(36)}`;
+            if (key) serverKeysRef.current.set(id, key);
+            setProxyServers((prev) => [...prev, { id, name, url: safe, enabled: true }]);
+          }}
+          onRemoveServer={(id) => {
+            if (id === activeServerId) return;
+            serverKeysRef.current.delete(id);
+            setProxyServers((prev) => prev.filter((s) => s.id !== id));
+          }}
+          onToggleServer={(id) => {
+            if (id === activeServerId) return;
+            setProxyServers((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+            );
+          }}
+          onSelectPrimaryServer={(id) => {
+            const target = proxyServers.find((s) => s.id === id);
+            if (!target) return;
+            setActiveServerId(target.id);
+            setProxyUrl(target.url);
+            setApiKey(serverKeysRef.current.get(target.id) ?? '');
+            setProxyServers((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, enabled: true } : s))
+            );
+          }}
+          onUpdateFailoverRelay={handleUpdateFailoverRelay}
           onSelectNetworkProfile={handleSelectNetworkProfile}
         />
 

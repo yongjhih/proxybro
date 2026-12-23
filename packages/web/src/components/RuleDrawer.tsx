@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import type {
-  HeaderRule,
-  NetworkProfile,
-  PairedSessionView,
-  ProxySettings,
-  SecurityPolicy,
-  StreamRule
+import {
+  DEFAULT_FAILOVER_RELAY,
+  type FailoverRelayConfig,
+  type HeaderRule,
+  type NetworkProfile,
+  type PairedSessionView,
+  type ProxySettings,
+  type SecurityPolicy,
+  type StreamRule
 } from '@proxybro/core';
-import { DownloadIcon, FingerprintIcon, LockIcon, PlusIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
+import { DownloadIcon, FingerprintIcon, LockIcon, PlusIcon, ServerIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,6 +24,14 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AppMessages } from '@/i18n/messages';
 
+export interface ProxyServerEndpoint {
+  readonly id: string;
+  readonly name: string;
+  readonly url: string;
+  readonly enabled: boolean;
+  readonly online?: boolean;
+}
+
 interface RuleDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -32,6 +43,8 @@ interface RuleDrawerProps {
   readonly isLoopbackHost: boolean;
   readonly proxyUrl: string;
   readonly apiKey: string;
+  readonly servers: readonly ProxyServerEndpoint[];
+  readonly activeServerId: string;
   readonly messages: AppMessages;
   readonly onCreateHeaderRule: (payload: Record<string, unknown>) => Promise<void>;
   readonly onDeleteHeaderRule: (id: string) => Promise<void>;
@@ -41,6 +54,11 @@ interface RuleDrawerProps {
   readonly onRevokeSession: (sessionId: string) => Promise<void>;
   readonly onOpenRemotePairing: () => void;
   readonly onUpdateConnection: (url: string, key: string) => void;
+  readonly onAddServer: (name: string, url: string, apiKey?: string) => void;
+  readonly onRemoveServer: (id: string) => void;
+  readonly onToggleServer: (id: string) => void;
+  readonly onSelectPrimaryServer: (id: string) => void;
+  readonly onUpdateFailoverRelay: (config: FailoverRelayConfig) => Promise<void>;
   readonly onSelectNetworkProfile: (profileId: string | null, customProfile?: NetworkProfile) => Promise<void>;
 }
 
@@ -65,6 +83,8 @@ export function RuleDrawer({
   isLoopbackHost,
   proxyUrl,
   apiKey,
+  servers,
+  activeServerId,
   messages,
   onCreateHeaderRule,
   onDeleteHeaderRule,
@@ -74,12 +94,22 @@ export function RuleDrawer({
   onRevokeSession,
   onOpenRemotePairing,
   onUpdateConnection,
+  onAddServer,
+  onRemoveServer,
+  onToggleServer,
+  onSelectPrimaryServer,
+  onUpdateFailoverRelay,
   onSelectNetworkProfile
 }: RuleDrawerProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [customLatency, setCustomLatency] = useState('500');
   const [customDownKbps, setCustomDownKbps] = useState('64');
   const [customUpKbps, setCustomUpKbps] = useState('32');
+  const [newServerName, setNewServerName] = useState('');
+  const [newServerUrl, setNewServerUrl] = useState('');
+  const [newServerKey, setNewServerKey] = useState('');
+  const [newRelayName, setNewRelayName] = useState('');
+  const [newRelayUrl, setNewRelayUrl] = useState('');
   const [hdrPattern, setHdrPattern] = useState('https://api.example.com/**');
   const [hdrOp, setHdrOp] = useState<'put' | 'remove'>('put');
   const [hdrName, setHdrName] = useState('x-env');
@@ -501,6 +531,271 @@ export function RuleDrawer({
                 </div>
               </div>
             )}
+
+            {/* Multi-Proxy Server Connections */}
+            <div
+              data-testid="multi-server-section"
+              className="flex flex-col gap-2.5 rounded-md border bg-card p-3 text-xs"
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <ServerIcon className="size-3.5 text-primary" />
+                  {messages.multiServersTitle}
+                </span>
+                <p className="text-[11px] text-muted-foreground">{messages.multiServersHint}</p>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                {servers.map((srv) => {
+                  const isPrimary = srv.id === activeServerId;
+                  return (
+                    <div
+                      key={srv.id}
+                      data-testid="multi-server-item"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/25 px-2.5 py-1.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Switch
+                          checked={srv.enabled}
+                          disabled={isPrimary}
+                          aria-label={srv.name}
+                          onCheckedChange={() => onToggleServer(srv.id)}
+                        />
+                        <div className="flex min-w-0 flex-col">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-medium text-foreground">{srv.name}</span>
+                            {isPrimary && (
+                              <Badge variant="secondary" className="h-4 px-1.5 text-[10px] text-primary">
+                                {messages.multiServerPrimary}
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="outline"
+                              className={
+                                srv.online
+                                  ? 'h-4 px-1.5 text-[10px] text-status-ok'
+                                  : 'h-4 px-1.5 text-[10px] text-muted-foreground'
+                              }
+                            >
+                              {srv.online ? messages.multiServerOnline : messages.multiServerOffline}
+                            </Badge>
+                          </div>
+                          <span className="truncate font-mono text-[11px] text-muted-foreground">
+                            {srv.url || 'http://127.0.0.1:8888'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {!isPrimary && (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            data-testid={`server-set-primary-${srv.id}`}
+                            onClick={() => onSelectPrimaryServer(srv.id)}
+                          >
+                            {messages.multiServerSetPrimary}
+                          </Button>
+                        )}
+                        {!isPrimary && (
+                          <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label={`Remove ${srv.name}`}
+                            onClick={() => onRemoveServer(srv.id)}
+                          >
+                            <Trash2Icon />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Input
+                  data-testid="multi-server-name-input"
+                  value={newServerName}
+                  onChange={(e) => setNewServerName(e.target.value)}
+                  placeholder={messages.multiServerNamePlaceholder}
+                  className="h-7 text-xs"
+                />
+                <Input
+                  data-testid="multi-server-url-input"
+                  value={newServerUrl}
+                  onChange={(e) => setNewServerUrl(e.target.value)}
+                  placeholder={messages.multiServerUrlPlaceholder}
+                  className="h-7 font-mono text-xs"
+                />
+                <Input
+                  type="password"
+                  value={newServerKey}
+                  onChange={(e) => setNewServerKey(e.target.value)}
+                  placeholder="x-proxybro-key (opt)"
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  data-testid="multi-server-add-btn"
+                  onClick={() => {
+                    const url = newServerUrl.trim();
+                    if (!url) return;
+                    const name = newServerName.trim() || url.replace(/^https?:\/\//, '');
+                    onAddServer(name, url, newServerKey.trim() || undefined);
+                    setNewServerName('');
+                    setNewServerUrl('');
+                    setNewServerKey('');
+                  }}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  {messages.multiServerAddBtn}
+                </Button>
+              </div>
+            </div>
+
+            {/* Proxy Server Failover Relay on Request Failure */}
+            {settings && (() => {
+              const relay = settings.failoverRelay ?? DEFAULT_FAILOVER_RELAY;
+              return (
+                <div
+                  data-testid="failover-relay-section"
+                  className="flex flex-col gap-2.5 rounded-md border bg-card p-3 text-xs"
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-semibold text-foreground">{messages.failoverRelayTitle}</span>
+                    <p className="text-[11px] text-muted-foreground">{messages.failoverRelayDesc}</p>
+                  </div>
+
+                  <label className="flex items-center justify-between gap-2">
+                    <span>{messages.failoverRelayEnable}</span>
+                    <Switch
+                      data-testid="failover-relay-enable-switch"
+                      checked={relay.enabled}
+                      onCheckedChange={(checked) =>
+                        void runGuarded(() => onUpdateFailoverRelay({ ...relay, enabled: checked }))
+                      }
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{messages.failoverRelayOnError}</span>
+                    <Switch
+                      data-testid="failover-relay-on-error-switch"
+                      checked={relay.onNetworkError}
+                      onCheckedChange={(checked) =>
+                        void runGuarded(() => onUpdateFailoverRelay({ ...relay, onNetworkError: checked }))
+                      }
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{messages.failoverRelayOn5xx}</span>
+                    <Switch
+                      data-testid="failover-relay-on-5xx-switch"
+                      checked={relay.on5xx}
+                      onCheckedChange={(checked) =>
+                        void runGuarded(() => onUpdateFailoverRelay({ ...relay, on5xx: checked }))
+                      }
+                    />
+                  </label>
+
+                  {relay.targets.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">{messages.failoverRelayEmpty}</p>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {relay.targets.map((target) => (
+                        <div
+                          key={target.id}
+                          data-testid="failover-relay-target-item"
+                          className="flex items-center justify-between gap-2 rounded-md border bg-muted/25 px-2.5 py-1.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Switch
+                              checked={target.enabled}
+                              aria-label={target.name}
+                              onCheckedChange={(checked) =>
+                                void runGuarded(() =>
+                                  onUpdateFailoverRelay({
+                                    ...relay,
+                                    targets: relay.targets.map((t) =>
+                                      t.id === target.id ? { ...t, enabled: checked } : t
+                                    )
+                                  })
+                                )
+                              }
+                            />
+                            <div className="flex min-w-0 flex-col">
+                              <span className="truncate font-medium">{target.name}</span>
+                              <span className="truncate font-mono text-[11px] text-muted-foreground">
+                                {target.url}
+                              </span>
+                            </div>
+                          </div>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label={`Remove relay ${target.name}`}
+                            onClick={() =>
+                              void runGuarded(() =>
+                                onUpdateFailoverRelay({
+                                  ...relay,
+                                  targets: relay.targets.filter((t) => t.id !== target.id)
+                                })
+                              )
+                            }
+                          >
+                            <Trash2Icon />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Input
+                      data-testid="failover-relay-name-input"
+                      value={newRelayName}
+                      onChange={(e) => setNewRelayName(e.target.value)}
+                      placeholder={messages.multiServerNamePlaceholder}
+                      className="h-7 text-xs"
+                    />
+                    <Input
+                      data-testid="failover-relay-url-input"
+                      value={newRelayUrl}
+                      onChange={(e) => setNewRelayUrl(e.target.value)}
+                      placeholder={messages.multiServerUrlPlaceholder}
+                      className="h-7 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      data-testid="failover-relay-add-btn"
+                      onClick={() => {
+                        const url = newRelayUrl.trim();
+                        if (!url) return;
+                        const name = newRelayName.trim() || url.replace(/^https?:\/\//, '');
+                        const id = `relay-${Date.now().toString(36)}`;
+                        void runGuarded(() =>
+                          onUpdateFailoverRelay({
+                            ...relay,
+                            enabled: true,
+                            targets: [...relay.targets, { id, name, url, enabled: true }]
+                          })
+                        );
+                        setNewRelayName('');
+                        setNewRelayUrl('');
+                      }}
+                    >
+                      <PlusIcon data-icon="inline-start" />
+                      {messages.failoverRelayAddTarget}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
           </TabsContent>
         </Tabs>
       </DialogContent>

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { join } from 'node:path';
 import {
   BUILTIN_NETWORK_PROFILES,
+  DEFAULT_FAILOVER_RELAY,
   DEFAULT_MAX_RECORDS,
   DEFAULT_SECURITY_POLICY,
   type HeaderRule,
@@ -91,6 +92,7 @@ export class ProxybroStore {
       activeNetworkProfileId: null,
       networkProfiles: DEFAULT_NETWORK_PROFILES,
       upstreamProxies: [],
+      failoverRelay: DEFAULT_FAILOVER_RELAY,
       requirePasskeyApproval: true,
       security: DEFAULT_SECURITY_POLICY,
       defaultLocale: 'en'
@@ -112,6 +114,13 @@ export class ProxybroStore {
         ...parsed,
         networkProfiles: savedProfiles.length > 0 ? mergedProfiles : defaults.networkProfiles,
         upstreamProxies: parsed.upstreamProxies ?? [],
+        failoverRelay: parsed.failoverRelay
+          ? {
+              ...DEFAULT_FAILOVER_RELAY,
+              ...parsed.failoverRelay,
+              targets: Array.isArray(parsed.failoverRelay.targets) ? parsed.failoverRelay.targets : []
+            }
+          : DEFAULT_FAILOVER_RELAY,
         security: {
           ...DEFAULT_SECURITY_POLICY,
           ...(parsed.security ?? {})

@@ -1,4 +1,11 @@
-import type { ClientScope, HeaderRule, MockRule, StreamRule } from './types.js';
+import type {
+  ClientScope,
+  FailoverRelayConfig,
+  HeaderRule,
+  MockRule,
+  RelayServerTarget,
+  StreamRule
+} from './types.js';
 
 export interface ValidationFailure {
   readonly ok: false;
@@ -299,6 +306,65 @@ export function validateStreamRuleInput(
       ...(typeof input.replacement === 'string' ? { replacement: input.replacement } : {}),
       ...(typeof input.replyPayload === 'string' ? { replyPayload: input.replyPayload } : {}),
       ...(typeof delayMs === 'number' ? { delayMs } : {})
+    }
+  };
+}
+
+const FAILOVER_RELAY_ALLOWED_FIELDS = new Set(['enabled', 'onNetworkError', 'on5xx', 'targets']);
+const RELAY_TARGET_ALLOWED_FIELDS = new Set(['id', 'name', 'url', 'enabled']);
+
+export function validateFailoverRelayInput(raw: unknown): ValidationResult<FailoverRelayConfig> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, code: 'INVALID_RULE_FIELD', reason: 'failoverRelay must be an object.' };
+  }
+  const input = raw as Record<string, unknown>;
+  const extra = rejectUnknownFields(input, FAILOVER_RELAY_ALLOWED_FIELDS);
+  if (extra) return extra;
+
+  const enabled = Boolean(input.enabled);
+  const onNetworkError = input.onNetworkError !== false;
+  const on5xx = input.on5xx === true;
+  if (!Array.isArray(input.targets)) {
+    return { ok: false, code: 'INVALID_RULE_FIELD', reason: 'failoverRelay.targets must be an array.' };
+  }
+
+  const targets: RelayServerTarget[] = [];
+  for (let i = 0; i < input.targets.length; i += 1) {
+    const item = input.targets[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { ok: false, code: 'INVALID_RULE_FIELD', reason: `failoverRelay.targets[${i}] must be an object.` };
+    }
+    const obj = item as Record<string, unknown>;
+    const tExtra = rejectUnknownFields(obj, RELAY_TARGET_ALLOWED_FIELDS);
+    if (tExtra) return tExtra;
+
+    const rawUrl = typeof obj.url === 'string' ? obj.url.trim() : '';
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return { ok: false, code: 'INVALID_RULE_FIELD', reason: `Invalid relay target URL: "${rawUrl}"` };
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, code: 'INVALID_RULE_FIELD', reason: `Relay target URL must use http:// or https://: "${rawUrl}"` };
+    }
+    const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `relay-${i + 1}`;
+    const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : parsed.host;
+    targets.push({
+      id,
+      name,
+      url: parsed.origin,
+      enabled: obj.enabled !== false
+    });
+  }
+
+  return {
+    ok: true,
+    value: {
+      enabled,
+      onNetworkError,
+      on5xx,
+      targets
     }
   };
 }

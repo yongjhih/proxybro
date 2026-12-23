@@ -2,6 +2,7 @@ import {
   DEFAULT_BIND_HOST,
   DEFAULT_PORT,
   encodeViewParams,
+  type FailoverRelayConfig,
   type HeaderRule,
   type MockRule,
   type NetworkProfile,
@@ -567,6 +568,13 @@ export class ProxybroClient {
       );
     }
     return this.updateSettings({ activeNetworkProfileId: profileId }, writeToken);
+  }
+
+  async updateFailoverRelay(
+    failoverRelay: FailoverRelayConfig,
+    writeToken?: string
+  ): Promise<ProxySettings> {
+    return this.updateSettings({ failoverRelay }, writeToken);
   }
 
   simulateTraffic(rounds = 1, writeToken?: string): Promise<{ ok: true; sent: number; rounds: number; kinds: string[] }> {

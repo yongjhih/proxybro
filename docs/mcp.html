@@ -7,19 +7,55 @@
   <title>proxybro MCP Page</title>
   <style>
     :root {
+      --bg: oklch(0.986 0.004 250);
+      --fg: oklch(0.19 0.02 252);
+      --border: oklch(0.885 0.012 250);
+      --surface: oklch(1 0 0);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
+    }
+    :root[data-theme="dark"] {
+      --bg: oklch(0.145 0.014 254);
+      --fg: oklch(0.94 0.008 250);
+      --border: oklch(0.265 0.018 254);
+      --surface: oklch(0.18 0.015 254);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: oklch(0.145 0.014 254);
+        --fg: oklch(0.94 0.008 250);
+        --border: oklch(0.265 0.018 254);
+        --surface: oklch(0.18 0.015 254);
+      }
     }
     body {
       margin: 0;
       padding: 2rem 1.25rem;
       max-width: 56rem;
       margin-inline: auto;
+      background: var(--bg);
+      color: var(--fg);
     }
     header {
       margin-bottom: 1.5rem;
-      border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+      border-bottom: 1px solid var(--border);
       padding-bottom: 1rem;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .theme-btn {
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 0.82rem;
+      cursor: pointer;
     }
     nav {
       display: flex;
@@ -34,7 +70,10 @@
 </head>
 <body>
   <header>
-    <h1>proxybro MCP Page</h1>
+    <div class="header-top">
+      <h1 style="margin: 0;">proxybro MCP Page</h1>
+      <button type="button" id="mcp-theme-toggle" class="theme-btn" aria-label="Toggle Light/Dark Theme">Light / Dark</button>
+    </div>
     <p>Static WebMCP endpoint for proxybro documentation, architecture, package boundaries, 4-language i18n (zh-TW / en / ja / ko), and CLI/MCP recipes.</p>
     <nav aria-label="Site navigation">
       <a href="index.html">Docs Home</a>
@@ -49,6 +88,14 @@
 
   <script type="module">
     import { mountMcpPageUi } from './web/ui.mjs';
+
+    const mcpThemeBtn = document.getElementById('mcp-theme-toggle');
+    let mcpDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = mcpDark ? 'dark' : 'light';
+    mcpThemeBtn?.addEventListener('click', () => {
+      mcpDark = !mcpDark;
+      document.documentElement.dataset.theme = mcpDark ? 'dark' : 'light';
+    });
 
     const PACKAGES = [
       { name: '@proxybro/core', deps: [], runtime: 'browser+node', role: 'Zero-dependency domain types, i18n locales (zh-TW/en/ja/ko), URL pattern matcher, filter DSL, body decoders, recipes, validation helpers' },

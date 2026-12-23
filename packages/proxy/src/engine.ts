@@ -11,10 +11,12 @@ import {
   matchUrlPattern,
   resolveForwardUrl,
   type ClientRef,
+  type FailoverRelayConfig,
   type HeaderRule,
   type MockRule,
   type NetworkProfile,
   type RecordMutation,
+  type RelayServerTarget,
   type StreamCloseRequest,
   type StreamFrame,
   type StreamRule,
@@ -33,6 +35,7 @@ export interface ProxyEngineHooks {
   getStreamRules(): readonly StreamRule[];
   getActiveNetworkProfile(): NetworkProfile | null;
   getUpstreamProxies(): readonly UpstreamProxyRule[];
+  getFailoverRelay?(): FailoverRelayConfig | undefined;
   onMockHit(ruleId: string): void;
   onHeaderRuleHit(ruleId: string): void;
   onStreamRuleHit(ruleId: string): void;
@@ -425,34 +428,74 @@ export class ProxyEngine {
     const { baseRecord, upstreamUrl, method, headers, body, res, startedAt, mutations, networkProfile, maxBytes } =
       params;
     const upstreamProxy = this.findUpstreamProxy(upstreamUrl.hostname);
+    const failoverRelay = this.hooks.getFailoverRelay?.();
+    const rawHopHeader = Object.entries(headers).find(([k]) => k.toLowerCase() === 'x-proxybro-relay-hop')?.[1];
+    const currentHop = Number(Array.isArray(rawHopHeader) ? rawHopHeader[0] : rawHopHeader) || 0;
 
-    const doRequest = (useProxyUrl?: string): Promise<TrafficRecord> =>
+    const isSelfRelayTarget = (targetUrl: string): boolean => {
+      try {
+        const u = new URL(targetUrl);
+        const port = Number(u.port || (u.protocol === 'https:' ? 443 : 80));
+        const samePort = port === this.options.port;
+        const host = u.hostname.toLowerCase();
+        const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === this.options.bindHost.toLowerCase();
+        return samePort && isLocal;
+      } catch {
+        return true;
+      }
+    };
+
+    const relayTargets: readonly RelayServerTarget[] =
+      failoverRelay?.enabled && currentHop < 3
+        ? failoverRelay.targets.filter((t) => t.enabled && !isSelfRelayTarget(t.url))
+        : [];
+
+    const doRequest = (useProxyUrl?: string, relayIndex = -1): Promise<TrafficRecord> =>
       new Promise((resolve) => {
         const isHttps = upstreamUrl.protocol === 'https:';
-        let reqModule: typeof http | typeof https = isHttps ? https : http;
-        let reqOptions: http.RequestOptions;
+        const outboundHeaders: Record<string, string | string[]> = {
+          ...headers,
+          host: upstreamUrl.host,
+          ...(relayIndex >= 0 ? { 'x-proxybro-relay-hop': String(currentHop + 1) } : {})
+        };
 
-        if (useProxyUrl && !isHttps) {
-          const proxyParsed = new URL(useProxyUrl);
-          reqModule = http;
-          reqOptions = {
-            hostname: proxyParsed.hostname,
-            port: Number(proxyParsed.port || 80),
-            path: upstreamUrl.toString(),
-            method,
-            headers: { ...headers, host: upstreamUrl.host }
+        const handleAttemptError = async (err: Error) => {
+          if (relayIndex < 0 && upstreamProxy && upstreamProxy.mode === 'fallback' && !useProxyUrl) {
+            resolve(await doRequest(upstreamProxy.proxyUrl, -1));
+            return;
+          }
+          if (failoverRelay?.enabled && failoverRelay.onNetworkError && relayIndex + 1 < relayTargets.length) {
+            const nextTarget = relayTargets[relayIndex + 1]!;
+            mutations.push({
+              ruleId: nextTarget.id,
+              ruleName: nextTarget.name,
+              kind: 'forward',
+              summary: `failover relay (${err.message}) → ${nextTarget.name} (${nextTarget.url})`
+            });
+            resolve(await doRequest(nextTarget.url, relayIndex + 1));
+            return;
+          }
+          const doneAt = Date.now();
+          if (res && !res.destroyed && !res.headersSent) {
+            res.writeHead(502, { 'content-type': 'text/plain' });
+            res.end(`proxybro upstream error: ${err.message}`);
+          }
+          const failed: TrafficRecord = {
+            ...baseRecord,
+            error: err.message,
+            timing: {
+              startedAt,
+              waitingMs: doneAt - startedAt,
+              downloadingMs: 0,
+              totalMs: doneAt - startedAt
+            },
+            mutations: [...mutations]
           };
-        } else {
-          reqOptions = {
-            hostname: upstreamUrl.hostname,
-            port: Number(upstreamUrl.port || (isHttps ? 443 : 80)),
-            path: `${upstreamUrl.pathname}${upstreamUrl.search}`,
-            method,
-            headers: { ...headers, host: upstreamUrl.host }
-          };
-        }
+          this.hooks.onRecordUpdated(failed);
+          resolve(failed);
+        };
 
-        const upReq = reqModule.request(reqOptions, (upRes) => {
+        const attachResponseHandler = (upRes: IncomingMessage) => {
           const waitEnd = Date.now();
           const status = upRes.statusCode ?? 200;
           const respHeaders: Record<string, string | string[]> = {};
@@ -462,6 +505,26 @@ export class ProxyEngine {
           const ct = typeof upRes.headers['content-type'] === 'string' ? upRes.headers['content-type'] : undefined;
           const ce =
             typeof upRes.headers['content-encoding'] === 'string' ? upRes.headers['content-encoding'] : undefined;
+
+          // Failover relay on 5xx if enabled and a peer proxy server is available
+          if (
+            !ct?.toLowerCase().includes('text/event-stream') &&
+            status >= 500 &&
+            failoverRelay?.enabled &&
+            failoverRelay.on5xx &&
+            relayIndex + 1 < relayTargets.length
+          ) {
+            upRes.resume();
+            const nextTarget = relayTargets[relayIndex + 1]!;
+            mutations.push({
+              ruleId: nextTarget.id,
+              ruleName: nextTarget.name,
+              kind: 'forward',
+              summary: `failover relay (HTTP ${status}) → ${nextTarget.name} (${nextTarget.url})`
+            });
+            void doRequest(nextTarget.url, relayIndex + 1).then(resolve);
+            return;
+          }
 
           // Handle Server-Sent Events (SSE) as live stream
           if (ct?.toLowerCase().includes('text/event-stream')) {
@@ -621,38 +684,83 @@ export class ProxyEngine {
             this.hooks.onRecordUpdated(updated);
             resolve(updated);
           });
-        });
+        };
 
-        upReq.on('error', async (err) => {
-          if (upstreamProxy && upstreamProxy.mode === 'fallback' && !useProxyUrl) {
-            resolve(await doRequest(upstreamProxy.proxyUrl));
-            return;
-          }
-          const doneAt = Date.now();
-          if (res && !res.destroyed && !res.headersSent) {
-            res.writeHead(502, { 'content-type': 'text/plain' });
-            res.end(`proxybro upstream error: ${err.message}`);
-          }
-          const failed: TrafficRecord = {
-            ...baseRecord,
-            error: err.message,
-            timing: {
-              startedAt,
-              waitingMs: doneAt - startedAt,
-              downloadingMs: 0,
-              totalMs: doneAt - startedAt
-            },
-            mutations: [...mutations]
+        // HTTPS via peer HTTP proxy tunnel (CONNECT)
+        if (useProxyUrl && isHttps) {
+          const proxyParsed = new URL(useProxyUrl);
+          const connectReq = http.request({
+            hostname: proxyParsed.hostname,
+            port: Number(proxyParsed.port || (proxyParsed.protocol === 'https:' ? 443 : 80)),
+            method: 'CONNECT',
+            path: `${upstreamUrl.hostname}:${upstreamUrl.port || 443}`
+          });
+          connectReq.on('connect', (connectRes, tunnelSocket) => {
+            if (connectRes.statusCode !== 200) {
+              tunnelSocket.destroy();
+              void handleAttemptError(new Error(`Peer proxy CONNECT failed: ${connectRes.statusCode ?? 502}`));
+              return;
+            }
+            const tlsSocket = tls.connect({
+              socket: tunnelSocket,
+              servername: upstreamUrl.hostname,
+              rejectUnauthorized: false
+            });
+            const upReq = https.request(
+              {
+                hostname: upstreamUrl.hostname,
+                port: Number(upstreamUrl.port || 443),
+                path: `${upstreamUrl.pathname}${upstreamUrl.search}`,
+                method,
+                headers: outboundHeaders,
+                createConnection: () => tlsSocket
+              },
+              attachResponseHandler
+            );
+            upReq.on('error', (err) => {
+              void handleAttemptError(err);
+            });
+            if (body.length > 0) upReq.write(body);
+            upReq.end();
+          });
+          connectReq.on('error', (err) => {
+            void handleAttemptError(err);
+          });
+          connectReq.end();
+          return;
+        }
+
+        let reqModule: typeof http | typeof https = isHttps ? https : http;
+        let reqOptions: http.RequestOptions;
+        if (useProxyUrl && !isHttps) {
+          const proxyParsed = new URL(useProxyUrl);
+          reqModule = http;
+          reqOptions = {
+            hostname: proxyParsed.hostname,
+            port: Number(proxyParsed.port || 80),
+            path: upstreamUrl.toString(),
+            method,
+            headers: outboundHeaders
           };
-          this.hooks.onRecordUpdated(failed);
-          resolve(failed);
-        });
+        } else {
+          reqOptions = {
+            hostname: upstreamUrl.hostname,
+            port: Number(upstreamUrl.port || (isHttps ? 443 : 80)),
+            path: `${upstreamUrl.pathname}${upstreamUrl.search}`,
+            method,
+            headers: outboundHeaders
+          };
+        }
 
+        const upReq = reqModule.request(reqOptions, attachResponseHandler);
+        upReq.on('error', (err) => {
+          void handleAttemptError(err);
+        });
         if (body.length > 0) upReq.write(body);
         upReq.end();
       });
 
-    return doRequest(upstreamProxy?.mode === 'always' ? upstreamProxy.proxyUrl : undefined);
+    return doRequest(upstreamProxy?.mode === 'always' ? upstreamProxy.proxyUrl : undefined, -1);
   }
 
   /**

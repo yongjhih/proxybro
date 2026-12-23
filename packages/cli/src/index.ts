@@ -467,6 +467,52 @@ export async function runCli(
       return 1;
     }
 
+    if (cmd === 'relay') {
+      const sub = positional[1] ?? 'list';
+      const cfg = await client.getSettings();
+      const cur = cfg.failoverRelay ?? { enabled: false, onNetworkError: true, on5xx: false, targets: [] };
+      if (sub === 'list') {
+        io.stdout(JSON.stringify(cur, null, 2));
+        return 0;
+      }
+      if (sub === 'enable' || sub === 'disable') {
+        const next = {
+          ...cur,
+          enabled: sub === 'enable',
+          ...(flags.has('on-5xx') ? { on5xx: true } : {}),
+          ...(flags.has('no-5xx') ? { on5xx: false } : {}),
+          ...(flags.has('on-error') ? { onNetworkError: true } : {}),
+          ...(flags.has('no-error') ? { onNetworkError: false } : {})
+        };
+        const updated = await client.updateFailoverRelay(next);
+        io.stdout(JSON.stringify(updated.failoverRelay, null, 2));
+        return 0;
+      }
+      if (sub === 'add' && positional[2]) {
+        const urlArg = positional[3] ?? positional[2];
+        const nameArg = positional[3] ? positional[2] : new URL(urlArg).host;
+        const id = `relay-${Date.now().toString(36)}`;
+        const next = {
+          ...cur,
+          enabled: flags.has('disabled') ? cur.enabled : true,
+          ...(flags.has('on-5xx') ? { on5xx: true } : {}),
+          targets: [...cur.targets, { id, name: nameArg, url: urlArg, enabled: true }]
+        };
+        const updated = await client.updateFailoverRelay(next);
+        io.stdout(JSON.stringify(updated.failoverRelay, null, 2));
+        return 0;
+      }
+      if (sub === 'remove' && positional[2]) {
+        const targetId = positional[2];
+        const next = { ...cur, targets: cur.targets.filter((t) => t.id !== targetId && t.url !== targetId) };
+        const updated = await client.updateFailoverRelay(next);
+        io.stdout(JSON.stringify(updated.failoverRelay, null, 2));
+        return 0;
+      }
+      io.stderr('Usage: proxybro relay <list|enable|disable|add [name] <url>|remove <id>> [--on-5xx] [--on-error]');
+      return 1;
+    }
+
     if (cmd === 'sim' || cmd === 'demo') {
       const rounds = Math.max(1, Number(flagOne(flags, 'rounds') ?? 1));
       const intervalMs = flagOne(flags, 'interval') ? Math.max(500, Number(flagOne(flags, 'interval'))) : 0;

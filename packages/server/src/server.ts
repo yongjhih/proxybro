@@ -11,6 +11,7 @@ import {
   rejectUnknownFields,
   runRecipe,
   summarizeSidebar,
+  validateFailoverRelayInput,
   validateHeaderRuleInput,
   validateMockRuleInput,
   validateStreamRuleInput,
@@ -132,6 +133,7 @@ export class ProxybroServer {
       getStreamRules: () => this.store.listStreamRules(),
       getActiveNetworkProfile: () => this.store.getActiveNetworkProfile(),
       getUpstreamProxies: () => this.store.getSettings().upstreamProxies,
+      getFailoverRelay: () => this.store.getSettings().failoverRelay,
       onMockHit: (id) => this.store.incrementMockHit(id),
       onHeaderRuleHit: (id) => this.store.incrementHeaderHit(id),
       onStreamRuleHit: (id) => this.store.incrementStreamHit(id),
@@ -1063,12 +1065,19 @@ export class ProxybroServer {
               'activeNetworkProfileId',
               'networkProfiles',
               'upstreamProxies',
+              'failoverRelay',
               'requirePasskeyApproval',
               'security',
               'defaultLocale'
             ])
           );
           if (extraErr) return sendJson(res, 400, extraErr);
+
+          if ('failoverRelay' in body && body.failoverRelay !== undefined) {
+            const relayVal = validateFailoverRelayInput(body.failoverRelay);
+            if (!relayVal.ok) return sendJson(res, 400, relayVal);
+            body.failoverRelay = relayVal.value;
+          }
 
           const touchesSecurity =
             'security' in body || 'requirePasskeyApproval' in body || 'upstreamProxies' in body;

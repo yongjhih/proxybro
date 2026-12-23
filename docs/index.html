@@ -11,35 +11,65 @@
       --bg: oklch(0.986 0.004 250);
       --surface: oklch(1 0 0);
       --rail: oklch(0.956 0.008 250);
+      --hero-bg: oklch(0.962 0.01 252);
+      --hero-surface: oklch(1 0 0);
+      --hero-fg: oklch(0.18 0.022 252);
+      --hero-muted: oklch(0.42 0.02 252);
+      --hero-border: oklch(0.87 0.014 252);
+      --fg: oklch(0.19 0.02 252);
+      --muted: oklch(0.45 0.02 252);
+      --accent: oklch(0.49 0.19 258);
+      --accent-bright: oklch(0.49 0.19 258);
+      --accent-fg: oklch(0.99 0.003 250);
+      --hero-btn-fg: oklch(0.99 0.003 250);
+      --border: oklch(0.885 0.012 250);
+      --status-ok: oklch(0.52 0.15 155);
+      --status-warn: oklch(0.6 0.15 70);
+      --shadow-frame: 0 24px 64px -20px oklch(0.2 0.03 255 / 0.18);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", Roboto, sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: oklch(0.145 0.014 254);
+      --surface: oklch(0.18 0.015 254);
+      --rail: oklch(0.125 0.014 254);
       --hero-bg: oklch(0.16 0.02 254);
       --hero-surface: oklch(0.205 0.022 254);
       --hero-fg: oklch(0.96 0.006 250);
       --hero-muted: oklch(0.75 0.018 252);
       --hero-border: oklch(0.3 0.024 254);
-      --fg: oklch(0.19 0.02 252);
-      --muted: oklch(0.45 0.02 252);
-      --accent: oklch(0.49 0.19 258);
+      --fg: oklch(0.94 0.008 250);
+      --muted: oklch(0.7 0.018 252);
+      --accent: oklch(0.66 0.17 254);
       --accent-bright: oklch(0.67 0.17 254);
-      --accent-fg: oklch(0.99 0.003 250);
-      --border: oklch(0.885 0.012 250);
-      --status-ok: oklch(0.52 0.15 155);
-      --status-warn: oklch(0.6 0.15 70);
-      --shadow-frame: 0 24px 64px -20px oklch(0.1 0.03 255 / 0.45);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", Roboto, sans-serif;
+      --accent-fg: oklch(0.14 0.016 254);
+      --hero-btn-fg: oklch(0.13 0.02 254);
+      --border: oklch(0.265 0.018 254);
+      --status-ok: oklch(0.72 0.15 155);
+      --status-warn: oklch(0.78 0.15 75);
+      --shadow-frame: 0 24px 64px -20px oklch(0.06 0.03 255 / 0.55);
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: oklch(0.145 0.014 254);
         --surface: oklch(0.18 0.015 254);
         --rail: oklch(0.125 0.014 254);
+        --hero-bg: oklch(0.16 0.02 254);
+        --hero-surface: oklch(0.205 0.022 254);
+        --hero-fg: oklch(0.96 0.006 250);
+        --hero-muted: oklch(0.75 0.018 252);
+        --hero-border: oklch(0.3 0.024 254);
         --fg: oklch(0.94 0.008 250);
         --muted: oklch(0.7 0.018 252);
         --accent: oklch(0.66 0.17 254);
+        --accent-bright: oklch(0.67 0.17 254);
         --accent-fg: oklch(0.14 0.016 254);
+        --hero-btn-fg: oklch(0.13 0.02 254);
         --border: oklch(0.265 0.018 254);
         --status-ok: oklch(0.72 0.15 155);
         --status-warn: oklch(0.78 0.15 75);
+        --shadow-frame: 0 24px 64px -20px oklch(0.06 0.03 255 / 0.55);
       }
     }
 
@@ -129,8 +159,24 @@
     }
     .lang-btn[aria-pressed="true"] {
       background: var(--accent-bright);
-      color: oklch(0.14 0.016 254);
+      color: var(--hero-btn-fg);
       font-weight: 600;
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 1.9rem;
+      border: 1px solid var(--hero-border);
+      border-radius: 0.45rem;
+      background: var(--hero-surface);
+      color: var(--hero-fg);
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .theme-btn:hover {
+      border-color: var(--accent-bright);
     }
 
     /* Buttons */
@@ -159,7 +205,7 @@
     .btn-hero-primary {
       background: var(--accent-bright);
       border-color: var(--accent-bright);
-      color: oklch(0.13 0.02 254);
+      color: var(--hero-btn-fg);
       font-weight: 600;
     }
     .btn-hero-ghost {
@@ -592,6 +638,15 @@
           <button class="lang-btn" data-lang="ja" aria-pressed="false">日本語</button>
           <button class="lang-btn" data-lang="ko" aria-pressed="false">한국어</button>
         </div>
+        <button class="theme-btn" type="button" id="theme-toggle-btn" aria-label="Toggle Light/Dark Theme" title="Toggle Light/Dark Theme">
+          <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="theme-icon-moon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
         <a class="btn btn-hero-primary btn-sm" href="app/" data-i18n="navLaunch">Open App</a>
       </div>
     </div>
@@ -694,14 +749,14 @@
 
           <article class="feature-row">
             <div class="feature-copy">
-              <h3 data-i18n="f3Title">手機窄屏、平板、Surface Duo 雙螢幕皆可直接操控</h3>
+              <h3 data-i18n="f3Title">手機窄屏、平板、Surface Duo (iPhone Duo) 雙螢幕與多伺服器連線</h3>
               <p data-i18n="f3Body">
-                proxybro Web App 本身就是標準 Proxy Client。手機直接打開首頁即可一鍵下載 CA 並透過底部導覽列切換範圍、流量、檢視與 AI 對話；在 Surface Duo 等雙螢幕摺疊機上自動避開中央轉軸分欄顯示。
+                proxybro Web App 本身就是標準 Proxy Client。未連線時自動進入離線瀏覽模式自由玩弄模擬流量；上線後可同時接上多個 Proxy Server，且伺服器可設定請求失敗時自動 Relay 到其他備援 Proxy Server。在 Surface Duo (iPhone Duo) 雙螢幕摺疊機上自動避開中央轉軸分欄顯示。
               </p>
               <ul class="feature-list">
                 <li data-i18n="f3Li1">非 loopback 遠端連線需透過主機＋手機雙向 Passkey 互相認證</li>
-                <li data-i18n="f3Li2">遠端寫入規則需再次觸發裝置 Passkey 授權，安全設定變更嚴格防護</li>
-                <li data-i18n="f3Li3">完整支援繁體中文、English、日本語、한국어 四語系即時切換</li>
+                <li data-i18n="f3Li2">多 Proxy Server 彙整檢視 ＋ 請求失敗（斷線／5xx）自動 Relay 到備援代理</li>
+                <li data-i18n="f3Li3">完整支援繁體中文、English、日本語、한국어 四語系與明暗佈景切換</li>
               </ul>
             </div>
             <figure class="feature-figure mobile-showcase">
@@ -869,6 +924,7 @@ npx proxybro recipe failures</code></pre>
         '    SSRF["Localhost SSRF Guard<br/>(Fail-Closed DNS + IPv6)"]',
         '    CA["Zero-Dep X.509 v3 CA<br/>(~/.proxybro/ca/)"]',
         '    PIPE["Rule Pipeline<br/>Headers, Mock, forwardTo, WS/SSE"]',
+        '    RELAY["Failover Relay<br/>(Peer Proxy on Error / 5xx)"]',
         '    STORE["O(1) Map Store (50k cap)<br/>Atomic ~/.proxybro Persistence"]',
         '    API["REST /api/* · SSE /api/events<br/>MCP /mcp &amp; /app/mcp · CA /ca"]',
         '  end',
@@ -877,6 +933,7 @@ npx proxybro recipe failures</code></pre>
         '  U --> MUX',
         '  MUX -->|"Proxy HTTP / CONNECT / WS"| SSRF',
         '  SSRF --> CA --> PIPE --> STORE',
+        '  PIPE -.->|"On Error / 5xx (Optional)"| RELAY',
         '  MUX -->|"Management &amp; Static App"| API',
         '  STORE <--> API'
       ].join('\n'),
@@ -927,30 +984,40 @@ npx proxybro recipe failures</code></pre>
       ].join('\n')
     };
 
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: prefersDark ? 'dark' : 'neutral',
-      securityLevel: 'strict',
-      flowchart: { curve: 'basis', htmlLabels: true, useMaxWidth: false },
-      sequence: { useMaxWidth: false, actorMargin: 45, messageMargin: 32 }
-    });
+    let renderSeq = 0;
+    async function renderMermaidDiagrams(isDark) {
+      renderSeq += 1;
+      const seq = renderSeq;
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: isDark ? 'dark' : 'neutral',
+        securityLevel: 'strict',
+        flowchart: { curve: 'basis', htmlLabels: true, useMaxWidth: false },
+        sequence: { useMaxWidth: false, actorMargin: 45, messageMargin: 32 }
+      });
 
-    for (const slot of document.querySelectorAll('.mermaid-slot')) {
-      const key = slot.dataset.diagram;
-      const src = DIAGRAMS[key];
-      if (!src) continue;
-      try {
-        const { svg } = await mermaid.render(`m-${key}`, src);
-        slot.innerHTML = svg;
-        const svgEl = slot.querySelector('svg');
-        if (svgEl) {
-          svgEl.removeAttribute('style');
+      for (const slot of document.querySelectorAll('.mermaid-slot')) {
+        const key = slot.dataset.diagram;
+        const src = DIAGRAMS[key];
+        if (!src) continue;
+        try {
+          const { svg } = await mermaid.render(`m-${key}-${seq}`, src);
+          slot.innerHTML = svg;
+          const svgEl = slot.querySelector('svg');
+          if (svgEl) {
+            svgEl.removeAttribute('style');
+          }
+        } catch (err) {
+          slot.textContent = src;
         }
-      } catch (err) {
-        slot.textContent = src;
       }
     }
+
+    const initialDark = document.documentElement.dataset.theme === 'dark';
+    await renderMermaidDiagrams(initialDark);
+    window.addEventListener('proxybro:theme-change', (ev) => {
+      void renderMermaidDiagrams(Boolean(ev.detail?.dark));
+    });
   </script>
 
   <script>
@@ -973,22 +1040,22 @@ npx proxybro recipe failures</code></pre>
         tabMobile: '手機窄屏',
         featHeading: '不用改 App、不用等後端，幾秒內重現任何網路情境',
         featSub: '從本機瀏覽器、指令列到同一 Wi-Fi 的測試手機，所有流量統一彙整於 50,000 筆虛擬化列表，每一次改寫都透明記錄。',
-        f1Title: '一鍵 Mock、轉發與精準鎖定單台裝置',
-        f1Body: '看到任何請求即可一鍵轉成 Mock 回應，設定狀態碼、延遲、限速或斷線錯誤；前後端聯調時用 forwardTo 導向測試站並自動注入 x-env 標頭，只作用在你的測試手機，絕不干擾同 Wi-Fi 的同事。',
-        f1Li1: '自動解碼 gzip / brotli / zstd、無 Schema Protobuf 與 Base64 內容',
-        f1Li2: '時間軸總覽即時圈選區間，同步收斂左側主機、串流與規則清單',
-        f1Li3: '畫面上的 Authorization / Cookie 預設遮罩，點擊才顯示',
+        f1Title: '一鍵 Mock、ReJSON 自動解碼還原、精準鎖定單台裝置',
+        f1Body: '預設直接美化並遞迴解碼巢狀 JSON / Base64 / JWT（ReJSON），支援全局 Vim 模式直接編輯並按原始編碼一鍵加入 Mock；前後端聯調時用 forwardTo 導向測試站並注入 x-env 標頭，只作用在你的測試手機，絕不干擾同 Wi-Fi 同事。',
+        f1Li1: '自動解碼 gzip / brotli / zstd、無 Schema Protobuf 與 ReJSON 並於送出 Mock 時自動還原原編碼',
+        f1Li2: 'Chrome DevTools 級可縮放時間軸瀑布流 ＋ WS/SSE 混排 ＋ 連續相同請求自動群組合併',
+        f1Li3: '畫面上的 Authorization / Cookie 預設遮罩，點擊才顯示；支援一鍵回到已選取項目',
         f2Title: '內建 AI 對話、MCP 伺服器與 CLI 三端完全一致',
-        f2Body: '直接在 App 右側打開 AI 對話查詢失敗請求、最慢端點或建立 Mock；AI 代理也可透過 /mcp、/app/mcp 與低 Token Recipes 精準操作，不再傾倒整頁 JSON。',
+        f2Body: '直接在頂部工具列開啟全局 AI 對話查詢失敗請求、最慢端點或建立 Mock（可用 @#N 指定項目）；AI 代理也可透過 /mcp、/app/mcp 與低 Token Recipes 精準操作，不再傾倒整頁 JSON。',
         f2Li1: '內建 5 組低 Token Recipes：failures、slowest、endpoints、mocks、changes',
         f2Li2: '支援 /app/mcp 唯讀端點，可由 Agent 遠端聚焦你正在看的畫面',
         f2Li3: '靜態文件站合規提供 MCP Pages，一鍵加入本機 ai-proxy',
         mcpCta: '一鍵加入 local ai-proxy',
-        f3Title: '手機窄屏、平板、Surface Duo 雙螢幕皆可直接操控',
-        f3Body: 'proxybro Web App 本身就是標準 Proxy Client。手機直接打開首頁即可一鍵下載 CA 並透過底部導覽列切換範圍、流量、檢視與 AI 對話；在 Surface Duo 等雙螢幕摺疊機上自動避開中央轉軸分欄顯示。',
-        f3Li1: '非 loopback 遠端連線需透過主機＋手機雙向 Passkey 互相認證',
-        f3Li2: '遠端寫入規則需再次觸發裝置 Passkey 授權，安全設定變更嚴格防護',
-        f3Li3: '完整支援繁體中文、English、日本語、한국어 四語系即時切換',
+        f3Title: '手機窄屏、平板、Surface Duo (iPhone Duo) 雙螢幕與多伺服器連線',
+        f3Body: 'proxybro Web App 本身就是標準 Proxy Client。未連線時自動進入離線瀏覽模式自由玩弄模擬流量；上線後可同時接上多個 Proxy Server，且伺服器可設定請求失敗時自動 Relay 到其他備援 Proxy Server。在 Surface Duo (iPhone Duo) 雙螢幕摺疊機上自動避開中央轉軸分欄顯示。',
+        f3Li1: '非 loopback 遠端連線需透過主機＋手機雙向 Passkey 互相認證，並支援已註冊裝置免重複配對',
+        f3Li2: '多 Proxy Server 同時連線彙整流量 ＋ 伺服器端請求失敗（斷線／5xx）自動 Relay 備援',
+        f3Li3: '完整支援繁體中文、English、日本語、한국어 四語系與明暗佈景即時切換',
         qsHeading: '30 秒開始攔截第一筆流量',
         qsSub: '單一 Node.js 22 程序，不修改系統設定，所有本機憑證與規則集中保存於 ~/.proxybro。',
         qs1Title: '1. 啟動並自動開啟本機 App',
@@ -1036,22 +1103,22 @@ npx proxybro recipe failures</code></pre>
         tabMobile: 'Mobile View',
         featHeading: 'Reproduce any API state in seconds, without touching app or backend code',
         featSub: 'Capture browsers, CLI tools, and Wi-Fi/USB phones in one virtualized 50,000-record workspace where every proxy mutation is transparently stamped.',
-        f1Title: '1-click Mocks, forwardTo & single-device scoping',
-        f1Body: 'Turn any captured response into a mock with custom status, delay, throttling, or network errors. Forward requests to staging and inject x-env headers for your test phone only, never disrupting teammates on the same Wi-Fi.',
-        f1Li1: 'Automatic gzip / brotli / zstd decompression, schema-less Protobuf, and Base64 decoding',
-        f1Li2: 'Interactive overview timeline range narrows hosts, streams, and rules simultaneously',
-        f1Li3: 'Captured Authorization & Cookie secrets stay masked until clicked',
-        f2Title: 'Built-in AI Chat, MCP server & CLI with 3-way parity',
-        f2Body: 'Ask the built-in AI Chat about failures, slowest endpoints, or quick mocks. AI agents connect to /mcp or read-only /app/mcp using low-token table recipes instead of dumping raw JSON.',
+        f1Title: '1-click Mocks, ReJSON auto-decode & wire re-encoding, single-device scope',
+        f1Body: 'Bodies open pre-formatted and recursively decoded (nested JSON, Base64, JWT via ReJSON) with Global Vim Mode editing; saving a Mock automatically re-encodes back to the exact original wire format. Forward to staging with x-env headers scoped to your test phone only.',
+        f1Li1: 'Automatic gzip / brotli / zstd, schema-less Protobuf, and ReJSON preview with lossless wire re-encoding for Mocks',
+        f1Li2: 'Zoomable Chrome DevTools-style Timeline Waterfall, interleaved WS/SSE frames, and consecutive request grouping',
+        f1Li3: 'Captured Authorization & Cookie secrets stay masked until clicked; 1-click Locate Selected jumps right back to your item',
+        f2Title: 'Global AI Chat, MCP server & CLI with 3-way parity',
+        f2Body: 'Open Global AI Chat from the top bar to ask about the entire traffic list (or @#N a specific item). AI agents connect to /mcp or read-only /app/mcp using low-token table recipes instead of dumping raw JSON.',
         f2Li1: '5 built-in compact recipes: failures, slowest, endpoints, mocks, changes',
         f2Li2: 'Read-only /app/mcp lets agents focus views right inside your open browser tab',
         f2Li3: 'Compliant static MCP Page verified by ai-proxy doctor with 1-click connect',
         mcpCta: 'Add to local ai-proxy',
-        f3Title: 'Desktop, Surface Duo foldables, Tablet & narrow phone screens',
-        f3Body: 'Because the proxybro App is a standard web client, you can open it on your phone to download the CA and operate your proxy server remotely, with hinge-aware CSS Viewport Segments on Surface Duo.',
-        f3Li1: 'Non-loopback clients authenticate via Mutual Host + Client WebAuthn Passkeys',
-        f3Li2: 'Remote write operations require fresh Client Passkey re-verification',
-        f3Li3: 'Full 4-language runtime i18n: Traditional Chinese, English, Japanese, Korean',
+        f3Title: 'Desktop, Surface Duo (iPhone Duo), Tablet, Phone & Multi-Proxy Relay',
+        f3Body: 'Open the hosted App offline in Browse Mode to play with Simulate Traffic freely, or connect to multiple proxybro servers simultaneously. Each proxy server can automatically relay failed requests (network error / 5xx) to backup peer proxy servers, with hinge-aware layouts on Surface Duo (iPhone Duo).',
+        f3Li1: 'Non-loopback clients authenticate via Mutual Host + Client WebAuthn Passkeys with instant device reconnect',
+        f3Li2: 'Multi-server traffic aggregation + configurable server-side failover relay to peer proxy servers',
+        f3Li3: 'Full 4-language runtime i18n (zh-TW / EN / JA / KO) + Light & Dark themes everywhere',
         qsHeading: 'Capture your first request in 30 seconds',
         qsSub: 'One Node.js 22 process, zero system modifications, all local CA & rules stored neatly in ~/.proxybro.',
         qs1Title: '1. Start & auto-open the local App',
@@ -1110,11 +1177,11 @@ npx proxybro recipe failures</code></pre>
         f2Li2: '読み取り専用 /app/mcp で開いている App 画面をそのままフォーカス連携',
         f2Li3: 'ai-proxy doctor 検証済みの静的 MCP Page をワンクリック追加可能',
         mcpCta: 'local ai-proxy に追加',
-        f3Title: 'デスクトップ、Surface Duo、タブレット、スマホ狭幅に完全対応',
-        f3Body: 'スマホから直接プロキシサーバーへ接続し、ボトムタブで快適に操作可能。Surface Duo などの 2 画面折りたたみ端末ではヒンジを避けて左右に最適配置します。',
-        f3Li1: 'loopback 外の接続にはホスト＋端末の相互 WebAuthn Passkey 認証を必須化',
-        f3Li2: 'リモートからの書き込み時は端末 Passkey による再認証を要求',
-        f3Li3: '繁體中文・English・日本語・한국어 の 4 言語を即時切替',
+        f3Title: 'デスクトップ、Surface Duo (iPhone Duo)、タブレット、スマホ & 複数プロキシ連携',
+        f3Body: '未接続時はオフライン閲覧モードで模擬トラフィックを自由に操作でき、接続時は複数の Proxy Server へ同時接続可能。さらにリクエスト失敗時に別の Proxy Server へ自動 Relay する設定にも対応し、Surface Duo (iPhone Duo) の 2 画面ヒンジも自動回避します。',
+        f3Li1: 'loopback 外の接続にはホスト＋端末の相互 WebAuthn Passkey 認証と登録済み端末の高速再接続に対応',
+        f3Li2: '複数 Proxy Server 集約 ＋ ネットワークエラー／5xx 時のピアプロキシ自動 Relay 設定',
+        f3Li3: '繁體中文・English・日本語・한국어 の 4 言語 & ライト／ダークテーマ完全対応',
         qsHeading: '30 秒で最初の通信を捕捉',
         qsSub: 'Node.js 22 単一プロセスで動作し、CA やルールは ~/.proxybro に整理して保存されます。',
         qs1Title: '1. 起動してローカル App を自動表示',
@@ -1173,11 +1240,11 @@ npx proxybro recipe failures</code></pre>
         f2Li2: '읽기 전용 /app/mcp로 에이전트가 열린 브라우저 화면을 즉시 포커스',
         f2Li3: 'ai-proxy doctor 검증 완료 정적 MCP Page 원클릭 등록 지원',
         mcpCta: 'local ai-proxy에 추가',
-        f3Title: '데스크톱, Surface Duo 폴더블, 태블릿 & 모바일 좁은 화면 지원',
-        f3Body: '웹 앱 자체가 프록시 클라이언트이므로 휴대폰에서 직접 접속해 CA 다운로드와 하단 4탭으로 제어할 수 있으며, Surface Duo 듀얼 스크린에서는 힌지를 피해 좌우 분할 배치됩니다.',
-        f3Li1: 'loopback 외 원격 연결은 호스트+기기 양방향 WebAuthn Passkey 상호 인증 필수',
-        f3Li2: '원격 쓰기 작업 시 기기 Passkey 재인증 및 보안 정책 엄격 보호',
-        f3Li3: '繁體中文 · English · 日本語 · 한국어 4개 국어 실시간 전환',
+        f3Title: '데스크톱, Surface Duo (iPhone Duo), 태블릿, 모바일 & 다중 프록시 릴레이',
+        f3Body: '미연결 시 오프라인 탐색 모드에서 모의 트래픽을 자유롭게 테스트할 수 있으며, 여러 Proxy Server에 동시 연결할 수 있습니다. 요청 실패 시 다른 Proxy Server로 자동 Relay 설정도 지원하며 Surface Duo (iPhone Duo) 듀얼 스크린 힌지를 자동 회피합니다.',
+        f3Li1: 'loopback 외 원격 연결은 호스트+기기 양방향 WebAuthn Passkey 상호 인증 및 빠른 재연결 지원',
+        f3Li2: '다중 Proxy Server 트래픽 통합 + 네트워크 오류/5xx 발생 시 피어 프록시 자동 Relay',
+        f3Li3: '繁體中文 · English · 日本語 · 한국어 4개 국어 및 라이트/다크 테마 완벽 지원',
         qsHeading: '30초 만에 첫 트래픽 캡처 시작',
         qsSub: 'Node.js 22 단일 프로세스, 시스템 설정 무변경, 모든 CA와 규칙은 ~/.proxybro에 저장됩니다.',
         qs1Title: '1. 실행 및 로컬 App 자동 열기',
@@ -1255,6 +1322,37 @@ npx proxybro recipe failures</code></pre>
         copyBtn.textContent = I18N[currentLang].copiedBtn;
         setTimeout(() => (copyBtn.textContent = I18N[currentLang].copyBtn), 1600);
       } catch {}
+    });
+
+    // Theme toggle (Light / Dark) with system fallback + Mermaid diagram live re-theme
+    const THEME_STORAGE_KEY = 'proxybro:docs-theme';
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const sunIcon = document.getElementById('theme-icon-sun');
+    const moonIcon = document.getElementById('theme-icon-moon');
+
+    function applyTheme(dark, persist) {
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      sunIcon.classList.toggle('hidden', !dark);
+      moonIcon.classList.toggle('hidden', dark);
+      if (persist) {
+        try {
+          window.localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+        } catch {}
+      }
+      window.dispatchEvent(new CustomEvent('proxybro:theme-change', { detail: { dark } }));
+    }
+
+    let initialThemeDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    try {
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === 'dark') initialThemeDark = true;
+      else if (savedTheme === 'light') initialThemeDark = false;
+    } catch {}
+    applyTheme(initialThemeDark, false);
+
+    themeToggleBtn.addEventListener('click', () => {
+      const nextDark = document.documentElement.dataset.theme !== 'dark';
+      applyTheme(nextDark, true);
     });
 
     const navLang = (navigator.language || 'zh-TW').toLowerCase();

@@ -4,6 +4,7 @@ export interface AppMessages {
   readonly appName: string;
   readonly connected: string;
   readonly previewMode: string;
+  readonly browseModeHint: string;
   readonly reconnect: string;
   readonly filterPlaceholder: string;
   readonly copyLink: string;
@@ -151,6 +152,22 @@ export interface AppMessages {
   readonly networkProfileLatency: string;
   readonly networkProfileDownKbps: string;
   readonly networkProfileUpKbps: string;
+  readonly multiServersTitle: string;
+  readonly multiServersHint: string;
+  readonly multiServerAddBtn: string;
+  readonly multiServerNamePlaceholder: string;
+  readonly multiServerUrlPlaceholder: string;
+  readonly multiServerPrimary: string;
+  readonly multiServerSetPrimary: string;
+  readonly multiServerOnline: string;
+  readonly multiServerOffline: string;
+  readonly failoverRelayTitle: string;
+  readonly failoverRelayDesc: string;
+  readonly failoverRelayEnable: string;
+  readonly failoverRelayOnError: string;
+  readonly failoverRelayOn5xx: string;
+  readonly failoverRelayAddTarget: string;
+  readonly failoverRelayEmpty: string;
   readonly validationErrorPrefix: string;
   // AI Chat
   readonly chatTitle: string;
@@ -215,7 +232,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
   'zh-TW': {
     appName: 'proxybro',
     connected: '已連線',
-    previewMode: '離線預覽',
+    previewMode: '瀏覽模式',
+    browseModeHint: '未連線代理伺服器，目前為離線瀏覽模式——可自由使用「模擬流量」體驗分組、串流、ReJSON 與 Mock。',
     reconnect: '連線本機代理',
     filterPlaceholder: '篩選條件：詞彙、*、-排除、body:關鍵字（按 / 聚焦）',
     copyLink: '複製連結',
@@ -363,6 +381,22 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     networkProfileLatency: '延遲 (ms)',
     networkProfileDownKbps: '下載 (KB/s)',
     networkProfileUpKbps: '上傳 (KB/s)',
+    multiServersTitle: '多 Proxy Server 連線',
+    multiServersHint: '可同時接上多個 proxybro 伺服器彙整流量，或隨時切換主控伺服器（API Key 僅暫存於記憶體）。',
+    multiServerAddBtn: '新增伺服器',
+    multiServerNamePlaceholder: '名稱（例：QA 機）',
+    multiServerUrlPlaceholder: 'http://192.168.1.50:8888',
+    multiServerPrimary: '主控',
+    multiServerSetPrimary: '設為主控',
+    multiServerOnline: '在線',
+    multiServerOffline: '離線',
+    failoverRelayTitle: '請求失敗自動 Relay 到其他 Proxy Server',
+    failoverRelayDesc: '當本機 Proxy Server 請求上游失敗時，可選擇自動轉送至下方啟用的備援 Proxy Server。',
+    failoverRelayEnable: '啟用請求失敗自動 Relay',
+    failoverRelayOnError: '網路連線失敗時 Relay（逾時／拒絕連線）',
+    failoverRelayOn5xx: '上游回傳 5xx 錯誤時 Relay',
+    failoverRelayAddTarget: '新增 Relay 伺服器',
+    failoverRelayEmpty: '尚未設定備援 Relay Proxy Server。',
     validationErrorPrefix: '驗證失敗：',
     chatTitle: 'proxybro AI 助理',
     chatSessionMarker: 'proxybro MCP 對話（針對整個流量列表）',
@@ -423,7 +457,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
   en: {
     appName: 'proxybro',
     connected: 'Connected',
-    previewMode: 'Preview',
+    previewMode: 'Browse Mode',
+    browseModeHint: 'Not connected — Browse Mode lets you freely play with Simulate Traffic, grouping, streams, ReJSON & local Mocks.',
     reconnect: 'Connect Proxy',
     filterPlaceholder: 'Filter: terms, *, -exclusion, body:word (press / to focus)',
     copyLink: 'Copy Link',
@@ -571,6 +606,22 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     networkProfileLatency: 'Latency (ms)',
     networkProfileDownKbps: 'Download (KB/s)',
     networkProfileUpKbps: 'Upload (KB/s)',
+    multiServersTitle: 'Multi-Proxy Server Connections',
+    multiServersHint: 'Connect to multiple proxybro servers simultaneously to aggregate traffic or switch your primary server (keys stay in memory only).',
+    multiServerAddBtn: 'Add Server',
+    multiServerNamePlaceholder: 'Name (e.g. QA Mac)',
+    multiServerUrlPlaceholder: 'http://192.168.1.50:8888',
+    multiServerPrimary: 'Primary',
+    multiServerSetPrimary: 'Set Primary',
+    multiServerOnline: 'Online',
+    multiServerOffline: 'Offline',
+    failoverRelayTitle: 'Failover Relay to Peer Proxy Servers',
+    failoverRelayDesc: 'When this proxy server fails to reach an upstream host, automatically relay the request to enabled peer proxy servers below.',
+    failoverRelayEnable: 'Enable failover relay on request failure',
+    failoverRelayOnError: 'Relay on network / connection error',
+    failoverRelayOn5xx: 'Relay on upstream 5xx response',
+    failoverRelayAddTarget: 'Add Relay Target',
+    failoverRelayEmpty: 'No failover relay peer servers configured yet.',
     validationErrorPrefix: 'Validation refused: ',
     chatTitle: 'proxybro AI Assistant',
     chatSessionMarker: 'proxybro MCP Chat (Whole Traffic List)',
@@ -631,7 +682,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
   ja: {
     appName: 'proxybro',
     connected: '接続済み',
-    previewMode: 'プレビュー',
+    previewMode: '閲覧モード',
+    browseModeHint: 'プロキシ未接続のため閲覧モードです。「模擬通信」でグルーピング・ReJSON・モックを自由に試せます。',
     reconnect: 'プロキシへ接続',
     filterPlaceholder: '絞り込み：語句、*、-除外、body:キーワード（/ で移動）',
     copyLink: 'リンクをコピー',
@@ -779,6 +831,22 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     networkProfileLatency: '遅延 (ms)',
     networkProfileDownKbps: '下り (KB/s)',
     networkProfileUpKbps: '上り (KB/s)',
+    multiServersTitle: '複数 Proxy Server 接続',
+    multiServersHint: '複数の proxybro サーバーへ同時接続してトラフィックを集約したり、主接続先を切り替えられます（キーはメモリ内のみ保持）。',
+    multiServerAddBtn: 'サーバー追加',
+    multiServerNamePlaceholder: '名前（例：QA端末）',
+    multiServerUrlPlaceholder: 'http://192.168.1.50:8888',
+    multiServerPrimary: 'プライマリ',
+    multiServerSetPrimary: '主接続にする',
+    multiServerOnline: 'オンライン',
+    multiServerOffline: 'オフライン',
+    failoverRelayTitle: 'リクエスト失敗時の他 Proxy Server への Relay',
+    failoverRelayDesc: '上流へのリクエスト失敗時に、有効化された別プロキシサーバーへ自動リレーします。',
+    failoverRelayEnable: '失敗時の自動 Relay を有効化',
+    failoverRelayOnError: 'ネットワーク／接続エラー時に Relay',
+    failoverRelayOn5xx: '上流 5xx 応答時に Relay',
+    failoverRelayAddTarget: 'Relay 先を追加',
+    failoverRelayEmpty: 'Relay 先のピアプロキシはまだ登録されていません。',
     validationErrorPrefix: '検証エラー：',
     chatTitle: 'proxybro AI アシスタント',
     chatSessionMarker: 'proxybro MCP チャット（通信一覧全体）',
@@ -839,7 +907,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
   ko: {
     appName: 'proxybro',
     connected: '연결됨',
-    previewMode: '미리보기',
+    previewMode: '탐색 모드',
+    browseModeHint: '프록시 미연결 상태의 오프라인 탐색 모드입니다. 모의 트래픽으로 그룹화·ReJSON·Mock을 자유롭게 테스트하세요.',
     reconnect: '프록시 연결',
     filterPlaceholder: '필터: 검색어, *, -제외, body:단어 (/ 키로 이동)',
     copyLink: '링크 복사',
@@ -987,6 +1056,22 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     networkProfileLatency: '지연 (ms)',
     networkProfileDownKbps: '다운로드 (KB/s)',
     networkProfileUpKbps: '업로드 (KB/s)',
+    multiServersTitle: '다중 Proxy Server 연결',
+    multiServersHint: '여러 proxybro 서버에 동시에 연결해 트래픽을 통합하거나 기본 서버를 전환할 수 있습니다 (키는 메모리에만 유지).',
+    multiServerAddBtn: '서버 추가',
+    multiServerNamePlaceholder: '이름 (예: QA 장비)',
+    multiServerUrlPlaceholder: 'http://192.168.1.50:8888',
+    multiServerPrimary: '기본',
+    multiServerSetPrimary: '기본으로 설정',
+    multiServerOnline: '온라인',
+    multiServerOffline: '오프라인',
+    failoverRelayTitle: '요청 실패 시 다른 Proxy Server로 자동 Relay',
+    failoverRelayDesc: '이 프록시 서버에서 업스트림 요청이 실패하면 아래 활성화된 피어 프록시 서버로 자동 릴레이합니다.',
+    failoverRelayEnable: '요청 실패 시 자동 Relay 활성화',
+    failoverRelayOnError: '네트워크 / 연결 오류 시 Relay',
+    failoverRelayOn5xx: '업스트림 5xx 응답 시 Relay',
+    failoverRelayAddTarget: 'Relay 대상 추가',
+    failoverRelayEmpty: '설정된 Relay 피어 프록시 서버가 없습니다.',
     validationErrorPrefix: '검증 거부: ',
     chatTitle: 'proxybro AI 어시스턴트',
     chatSessionMarker: 'proxybro MCP 채팅 (전체 트래픽 목록)',

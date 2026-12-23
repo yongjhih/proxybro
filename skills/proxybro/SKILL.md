@@ -104,7 +104,20 @@ proxybro slow custom --name "Elevator" --latency 900 --down 32000 --up 16000
 proxybro slow off
 ```
 
-### 7. Simulated Traffic Generator (Verification)
+### 7. Failover Relay to Peer Proxy Servers
+
+```bash
+# Inspect current failover relay settings
+proxybro relay list
+# Add a backup peer proxy server and enable relay on network error or 5xx
+proxybro relay add "Staging Proxy" http://192.168.1.50:8888 --on-5xx
+# Toggle relay on/off or remove a target
+proxybro relay enable --on-5xx
+proxybro relay disable
+proxybro relay remove <target-id>
+```
+
+### 8. Simulated Traffic Generator (Verification)
 
 ```bash
 # Send 1 round of diverse simulated traffic (gzip, brotli, 404, 503, slow, Protobuf, SSE, WS)
