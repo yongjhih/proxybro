@@ -108,7 +108,16 @@ On iOS, packet interception MUST run inside an **`NEPacketTunnelProvider` App Ex
 | **Node.js / V8** (`nodejs-mobile`) | ~45–90 MB (V8 isolate alone approaches 50 MB) | **No** — killed immediately on iOS; only viable on Android | Android only |
 | **Swift + Kotlin separately** | ~10–18 MB each | Yes, but requires implementing HTTP/TLS/WS/SSE/Rules/MCP **twice** | No (2x maintenance) |
 
-### 3.3 Additional Benefits of Rust for a Debugging Proxy
+### 3.3 Why Not Flutter or KMP (Kotlin Multiplatform)?
+
+Because mobile proxy apps have **two separate layers** — the **Packet/MITM Engine** and the **App UI/Shell** — Flutter and KMP evaluate differently at each layer:
+
+| Layer | Flutter (Dart) | KMP / KMM (Kotlin Multiplatform) | Chosen Stack |
+|---|---|---|---|
+| **Packet & MITM Engine** (inside iOS 50 MB `NEPacketTunnelProvider`) | **Not viable**: Dart VM / Flutter Engine cannot run inside an iOS Network Extension and exceeds the 50 MB Jetsam cap; lacks pure-Dart TUN TCP/IP (`smoltcp`) & dynamic TLS MITM (`rcgen`) crates | **Impractical**: Kotlin/Native compiles via LLVM, but still carries a GC (risky near iOS 50 MB bursts) and lacks pure-Kotlin L3/L4 TCP/IP & dynamic TLS MITM cert-minting ecosystems (Ktor is high-level HTTP only) | **Rust** (`smoltcp` + `tokio` + `hyper` + `rustls` + `rcgen`, ~8–18 MB RAM, zero GC) |
+| **App UI & Shell** | **Viable alternative** if building a dedicated 120fps native mobile UI (similar to Reqable, paired with `flutter_rust_bridge`); tradeoff is maintaining a **second UI** alongside `@proxybro/ui` (ReJSON, Vim, Shiki, Perfetto Timeline, 4-lang i18n) while still writing native Kotlin `VpnService` & Swift `NEPacketTunnelProvider` bridges | **Viable for Kotlin-heavy teams** via Compose Multiplatform, but adds a 4th primary language (TS + Rust + Kotlin + Swift) and still duplicates `@proxybro/ui` | **Thin Kotlin/Swift Shell + WebView (`@proxybro/ui` + `@proxybro/client`)** for 100% single-codebase UI parity; optional native Flutter UI remains cleanly possible later because everything talks over the same `:8888` `/api/*` contract |
+
+### 3.4 Additional Benefits of Rust for a Debugging Proxy
 
 - **Memory safety on untrusted network bytes**: Parsing arbitrary HTTP/1.1, TLS ClientHello/SNI, WebSocket frames, Protobuf wire types, and gzip/brotli/zstd decompression without C/C++ buffer-overflow risks.
 - **Mature zero-C-dependency networking crates**:
