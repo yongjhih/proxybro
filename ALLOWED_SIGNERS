@@ -1,0 +1,4 @@
+# Official public signing keys for verifying proxybro releases (`ssh-keygen -Y verify`)
+# Verify a downloaded DMG:
+#   ssh-keygen -Y verify -f ALLOWED_SIGNERS -I yongjhih -n file -s proxybro-v0.1.1-macos-arm64.dmg.sha256.sig < proxybro-v0.1.1-macos-arm64.dmg.sha256 && shasum -a 256 -c proxybro-v0.1.1-macos-arm64.dmg.sha256
+yongjhih namespaces="file,git" ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEzwzVLjdc7NdgN8Y9Kmu51aZrLffF1QE6k/UIkLzCT9So9gtGBAU2oWeqpKCToprLwCzEYFKavOduF9FnB9hJk=

@@ -253,12 +253,30 @@ const infoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 writeFileSync(join(CONTENTS_DIR, 'Info.plist'), infoPlist);
 
-// 7. Ad-hoc sign bundle on macOS so Gatekeeper recognizes a coherent app bundle
+// 7. Code-sign bundle on macOS: uses Apple Developer ID when APPLE_CODESIGN_IDENTITY is set,
+// otherwise falls back to ad-hoc `-` signing so the bundle remains coherent locally.
+const appleIdentity = process.env.APPLE_CODESIGN_IDENTITY || '';
 if (process.platform === 'darwin') {
   try {
-    execFileSync('codesign', ['--force', '--deep', '--sign', '-', APP_DIR], { stdio: 'ignore' });
-  } catch {
-    // non-fatal
+    if (appleIdentity) {
+      console.log(`Signing proxybro.app with Apple Developer ID: ${appleIdentity}`);
+      if (bundleNode && existsSync(join(BIN_DIR, 'node'))) {
+        execFileSync(
+          'codesign',
+          ['--force', '--options', 'runtime', '--timestamp', '--sign', appleIdentity, join(BIN_DIR, 'node')],
+          { stdio: 'inherit' }
+        );
+      }
+      execFileSync(
+        'codesign',
+        ['--force', '--deep', '--options', 'runtime', '--timestamp', '--sign', appleIdentity, APP_DIR],
+        { stdio: 'inherit' }
+      );
+    } else {
+      execFileSync('codesign', ['--force', '--deep', '--sign', '-', APP_DIR], { stdio: 'ignore' });
+    }
+  } catch (err) {
+    if (appleIdentity) throw err;
   }
 }
 
@@ -296,9 +314,111 @@ execFileSync(
   { stdio: 'inherit' }
 );
 
+// 9b. Optional Apple Developer ID DMG signing + Notarization + Stapling (Gatekeeper verified)
+if (process.platform === 'darwin' && appleIdentity) {
+  execFileSync('codesign', ['--force', '--timestamp', '--sign', appleIdentity, dmgPath], { stdio: 'inherit' });
+  const notaryProfile = process.env.APPLE_NOTARY_PROFILE || '';
+  const appleId = process.env.APPLE_ID || '';
+  const appleTeamId = process.env.APPLE_TEAM_ID || '';
+  const appleAppPassword = process.env.APPLE_APP_PASSWORD || '';
+  if (notaryProfile) {
+    console.log(`Submitting ${dmgName} for Apple Notarization (profile: ${notaryProfile})...`);
+    execFileSync('xcrun', ['notarytool', 'submit', dmgPath, '--keychain-profile', notaryProfile, '--wait'], {
+      stdio: 'inherit'
+    });
+    execFileSync('xcrun', ['stapler', 'staple', dmgPath], { stdio: 'inherit' });
+  } else if (appleId && appleTeamId && appleAppPassword) {
+    console.log(`Submitting ${dmgName} for Apple Notarization (Apple ID)...`);
+    execFileSync(
+      'xcrun',
+      [
+        'notarytool',
+        'submit',
+        dmgPath,
+        '--apple-id',
+        appleId,
+        '--team-id',
+        appleTeamId,
+        '--password',
+        appleAppPassword,
+        '--wait'
+      ],
+      { stdio: 'inherit' }
+    );
+    execFileSync('xcrun', ['stapler', 'staple', dmgPath], { stdio: 'inherit' });
+  }
+}
+
+const sha256Path = join(OUT_DIR, `${dmgName}.sha256`);
 const sha256 = createHash('sha256').update(readFileSync(dmgPath)).digest('hex');
-writeFileSync(join(OUT_DIR, `${dmgName}.sha256`), `${sha256}  ${dmgName}\n`);
+writeFileSync(sha256Path, `${sha256}  ${dmgName}\n`);
+
+// 10. Optional detached cryptographic signature on the `.sha256` manifest (SSH `.sig` and/or GPG `.asc`)
+// Signing the tiny `.sha256` checksum file proves both signer identity and full DMG integrity in milliseconds
+// without streaming 20+ MB through hardware signing agents (Secure Enclave / YubiKey / 1Password).
+const shouldSign = !process.argv.includes('--no-sign') && process.env.SIGN_DMG !== '0' && process.env.CI !== 'true';
+let sshSigPath = null;
+let gpgSigPath = null;
+
+function gitConfigGet(key) {
+  try {
+    return execFileSync('git', ['config', '--get', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return '';
+  }
+}
+
+if (shouldSign) {
+  const gitFormat = gitConfigGet('gpg.format');
+  const gitKey = gitConfigGet('user.signingkey');
+  const sshSignProgram = process.env.PROXYBRO_SSH_SIGN_PROGRAM || gitConfigGet('gpg.ssh.program') || 'ssh-keygen';
+  const gpgProgram = process.env.PROXYBRO_GPG_PROGRAM || gitConfigGet('gpg.program') || 'gpg';
+  const sshKey = process.env.PROXYBRO_SSH_SIGNING_KEY || (gitFormat === 'ssh' ? gitKey : '');
+  const gpgKey = process.env.PROXYBRO_GPG_KEY || (gitFormat !== 'ssh' && gitKey ? gitKey : '');
+
+  if (sshKey && existsSync(sshKey)) {
+    try {
+      const candidateSig = `${sha256Path}.sig`;
+      rmSync(candidateSig, { force: true });
+      execFileSync(sshSignProgram, ['-Y', 'sign', '-f', sshKey, '-n', 'file', sha256Path], {
+        stdio: ['ignore', 'inherit', 'inherit']
+      });
+      if (existsSync(candidateSig)) {
+        sshSigPath = candidateSig;
+      }
+    } catch (err) {
+      console.warn(`Warning: SSH signing skipped (${err instanceof Error ? err.message : String(err)})`);
+    }
+  }
+
+  if (gpgKey) {
+    try {
+      const candidateAsc = `${sha256Path}.asc`;
+      rmSync(candidateAsc, { force: true });
+      execFileSync(
+        gpgProgram,
+        ['--batch', '--yes', '--armor', '--detach-sign', '--local-user', gpgKey, '-o', candidateAsc, sha256Path],
+        { stdio: ['ignore', 'inherit', 'inherit'] }
+      );
+      if (existsSync(candidateAsc)) {
+        gpgSigPath = candidateAsc;
+      }
+    } catch (err) {
+      console.warn(`Warning: GPG signing skipped (${err instanceof Error ? err.message : String(err)})`);
+    }
+  }
+}
 
 console.log(`\nBuilt macOS DMG successfully:`);
 console.log(`  DMG:    ${dmgPath}`);
 console.log(`  SHA256: ${sha256}`);
+if (sshSigPath) {
+  console.log(`  SSHSIG: ${sshSigPath}`);
+  console.log(
+    `  Verify: ssh-keygen -Y verify -f ALLOWED_SIGNERS -I yongjhih -n file -s ${dmgName}.sha256.sig < ${dmgName}.sha256 && shasum -a 256 -c ${dmgName}.sha256`
+  );
+}
+if (gpgSigPath) {
+  console.log(`  GPGSIG: ${gpgSigPath}`);
+  console.log(`  Verify: gpg --verify ${dmgName}.sha256.asc ${dmgName}.sha256 && shasum -a 256 -c ${dmgName}.sha256`);
+}

@@ -13,6 +13,8 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write
+  attestations: write
 
 jobs:
   publish-docker:
@@ -76,7 +78,14 @@ jobs:
       - name: Package macOS DMG
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
+          SIGN_DMG: '0'
         run: npm run build:dmg
+
+      - name: Attest Build Provenance (GitHub / Sigstore)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'release/*.dmg'
 
       - name: Smoke-test bundled CLI inside proxybro.app
         run: |
@@ -106,6 +115,12 @@ jobs:
       - name: Combine SHA256SUMS
         run: cat dist-release/*.sha256 > dist-release/SHA256SUMS.txt
 
+      - name: Checkout ALLOWED_SIGNERS
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ALLOWED_SIGNERS
+
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -113,3 +128,4 @@ jobs:
           files: |
             dist-release/*.dmg
             dist-release/SHA256SUMS.txt
+            ALLOWED_SIGNERS

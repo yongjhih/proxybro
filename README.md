@@ -48,6 +48,18 @@ One Node.js process on port `8888`, structured as seven strictly isolated npm wo
 
 Download the latest self-contained macOS `.dmg` (bundled with Node.js 22) from [GitHub Releases](https://github.com/yongjhih/proxybro/releases/latest), drag `proxybro.app` to Applications, and double-click — it starts the local proxy (auto-hopping ports if `8888` is occupied) and opens the local browser Web App automatically.
 
+Verify the downloaded `.dmg` signature & provenance:
+
+```bash
+# 1. Verify maintainer SSH signature (.sha256.sig) + SHA-256 checksum
+ssh-keygen -Y verify -f ALLOWED_SIGNERS -I yongjhih -n file \
+  -s proxybro-v0.1.1-macos-arm64.dmg.sha256.sig < proxybro-v0.1.1-macos-arm64.dmg.sha256 && \
+  shasum -a 256 -c proxybro-v0.1.1-macos-arm64.dmg.sha256
+
+# 2. Verify GitHub Build Provenance Attestation (Sigstore) for CI-built releases
+gh attestation verify proxybro-v0.1.1-macos-arm64.dmg -R yongjhih/proxybro
+```
+
 ### Option B: Docker Wrapper CLI (Zero Host Node.js)
 
 Install [`scripts/proxybro-docker`](scripts/proxybro-docker) into your `PATH` to run `proxybro serve` and every CLI command through Docker (automatically persists `~/.proxybro`, hops busy host ports, and opens the browser Web App):

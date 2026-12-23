@@ -988,9 +988,26 @@
               <span data-i18n="dlDmgTitle">方案 A：下載 macOS App (.dmg)</span>
               <span class="install-tag">Apple Silicon · v0.1.1</span>
             </h3>
-            <p data-i18n="dlDmgDesc">內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App。</p>
+            <p data-i18n="dlDmgDesc">內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App；附維護者 SSH 簽章（<code>.sig</code>）與 GitHub Build Attestation 雙重驗證。</p>
+            <div class="cmd-copy-list">
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="dlVerifySshLabel">驗證維護者簽章 (SSH .sig)</span>
+                  <code>ssh-keygen -Y verify -f ALLOWED_SIGNERS -I yongjhih -n file -s proxybro-v0.1.1-macos-arm64.dmg.sha256.sig &lt; proxybro-v0.1.1-macos-arm64.dmg.sha256 &amp;&amp; shasum -a 256 -c proxybro-v0.1.1-macos-arm64.dmg.sha256</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="ssh-keygen -Y verify -f ALLOWED_SIGNERS -I yongjhih -n file -s proxybro-v0.1.1-macos-arm64.dmg.sha256.sig < proxybro-v0.1.1-macos-arm64.dmg.sha256 && shasum -a 256 -c proxybro-v0.1.1-macos-arm64.dmg.sha256" data-i18n="copyBtn">複製</button>
+              </div>
+              <div class="cmd-copy-row">
+                <div class="cmd-copy-meta">
+                  <span class="cmd-copy-label" data-i18n="dlVerifyAttestLabel">驗證 GitHub CI 建置來源 (Sigstore)</span>
+                  <code>gh attestation verify proxybro-v0.1.1-macos-arm64.dmg -R yongjhih/proxybro</code>
+                </div>
+                <button class="copy-btn" type="button" data-copy-text="gh attestation verify proxybro-v0.1.1-macos-arm64.dmg -R yongjhih/proxybro" data-i18n="copyBtn">複製</button>
+              </div>
+            </div>
             <div class="install-actions">
               <a class="btn btn-primary btn-sm" href="https://github.com/yongjhih/proxybro/releases/download/v0.1.1/proxybro-v0.1.1-macos-arm64.dmg" data-i18n="dlDmgBtn">下載 proxybro-v0.1.1-macos-arm64.dmg</a>
+              <a class="btn btn-sm" href="https://github.com/yongjhih/proxybro/releases/download/v0.1.1/proxybro-v0.1.1-macos-arm64.dmg.sha256.sig">.sig</a>
               <a class="btn btn-sm" href="https://github.com/yongjhih/proxybro/releases" data-i18n="dlReleasesBtn">所有 Release 版本</a>
             </div>
           </div>
@@ -1483,7 +1500,9 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         qsHeading: '下載 macOS DMG 或從原始碼啟動，30 秒開始抓包',
         qsSub: '無論使用免安裝 Node 的 macOS .dmg，或是從 git clone 執行 node serve，啟動後皆會自動開啟本機瀏覽器 Web App（http://localhost:8888/），所有憑證與規則集中保存在 ~/.proxybro。',
         dlDmgTitle: '方案 A：下載 macOS App (.dmg)',
-        dlDmgDesc: '內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App。',
+        dlDmgDesc: '內建 Node.js 22 執行環境，無需另外安裝 Node 或任何依賴。拖進「應用程式」後雙擊即啟動本機代理並自動開啟瀏覽器 Web App；附維護者 SSH 簽章 (.sig) 與 GitHub Attestation 驗證。',
+        dlVerifySshLabel: '驗證維護者簽章 (SSH .sig)',
+        dlVerifyAttestLabel: '驗證 GitHub CI 建置來源 (Sigstore)',
         dlDmgBtn: '下載 proxybro-v0.1.1-macos-arm64.dmg',
         dlReleasesBtn: '所有 Release 版本',
         dlSrcTitle: '方案 B：原始碼（git clone + proxybro serve）',
@@ -1585,7 +1604,9 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         qsHeading: 'Download macOS DMG or run from source in 30 seconds',
         qsSub: 'Use the self-contained macOS .dmg or git clone + node serve — either way, starting proxybro automatically opens the local browser Web App at http://localhost:8888/ with all CA certs and rules stored in ~/.proxybro.',
         dlDmgTitle: 'Option A: Download macOS App (.dmg)',
-        dlDmgDesc: 'Bundles the Node.js 22 runtime with zero prerequisites. Drag to Applications and double-click to start the local proxy and auto-open the browser Web App.',
+        dlDmgDesc: 'Bundles Node.js 22 with zero prerequisites. Drag to Applications and double-click to start & auto-open the Web App; verifiable via maintainer SSH signature (.sig) & GitHub Attestation.',
+        dlVerifySshLabel: 'Verify maintainer signature (SSH .sig)',
+        dlVerifyAttestLabel: 'Verify GitHub CI provenance (Sigstore)',
         dlDmgBtn: 'Download proxybro-v0.1.1-macos-arm64.dmg',
         dlReleasesBtn: 'All Releases',
         dlSrcTitle: 'Option B: From Source (git clone + proxybro serve)',
@@ -1687,7 +1708,9 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         qsHeading: 'macOS DMG またはソースから 30 秒で開始',
         qsSub: 'Node 同梱の macOS .dmg でも git clone + node serve でも、起動と同時にローカル Web App（http://localhost:8888/）をブラウザで自動表示します。CA やルールは ~/.proxybro に保存されます。',
         dlDmgTitle: '方法 A：macOS App (.dmg) をダウンロード',
-        dlDmgDesc: 'Node.js 22 ランタイム同梱で事前準備不要。Applications にドラッグして開くだけでローカルプロキシと Web App を自動起動します。',
+        dlDmgDesc: 'Node.js 22 ランタイム同梱で事前準備不要。Applications にドラッグして開くだけで自動起動し、メンテナー SSH 署名 (.sig) と GitHub Attestation で検証可能です。',
+        dlVerifySshLabel: 'メンテナー署名を検証 (SSH .sig)',
+        dlVerifyAttestLabel: 'GitHub CI ビルド証明を検証 (Sigstore)',
         dlDmgBtn: 'proxybro-v0.1.1-macos-arm64.dmg をダウンロード',
         dlReleasesBtn: 'すべてのリリース',
         dlSrcTitle: '方法 B：ソースから実行（git clone + proxybro serve）',
@@ -1789,7 +1812,9 @@ proxybro serve   # 啟動容器、自動開頁、可直接 mcp add</code></pre>
         qsHeading: 'macOS DMG 다운로드 또는 소스 실행으로 30초 만에 시작',
         qsSub: 'Node 내장 macOS .dmg 또는 git clone + node serve 모두 실행 시 로컬 브라우저 Web App(http://localhost:8888/)을 자동으로 엽니다. 모든 CA와 규칙은 ~/.proxybro에 저장됩니다.',
         dlDmgTitle: '방법 A: macOS App (.dmg) 다운로드',
-        dlDmgDesc: 'Node.js 22 런타임이 내장되어 별도 설치가 필요 없습니다. 응용 프로그램으로 드래그해 실행하면 로컬 프록시와 브라우저 Web App이 자동으로 열립니다.',
+        dlDmgDesc: 'Node.js 22 런타임이 내장되어 별도 설치가 필요 없습니다. 응용 프로그램으로 드래그해 실행하며 메인테이너 SSH 서명(.sig)과 GitHub Attestation으로 무결성을 검증할 수 있습니다.',
+        dlVerifySshLabel: '메인테이너 서명 검증 (SSH .sig)',
+        dlVerifyAttestLabel: 'GitHub CI 빌드 증명 검증 (Sigstore)',
         dlDmgBtn: 'proxybro-v0.1.1-macos-arm64.dmg 다운로드',
         dlReleasesBtn: '전체 릴리스 보기',
         dlSrcTitle: '방법 B: 소스에서 실행 (git clone + proxybro serve)',
