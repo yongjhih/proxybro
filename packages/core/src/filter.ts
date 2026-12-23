@@ -152,9 +152,23 @@ export interface SidebarCount {
   readonly count: number;
 }
 
+export interface SidebarStreamSummary {
+  readonly id: string;
+  readonly seq?: number;
+  readonly kind: 'ws' | 'sse';
+  readonly host: string;
+  readonly path: string;
+  readonly clientId: string;
+  readonly clientLabel: string;
+  readonly frameCount: number;
+  readonly open: boolean;
+  readonly startedAt: number;
+}
+
 export interface SidebarSummary {
   readonly clients: readonly SidebarCount[];
   readonly hosts: readonly SidebarCount[];
+  readonly streams: readonly SidebarStreamSummary[];
   readonly streamCount: number;
   readonly totalInScope: number;
 }
@@ -173,7 +187,7 @@ export function summarizeSidebar(
 ): SidebarSummary {
   const clientMap = new Map<string, { label: string; count: number }>();
   const hostMap = new Map<string, number>();
-  let streamCount = 0;
+  const streams: SidebarStreamSummary[] = [];
   let totalInScope = 0;
 
   for (const rec of records) {
@@ -201,9 +215,25 @@ export function summarizeSidebar(
     totalInScope += 1;
     hostMap.set(rec.host, (hostMap.get(rec.host) ?? 0) + 1);
     if (rec.kind === 'ws' || rec.kind === 'sse') {
-      streamCount += 1;
+      streams.push({
+        id: rec.id,
+        ...(rec.seq !== undefined ? { seq: rec.seq } : {}),
+        kind: rec.kind,
+        host: rec.host,
+        path: rec.path || '/',
+        clientId: rec.client.id,
+        clientLabel: rec.client.label || rec.client.id,
+        frameCount: rec.frames?.length ?? 0,
+        open: rec.streamState !== 'closed',
+        startedAt: rec.timing.startedAt
+      });
     }
   }
+
+  streams.sort((a, b) => {
+    if (a.open !== b.open) return a.open ? -1 : 1;
+    return b.startedAt - a.startedAt;
+  });
 
   const clients: SidebarCount[] = [...clientMap.entries()]
     .map(([id, v]) => ({ id, label: v.label, count: v.count }))
@@ -213,7 +243,7 @@ export function summarizeSidebar(
     .map(([host, count]) => ({ id: host, label: host, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-  return { clients, hosts, streamCount, totalInScope };
+  return { clients, hosts, streams, streamCount: streams.length, totalInScope };
 }
 
 export type TrafficListEntry =

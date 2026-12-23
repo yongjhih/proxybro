@@ -2126,7 +2126,18 @@ export function App() {
             <Separator />
 
             <section className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-sidebar-foreground">
+              <button
+                type="button"
+                data-testid="sidebar-streams-header-btn"
+                onClick={() =>
+                  setView((v) => {
+                    const onlyStreams =
+                      v.kinds.length === 2 && v.kinds.includes('ws') && v.kinds.includes('sse');
+                    return { ...v, kinds: onlyStreams ? [] : ['ws', 'sse'] };
+                  })
+                }
+                className="flex items-center justify-between rounded-md px-1 py-0.5 text-left text-sidebar-foreground hover:bg-accent"
+              >
                 <span className="flex items-center gap-1.5 font-semibold">
                   <RadioIcon className="size-3 text-primary" />
                   {t.sectionStreams}
@@ -2134,7 +2145,66 @@ export function App() {
                 <Badge variant="secondary" className="h-5 font-mono text-[11px] tabular-nums">
                   {sidebar.streamCount}
                 </Badge>
-              </div>
+              </button>
+              {sidebar.streams.length > 0 && (
+                <div data-testid="sidebar-streams-list" className="flex flex-col gap-0.5 pl-1">
+                  {sidebar.streams.slice(0, 12).map((s) => {
+                    const isSelected = view.selectedRecordId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        data-testid="sidebar-stream-item"
+                        data-stream-id={s.id}
+                        aria-current={isSelected ? 'true' : undefined}
+                        onClick={() => {
+                          setSelectedFrameId(undefined);
+                          setView((v) => ({ ...v, selectedRecordId: s.id }));
+                          setMobilePane('inspector');
+                          setScrollToSelectedToken((n) => n + 1);
+                        }}
+                        title={`${s.kind.toUpperCase()} ${s.host}${s.path} · ${s.clientLabel} (${s.frameCount} msgs)`}
+                        className={cn(
+                          'flex items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left text-[11px] transition-colors',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-sidebar-foreground hover:bg-accent'
+                        )}
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span
+                            className={cn(
+                              'size-1.5 shrink-0 rounded-full',
+                              s.open
+                                ? isSelected
+                                  ? 'bg-primary-foreground'
+                                  : 'bg-status-ok'
+                                : 'bg-muted-foreground/50'
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              'shrink-0 font-mono text-[10px] font-semibold uppercase',
+                              isSelected ? 'text-primary-foreground' : 'text-primary'
+                            )}
+                          >
+                            {s.kind}
+                          </span>
+                          <span className="truncate font-mono">{s.path}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] opacity-75 tabular-nums">
+                          {s.frameCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <Separator />
+
+            <section className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-1.5 rounded-md px-2 py-1 hover:bg-accent">
                 <button
                   type="button"

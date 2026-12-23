@@ -86,6 +86,13 @@ describe('@proxybro/web full UX interactions', () => {
     // 3 records + 3 WS frames (f-3 & f-2 share same BTC-USD response key -> grouped x2!)
     // Default rows = 5: group(#3.3 x2), #2, #3.1, #3, #1
     expect(getTrafficRows()).toHaveLength(5);
+
+    // Sidebar Active Streams renders the actual stream list items and clicking one selects that stream
+    const streamItems = screen.getAllByTestId('sidebar-stream-item');
+    expect(streamItems.length).toBeGreaterThanOrEqual(1);
+    expect(streamItems[0]!.textContent).toContain('ws');
+    fireEvent.click(streamItems[0]!);
+    expect(streamItems[0]!.getAttribute('aria-current')).toBe('true');
     expect(screen.getByTestId('group-count-badge').textContent).toBe('×2');
     expect(screen.getAllByTestId('traffic-row-seq').map((el) => el.textContent)).toEqual([
       '#3.3',
