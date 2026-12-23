@@ -28662,5 +28662,1319 @@
         }
       }
     }
+  },
+  {
+    "commit": {
+      "sha": "31b78258d00fb81b1d54d5ca87e8462f68e3fe8f",
+      "shortSha": "31b7825",
+      "message": "fix(web,core): render active WS/SSE stream list items in sidebar with live status and quick jump",
+      "author": "Yongjhih Chen",
+      "date": "2026-12-23T12:03:27.000Z",
+      "branch": "main"
+    },
+    "summary": {
+      "lines": {
+        "total": 7034,
+        "covered": 4514,
+        "skipped": 2520,
+        "pct": 64.17
+      },
+      "functions": {
+        "total": 1352,
+        "covered": 832,
+        "skipped": 520,
+        "pct": 61.54
+      },
+      "branches": {
+        "total": 6958,
+        "covered": 3680,
+        "skipped": 3278,
+        "pct": 52.89
+      }
+    },
+    "folderSummaries": {
+      "": {
+        "lines": {
+          "total": 7034,
+          "covered": 4514,
+          "skipped": 2520,
+          "pct": 64.17
+        },
+        "functions": {
+          "total": 1352,
+          "covered": 832,
+          "skipped": 520,
+          "pct": 61.54
+        },
+        "branches": {
+          "total": 6958,
+          "covered": 3680,
+          "skipped": 3278,
+          "pct": 52.89
+        }
+      },
+      "packages": {
+        "lines": {
+          "total": 7034,
+          "covered": 4514,
+          "skipped": 2520,
+          "pct": 64.17
+        },
+        "functions": {
+          "total": 1352,
+          "covered": 832,
+          "skipped": 520,
+          "pct": 61.54
+        },
+        "branches": {
+          "total": 6958,
+          "covered": 3680,
+          "skipped": 3278,
+          "pct": 52.89
+        }
+      },
+      "packages/cli": {
+        "lines": {
+          "total": 345,
+          "covered": 144,
+          "skipped": 201,
+          "pct": 41.74
+        },
+        "functions": {
+          "total": 22,
+          "covered": 8,
+          "skipped": 14,
+          "pct": 36.36
+        },
+        "branches": {
+          "total": 381,
+          "covered": 118,
+          "skipped": 263,
+          "pct": 30.97
+        }
+      },
+      "packages/cli/src": {
+        "lines": {
+          "total": 345,
+          "covered": 144,
+          "skipped": 201,
+          "pct": 41.74
+        },
+        "functions": {
+          "total": 22,
+          "covered": 8,
+          "skipped": 14,
+          "pct": 36.36
+        },
+        "branches": {
+          "total": 381,
+          "covered": 118,
+          "skipped": 263,
+          "pct": 30.97
+        }
+      },
+      "packages/client": {
+        "lines": {
+          "total": 112,
+          "covered": 0,
+          "skipped": 112,
+          "pct": 0
+        },
+        "functions": {
+          "total": 61,
+          "covered": 0,
+          "skipped": 61,
+          "pct": 0
+        },
+        "branches": {
+          "total": 88,
+          "covered": 0,
+          "skipped": 88,
+          "pct": 0
+        }
+      },
+      "packages/client/src": {
+        "lines": {
+          "total": 112,
+          "covered": 0,
+          "skipped": 112,
+          "pct": 0
+        },
+        "functions": {
+          "total": 61,
+          "covered": 0,
+          "skipped": 61,
+          "pct": 0
+        },
+        "branches": {
+          "total": 88,
+          "covered": 0,
+          "skipped": 88,
+          "pct": 0
+        }
+      },
+      "packages/core": {
+        "lines": {
+          "total": 898,
+          "covered": 705,
+          "skipped": 193,
+          "pct": 78.51
+        },
+        "functions": {
+          "total": 105,
+          "covered": 92,
+          "skipped": 13,
+          "pct": 87.62
+        },
+        "branches": {
+          "total": 1045,
+          "covered": 576,
+          "skipped": 469,
+          "pct": 55.12
+        }
+      },
+      "packages/core/src": {
+        "lines": {
+          "total": 898,
+          "covered": 705,
+          "skipped": 193,
+          "pct": 78.51
+        },
+        "functions": {
+          "total": 105,
+          "covered": 92,
+          "skipped": 13,
+          "pct": 87.62
+        },
+        "branches": {
+          "total": 1045,
+          "covered": 576,
+          "skipped": 469,
+          "pct": 55.12
+        }
+      },
+      "packages/devices": {
+        "lines": {
+          "total": 31,
+          "covered": 17,
+          "skipped": 14,
+          "pct": 54.84
+        },
+        "functions": {
+          "total": 7,
+          "covered": 4,
+          "skipped": 3,
+          "pct": 57.14
+        },
+        "branches": {
+          "total": 19,
+          "covered": 8,
+          "skipped": 11,
+          "pct": 42.11
+        }
+      },
+      "packages/devices/src": {
+        "lines": {
+          "total": 31,
+          "covered": 17,
+          "skipped": 14,
+          "pct": 54.84
+        },
+        "functions": {
+          "total": 7,
+          "covered": 4,
+          "skipped": 3,
+          "pct": 57.14
+        },
+        "branches": {
+          "total": 19,
+          "covered": 8,
+          "skipped": 11,
+          "pct": 42.11
+        }
+      },
+      "packages/proxy": {
+        "lines": {
+          "total": 732,
+          "covered": 423,
+          "skipped": 309,
+          "pct": 57.79
+        },
+        "functions": {
+          "total": 84,
+          "covered": 57,
+          "skipped": 27,
+          "pct": 67.86
+        },
+        "branches": {
+          "total": 646,
+          "covered": 274,
+          "skipped": 372,
+          "pct": 42.41
+        }
+      },
+      "packages/proxy/src": {
+        "lines": {
+          "total": 732,
+          "covered": 423,
+          "skipped": 309,
+          "pct": 57.79
+        },
+        "functions": {
+          "total": 84,
+          "covered": 57,
+          "skipped": 27,
+          "pct": 67.86
+        },
+        "branches": {
+          "total": 646,
+          "covered": 274,
+          "skipped": 372,
+          "pct": 42.41
+        }
+      },
+      "packages/server": {
+        "lines": {
+          "total": 1458,
+          "covered": 1002,
+          "skipped": 456,
+          "pct": 68.72
+        },
+        "functions": {
+          "total": 190,
+          "covered": 137,
+          "skipped": 53,
+          "pct": 72.11
+        },
+        "branches": {
+          "total": 1310,
+          "covered": 683,
+          "skipped": 627,
+          "pct": 52.14
+        }
+      },
+      "packages/server/src": {
+        "lines": {
+          "total": 1458,
+          "covered": 1002,
+          "skipped": 456,
+          "pct": 68.72
+        },
+        "functions": {
+          "total": 190,
+          "covered": 137,
+          "skipped": 53,
+          "pct": 72.11
+        },
+        "branches": {
+          "total": 1310,
+          "covered": 683,
+          "skipped": 627,
+          "pct": 52.14
+        }
+      },
+      "packages/web": {
+        "lines": {
+          "total": 3458,
+          "covered": 2223,
+          "skipped": 1235,
+          "pct": 64.29
+        },
+        "functions": {
+          "total": 883,
+          "covered": 534,
+          "skipped": 349,
+          "pct": 60.48
+        },
+        "branches": {
+          "total": 3469,
+          "covered": 2021,
+          "skipped": 1448,
+          "pct": 58.26
+        }
+      },
+      "packages/web/src": {
+        "lines": {
+          "total": 3458,
+          "covered": 2223,
+          "skipped": 1235,
+          "pct": 64.29
+        },
+        "functions": {
+          "total": 883,
+          "covered": 534,
+          "skipped": 349,
+          "pct": 60.48
+        },
+        "branches": {
+          "total": 3469,
+          "covered": 2021,
+          "skipped": 1448,
+          "pct": 58.26
+        }
+      },
+      "packages/web/src/components": {
+        "lines": {
+          "total": 1602,
+          "covered": 1251,
+          "skipped": 351,
+          "pct": 78.09
+        },
+        "functions": {
+          "total": 455,
+          "covered": 299,
+          "skipped": 156,
+          "pct": 65.71
+        },
+        "branches": {
+          "total": 1816,
+          "covered": 1293,
+          "skipped": 523,
+          "pct": 71.2
+        }
+      },
+      "packages/web/src/hooks": {
+        "lines": {
+          "total": 320,
+          "covered": 188,
+          "skipped": 132,
+          "pct": 58.75
+        },
+        "functions": {
+          "total": 19,
+          "covered": 13,
+          "skipped": 6,
+          "pct": 68.42
+        },
+        "branches": {
+          "total": 247,
+          "covered": 107,
+          "skipped": 140,
+          "pct": 43.32
+        }
+      },
+      "packages/web/src/i18n": {
+        "lines": {
+          "total": 1,
+          "covered": 1,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/web/src/lib": {
+        "lines": {
+          "total": 488,
+          "covered": 234,
+          "skipped": 254,
+          "pct": 47.95
+        },
+        "functions": {
+          "total": 60,
+          "covered": 26,
+          "skipped": 34,
+          "pct": 43.33
+        },
+        "branches": {
+          "total": 465,
+          "covered": 186,
+          "skipped": 279,
+          "pct": 40
+        }
+      }
+    },
+    "fileSummaries": {
+      "packages/cli/src/index.ts": {
+        "lines": {
+          "total": 345,
+          "covered": 144,
+          "skipped": 201,
+          "pct": 41.74
+        },
+        "functions": {
+          "total": 22,
+          "covered": 8,
+          "skipped": 14,
+          "pct": 36.36
+        },
+        "branches": {
+          "total": 381,
+          "covered": 118,
+          "skipped": 263,
+          "pct": 30.97
+        }
+      },
+      "packages/client/src/index.ts": {
+        "lines": {
+          "total": 112,
+          "covered": 0,
+          "skipped": 112,
+          "pct": 0
+        },
+        "functions": {
+          "total": 61,
+          "covered": 0,
+          "skipped": 61,
+          "pct": 0
+        },
+        "branches": {
+          "total": 88,
+          "covered": 0,
+          "skipped": 88,
+          "pct": 0
+        }
+      },
+      "packages/core/src/decoders.ts": {
+        "lines": {
+          "total": 354,
+          "covered": 305,
+          "skipped": 49,
+          "pct": 86.16
+        },
+        "functions": {
+          "total": 33,
+          "covered": 29,
+          "skipped": 4,
+          "pct": 87.88
+        },
+        "branches": {
+          "total": 302,
+          "covered": 207,
+          "skipped": 95,
+          "pct": 68.54
+        }
+      },
+      "packages/core/src/filter.ts": {
+        "lines": {
+          "total": 231,
+          "covered": 170,
+          "skipped": 61,
+          "pct": 73.59
+        },
+        "functions": {
+          "total": 26,
+          "covered": 22,
+          "skipped": 4,
+          "pct": 84.62
+        },
+        "branches": {
+          "total": 311,
+          "covered": 172,
+          "skipped": 139,
+          "pct": 55.31
+        }
+      },
+      "packages/core/src/index.ts": {
+        "lines": {
+          "total": 8,
+          "covered": 8,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/core/src/pattern.ts": {
+        "lines": {
+          "total": 81,
+          "covered": 69,
+          "skipped": 12,
+          "pct": 85.19
+        },
+        "functions": {
+          "total": 7,
+          "covered": 6,
+          "skipped": 1,
+          "pct": 85.71
+        },
+        "branches": {
+          "total": 93,
+          "covered": 55,
+          "skipped": 38,
+          "pct": 59.14
+        }
+      },
+      "packages/core/src/recipes.ts": {
+        "lines": {
+          "total": 43,
+          "covered": 42,
+          "skipped": 1,
+          "pct": 97.67
+        },
+        "functions": {
+          "total": 19,
+          "covered": 18,
+          "skipped": 1,
+          "pct": 94.74
+        },
+        "branches": {
+          "total": 54,
+          "covered": 38,
+          "skipped": 16,
+          "pct": 70.37
+        }
+      },
+      "packages/core/src/secrets.ts": {
+        "lines": {
+          "total": 8,
+          "covered": 8,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 3,
+          "covered": 3,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 4,
+          "covered": 3,
+          "skipped": 1,
+          "pct": 75
+        }
+      },
+      "packages/core/src/types.ts": {
+        "lines": {
+          "total": 17,
+          "covered": 17,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 1,
+          "covered": 1,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 12,
+          "covered": 11,
+          "skipped": 1,
+          "pct": 91.67
+        }
+      },
+      "packages/core/src/validation.ts": {
+        "lines": {
+          "total": 119,
+          "covered": 52,
+          "skipped": 67,
+          "pct": 43.7
+        },
+        "functions": {
+          "total": 9,
+          "covered": 6,
+          "skipped": 3,
+          "pct": 66.67
+        },
+        "branches": {
+          "total": 204,
+          "covered": 52,
+          "skipped": 152,
+          "pct": 25.49
+        }
+      },
+      "packages/core/src/view-link.ts": {
+        "lines": {
+          "total": 37,
+          "covered": 34,
+          "skipped": 3,
+          "pct": 91.89
+        },
+        "functions": {
+          "total": 7,
+          "covered": 7,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 65,
+          "covered": 38,
+          "skipped": 27,
+          "pct": 58.46
+        }
+      },
+      "packages/devices/src/index.ts": {
+        "lines": {
+          "total": 31,
+          "covered": 17,
+          "skipped": 14,
+          "pct": 54.84
+        },
+        "functions": {
+          "total": 7,
+          "covered": 4,
+          "skipped": 3,
+          "pct": 57.14
+        },
+        "branches": {
+          "total": 19,
+          "covered": 8,
+          "skipped": 11,
+          "pct": 42.11
+        }
+      },
+      "packages/proxy/src/ca.ts": {
+        "lines": {
+          "total": 99,
+          "covered": 93,
+          "skipped": 6,
+          "pct": 93.94
+        },
+        "functions": {
+          "total": 18,
+          "covered": 18,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 27,
+          "covered": 16,
+          "skipped": 11,
+          "pct": 59.26
+        }
+      },
+      "packages/proxy/src/decode.ts": {
+        "lines": {
+          "total": 28,
+          "covered": 20,
+          "skipped": 8,
+          "pct": 71.43
+        },
+        "functions": {
+          "total": 3,
+          "covered": 3,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 39,
+          "covered": 22,
+          "skipped": 17,
+          "pct": 56.41
+        }
+      },
+      "packages/proxy/src/engine.ts": {
+        "lines": {
+          "total": 498,
+          "covered": 235,
+          "skipped": 263,
+          "pct": 47.19
+        },
+        "functions": {
+          "total": 54,
+          "covered": 28,
+          "skipped": 26,
+          "pct": 51.85
+        },
+        "branches": {
+          "total": 497,
+          "covered": 188,
+          "skipped": 309,
+          "pct": 37.83
+        }
+      },
+      "packages/proxy/src/index.ts": {
+        "lines": {
+          "total": 5,
+          "covered": 5,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/proxy/src/security.ts": {
+        "lines": {
+          "total": 37,
+          "covered": 25,
+          "skipped": 12,
+          "pct": 67.57
+        },
+        "functions": {
+          "total": 6,
+          "covered": 5,
+          "skipped": 1,
+          "pct": 83.33
+        },
+        "branches": {
+          "total": 48,
+          "covered": 28,
+          "skipped": 20,
+          "pct": 58.33
+        }
+      },
+      "packages/proxy/src/ws.ts": {
+        "lines": {
+          "total": 65,
+          "covered": 45,
+          "skipped": 20,
+          "pct": 69.23
+        },
+        "functions": {
+          "total": 3,
+          "covered": 3,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 35,
+          "covered": 20,
+          "skipped": 15,
+          "pct": 57.14
+        }
+      },
+      "packages/server/src/auth.ts": {
+        "lines": {
+          "total": 364,
+          "covered": 307,
+          "skipped": 57,
+          "pct": 84.34
+        },
+        "functions": {
+          "total": 48,
+          "covered": 37,
+          "skipped": 11,
+          "pct": 77.08
+        },
+        "branches": {
+          "total": 292,
+          "covered": 195,
+          "skipped": 97,
+          "pct": 66.78
+        }
+      },
+      "packages/server/src/index.ts": {
+        "lines": {
+          "total": 5,
+          "covered": 5,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/server/src/mcp.ts": {
+        "lines": {
+          "total": 164,
+          "covered": 57,
+          "skipped": 107,
+          "pct": 34.76
+        },
+        "functions": {
+          "total": 13,
+          "covered": 6,
+          "skipped": 7,
+          "pct": 46.15
+        },
+        "branches": {
+          "total": 220,
+          "covered": 56,
+          "skipped": 164,
+          "pct": 25.45
+        }
+      },
+      "packages/server/src/server.ts": {
+        "lines": {
+          "total": 617,
+          "covered": 403,
+          "skipped": 214,
+          "pct": 65.32
+        },
+        "functions": {
+          "total": 52,
+          "covered": 41,
+          "skipped": 11,
+          "pct": 78.85
+        },
+        "branches": {
+          "total": 669,
+          "covered": 357,
+          "skipped": 312,
+          "pct": 53.36
+        }
+      },
+      "packages/server/src/sim.ts": {
+        "lines": {
+          "total": 135,
+          "covered": 125,
+          "skipped": 10,
+          "pct": 92.59
+        },
+        "functions": {
+          "total": 30,
+          "covered": 26,
+          "skipped": 4,
+          "pct": 86.67
+        },
+        "branches": {
+          "total": 40,
+          "covered": 32,
+          "skipped": 8,
+          "pct": 80
+        }
+      },
+      "packages/server/src/store.ts": {
+        "lines": {
+          "total": 173,
+          "covered": 105,
+          "skipped": 68,
+          "pct": 60.69
+        },
+        "functions": {
+          "total": 47,
+          "covered": 27,
+          "skipped": 20,
+          "pct": 57.45
+        },
+        "branches": {
+          "total": 89,
+          "covered": 43,
+          "skipped": 46,
+          "pct": 48.31
+        }
+      },
+      "packages/web/src/App.tsx": {
+        "lines": {
+          "total": 1047,
+          "covered": 549,
+          "skipped": 498,
+          "pct": 52.44
+        },
+        "functions": {
+          "total": 349,
+          "covered": 196,
+          "skipped": 153,
+          "pct": 56.16
+        },
+        "branches": {
+          "total": 941,
+          "covered": 435,
+          "skipped": 506,
+          "pct": 46.23
+        }
+      },
+      "packages/web/src/components/AiChatPane.tsx": {
+        "lines": {
+          "total": 177,
+          "covered": 121,
+          "skipped": 56,
+          "pct": 68.36
+        },
+        "functions": {
+          "total": 38,
+          "covered": 28,
+          "skipped": 10,
+          "pct": 73.68
+        },
+        "branches": {
+          "total": 203,
+          "covered": 113,
+          "skipped": 90,
+          "pct": 55.67
+        }
+      },
+      "packages/web/src/components/BodyViewerEditor.tsx": {
+        "lines": {
+          "total": 484,
+          "covered": 373,
+          "skipped": 111,
+          "pct": 77.07
+        },
+        "functions": {
+          "total": 98,
+          "covered": 72,
+          "skipped": 26,
+          "pct": 73.47
+        },
+        "branches": {
+          "total": 521,
+          "covered": 379,
+          "skipped": 142,
+          "pct": 72.74
+        }
+      },
+      "packages/web/src/components/MockDialog.tsx": {
+        "lines": {
+          "total": 114,
+          "covered": 90,
+          "skipped": 24,
+          "pct": 78.95
+        },
+        "functions": {
+          "total": 52,
+          "covered": 32,
+          "skipped": 20,
+          "pct": 61.54
+        },
+        "branches": {
+          "total": 144,
+          "covered": 109,
+          "skipped": 35,
+          "pct": 75.69
+        }
+      },
+      "packages/web/src/components/PasskeyDialogs.tsx": {
+        "lines": {
+          "total": 52,
+          "covered": 33,
+          "skipped": 19,
+          "pct": 63.46
+        },
+        "functions": {
+          "total": 13,
+          "covered": 7,
+          "skipped": 6,
+          "pct": 53.85
+        },
+        "branches": {
+          "total": 60,
+          "covered": 35,
+          "skipped": 25,
+          "pct": 58.33
+        }
+      },
+      "packages/web/src/components/RecordInspector.tsx": {
+        "lines": {
+          "total": 64,
+          "covered": 50,
+          "skipped": 14,
+          "pct": 78.13
+        },
+        "functions": {
+          "total": 26,
+          "covered": 16,
+          "skipped": 10,
+          "pct": 61.54
+        },
+        "branches": {
+          "total": 125,
+          "covered": 92,
+          "skipped": 33,
+          "pct": 73.6
+        }
+      },
+      "packages/web/src/components/RuleDrawer.tsx": {
+        "lines": {
+          "total": 152,
+          "covered": 89,
+          "skipped": 63,
+          "pct": 58.55
+        },
+        "functions": {
+          "total": 96,
+          "covered": 31,
+          "skipped": 65,
+          "pct": 32.29
+        },
+        "branches": {
+          "total": 131,
+          "covered": 78,
+          "skipped": 53,
+          "pct": 59.54
+        }
+      },
+      "packages/web/src/components/TimelineOverview.tsx": {
+        "lines": {
+          "total": 215,
+          "covered": 176,
+          "skipped": 39,
+          "pct": 81.86
+        },
+        "functions": {
+          "total": 39,
+          "covered": 35,
+          "skipped": 4,
+          "pct": 89.74
+        },
+        "branches": {
+          "total": 224,
+          "covered": 162,
+          "skipped": 62,
+          "pct": 72.32
+        }
+      },
+      "packages/web/src/components/TrafficTable.tsx": {
+        "lines": {
+          "total": 344,
+          "covered": 319,
+          "skipped": 25,
+          "pct": 92.73
+        },
+        "functions": {
+          "total": 93,
+          "covered": 78,
+          "skipped": 15,
+          "pct": 83.87
+        },
+        "branches": {
+          "total": 408,
+          "covered": 325,
+          "skipped": 83,
+          "pct": 79.66
+        }
+      },
+      "packages/web/src/hooks/use-highlighted-code.ts": {
+        "lines": {
+          "total": 25,
+          "covered": 0,
+          "skipped": 25,
+          "pct": 0
+        },
+        "functions": {
+          "total": 6,
+          "covered": 0,
+          "skipped": 6,
+          "pct": 0
+        },
+        "branches": {
+          "total": 18,
+          "covered": 0,
+          "skipped": 18,
+          "pct": 0
+        }
+      },
+      "packages/web/src/hooks/use-textarea-vim.ts": {
+        "lines": {
+          "total": 295,
+          "covered": 188,
+          "skipped": 107,
+          "pct": 63.73
+        },
+        "functions": {
+          "total": 13,
+          "covered": 13,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 229,
+          "covered": 107,
+          "skipped": 122,
+          "pct": 46.72
+        }
+      },
+      "packages/web/src/i18n/messages.ts": {
+        "lines": {
+          "total": 1,
+          "covered": 1,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/web/src/lib/connection.ts": {
+        "lines": {
+          "total": 85,
+          "covered": 70,
+          "skipped": 15,
+          "pct": 82.35
+        },
+        "functions": {
+          "total": 9,
+          "covered": 9,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 103,
+          "covered": 56,
+          "skipped": 47,
+          "pct": 54.37
+        }
+      },
+      "packages/web/src/lib/highlighter.tsx": {
+        "lines": {
+          "total": 39,
+          "covered": 0,
+          "skipped": 39,
+          "pct": 0
+        },
+        "functions": {
+          "total": 22,
+          "covered": 0,
+          "skipped": 22,
+          "pct": 0
+        },
+        "branches": {
+          "total": 16,
+          "covered": 0,
+          "skipped": 16,
+          "pct": 0
+        }
+      },
+      "packages/web/src/lib/sampleData.ts": {
+        "lines": {
+          "total": 4,
+          "covered": 4,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/web/src/lib/ui-prefs.ts": {
+        "lines": {
+          "total": 62,
+          "covered": 61,
+          "skipped": 1,
+          "pct": 98.39
+        },
+        "functions": {
+          "total": 6,
+          "covered": 6,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 76,
+          "covered": 69,
+          "skipped": 7,
+          "pct": 90.79
+        }
+      },
+      "packages/web/src/lib/utils.ts": {
+        "lines": {
+          "total": 1,
+          "covered": 1,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 1,
+          "covered": 1,
+          "skipped": 0,
+          "pct": 100
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/web/src/lib/vim-context.tsx": {
+        "lines": {
+          "total": 3,
+          "covered": 3,
+          "skipped": 0,
+          "pct": 100
+        },
+        "functions": {
+          "total": 2,
+          "covered": 1,
+          "skipped": 1,
+          "pct": 50
+        },
+        "branches": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "packages/web/src/lib/vim-engine.ts": {
+        "lines": {
+          "total": 244,
+          "covered": 95,
+          "skipped": 149,
+          "pct": 38.93
+        },
+        "functions": {
+          "total": 12,
+          "covered": 9,
+          "skipped": 3,
+          "pct": 75
+        },
+        "branches": {
+          "total": 240,
+          "covered": 61,
+          "skipped": 179,
+          "pct": 25.42
+        }
+      },
+      "packages/web/src/lib/webauthn.ts": {
+        "lines": {
+          "total": 50,
+          "covered": 0,
+          "skipped": 50,
+          "pct": 0
+        },
+        "functions": {
+          "total": 8,
+          "covered": 0,
+          "skipped": 8,
+          "pct": 0
+        },
+        "branches": {
+          "total": 30,
+          "covered": 0,
+          "skipped": 30,
+          "pct": 0
+        }
+      }
+    }
   }
 ]

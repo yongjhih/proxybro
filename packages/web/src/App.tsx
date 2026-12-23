@@ -1214,7 +1214,95 @@ export function App() {
                 ]
               : []
           };
-          return [checkoutRec, profileRec, ...heartbeatBatch.reverse(), ...prev];
+          const sseRec: TrafficRecord = {
+            id: `sim-preview-${now}-sse`,
+            seq: baseSeq + 6,
+            kind: 'sse',
+            method: 'GET',
+            url: 'https://api.example.test/v1/events',
+            scheme: 'https',
+            host: 'api.example.test',
+            path: '/v1/events',
+            query: '',
+            status: 200,
+            contentType: 'text/event-stream',
+            requestHeaders: { host: 'api.example.test', accept: 'text/event-stream' },
+            responseHeaders: { 'content-type': 'text/event-stream; charset=utf-8' },
+            streamState: 'closed',
+            frames: [
+              {
+                id: `sim-sse-${now}-1`,
+                timestamp: now + 150,
+                direction: 'in',
+                opcode: 'sse',
+                event: 'status',
+                data: '{"state":"connected"}'
+              },
+              {
+                id: `sim-sse-${now}-2`,
+                timestamp: now + 185,
+                direction: 'in',
+                opcode: 'sse',
+                event: 'order',
+                data: '{"orderId":"ord_881","step":"packed"}'
+              },
+              {
+                id: `sim-sse-${now}-3`,
+                timestamp: now + 220,
+                direction: 'in',
+                opcode: 'sse',
+                event: 'order',
+                data: '{"orderId":"ord_881","step":"shipped"}'
+              }
+            ],
+            client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
+            timing: { startedAt: now + 145, waitingMs: 12, downloadingMs: 75, totalMs: 87 },
+            archived: false,
+            mutations: []
+          };
+          const wsRec: TrafficRecord = {
+            id: `sim-preview-${now}-ws`,
+            seq: baseSeq + 7,
+            kind: 'ws',
+            method: 'GET',
+            url: 'wss://stream.example.test/ws/live',
+            scheme: 'wss',
+            host: 'stream.example.test',
+            path: '/ws/live',
+            query: '',
+            status: 101,
+            requestHeaders: { host: 'stream.example.test', upgrade: 'websocket' },
+            responseHeaders: { upgrade: 'websocket', connection: 'Upgrade' },
+            streamState: 'open',
+            frames: [
+              {
+                id: `sim-ws-${now}-1`,
+                timestamp: now + 240,
+                direction: 'out',
+                opcode: 'text',
+                data: '{"event":"subscribe","channel":"orders"}'
+              },
+              {
+                id: `sim-ws-${now}-2`,
+                timestamp: now + 265,
+                direction: 'in',
+                opcode: 'text',
+                data: '{"type":"tick","symbol":"ETH-USD","price":3420.5}'
+              },
+              {
+                id: `sim-ws-${now}-3`,
+                timestamp: now + 290,
+                direction: 'in',
+                opcode: 'text',
+                data: '{"type":"tick","symbol":"ETH-USD","price":3421.0}'
+              }
+            ],
+            client: { id: 'lan:192.168.1.42', kind: 'lan', label: 'QA Phone' },
+            timing: { startedAt: now + 230, waitingMs: 16, downloadingMs: 60, totalMs: 76 },
+            archived: false,
+            mutations: []
+          };
+          return [wsRec, sseRec, checkoutRec, profileRec, ...heartbeatBatch.reverse(), ...prev];
         });
       } else {
         await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {

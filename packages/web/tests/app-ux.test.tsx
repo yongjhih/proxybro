@@ -392,11 +392,11 @@ describe('@proxybro/web full UX interactions', () => {
     const caLink = screen.getByRole('button', { name: 'CA' });
     expect(caLink.getAttribute('href')).toContain('/ca.pem');
 
-    // Offline Browse Mode lets user freely play with Simulate Traffic (×3 heartbeat group + ReJSON profile + checkout)!
+    // Offline Browse Mode lets user freely play with Simulate Traffic (×3 heartbeat + ReJSON profile + checkout + SSE + open WS)!
     expect(screen.getByTestId('connection-status-btn').textContent).toContain('Browse Mode');
     expect(getTrafficRows()).toHaveLength(5);
     fireEvent.click(screen.getByTestId('simulate-traffic-btn'));
-    expect(getTrafficRows()).toHaveLength(8); // 5 existing + 1 ×3 heartbeat group + /v2/profile + /v1/checkout
+    expect(getTrafficRows()).toHaveLength(14); // 5 existing + 3 HTTP rows + 3 SSE rows + 3 WS rows
     expect(screen.getAllByTestId('group-count-badge').map((el) => el.textContent)).toContain('×3');
 
     // Clicking connection badge opens Settings Connection tab with Multi-Proxy Server, Default Port & Failover Relay controls
@@ -886,6 +886,9 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(simBtn);
     await waitFor(() => {
       expect(getTrafficRows().length).toBeGreaterThan(initialCount);
+      const streamItems = screen.getAllByTestId('sidebar-stream-item');
+      expect(streamItems.some((el) => el.textContent?.includes('/ws/live'))).toBe(true);
+      expect(streamItems.some((el) => el.textContent?.includes('/v1/events'))).toBe(true);
     });
   });
 
