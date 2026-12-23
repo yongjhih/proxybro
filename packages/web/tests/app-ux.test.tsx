@@ -252,7 +252,8 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(revealBtn);
     expect(screen.getByText(/Bearer sample-synthetic-token-001/i)).toBeTruthy();
 
-    // 1-click Mock Response adds mock item DIRECTLY without popping a modal, with inline toggle switch!
+    // 1-click Mock Response adds mock item DIRECTLY without popping a modal (and no duplicate inline mock button!)
+    expect(screen.queryByTestId('inspector-quick-mock-save')).toBeNull();
     const mocksBefore = screen.getAllByTestId('sidebar-mock-item').length;
     fireEvent.click(screen.getByTestId('inspector-direct-mock-btn'));
     await waitFor(() => {

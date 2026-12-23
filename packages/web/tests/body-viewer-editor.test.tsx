@@ -100,7 +100,8 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       .replace('"ok": true', '"ok": false')
       .replace('"region": "ap-east-1"', '"region": "us-west-2"');
     fireEvent.change(textarea, { target: { value: editedDecoded } });
-    fireEvent.click(screen.getByTestId('inspector-quick-mock-save'));
+    expect(screen.queryByTestId('inspector-quick-mock-save')).toBeNull();
+    fireEvent.click(screen.getByTestId('inspector-direct-mock-btn'));
     await waitFor(() => expect(onSaveDirectMock).toHaveBeenCalledTimes(1));
     const savedMockBody = (onSaveDirectMock.mock.calls[0]?.[1] as { body: string }).body;
     const savedParsed = JSON.parse(savedMockBody) as { user: string; meta: string; b64: string };

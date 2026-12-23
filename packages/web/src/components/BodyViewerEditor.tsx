@@ -41,6 +41,7 @@ interface BodyViewerEditorProps {
   readonly editable?: boolean;
   readonly defaultStatus?: number;
   readonly hideInlineMockBar?: boolean;
+  readonly hideInlineMockButton?: boolean;
   readonly vimMode?: boolean;
   readonly onToggleVimMode?: () => void;
   readonly messages: AppMessages;
@@ -414,6 +415,7 @@ export function BodyViewerEditor({
   editable = false,
   defaultStatus = 200,
   hideInlineMockBar = false,
+  hideInlineMockButton = false,
   vimMode,
   onToggleVimMode,
   messages,
@@ -1004,15 +1006,17 @@ export function BodyViewerEditor({
               </span>
             )}
           </div>
-          <Button
-            size="xs"
-            disabled={savingMock}
-            data-testid="inspector-quick-mock-save"
-            onClick={() => void handleSaveMock()}
-          >
-            {savedMock ? <CheckIcon data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
-            {savedMock ? messages.bodySavedToMock : messages.bodySaveToMock}
-          </Button>
+          {!hideInlineMockButton && (
+            <Button
+              size="xs"
+              disabled={savingMock}
+              data-testid="inspector-quick-mock-save"
+              onClick={() => void handleSaveMock()}
+            >
+              {savedMock ? <CheckIcon data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
+              {savedMock ? messages.bodySavedToMock : messages.bodySaveToMock}
+            </Button>
+          )}
         </div>
       )}
 

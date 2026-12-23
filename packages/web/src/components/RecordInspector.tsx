@@ -315,6 +315,7 @@ export function RecordInspector({
               title={messages.responseBody}
               {...(record.responseBody ? { body: record.responseBody } : {})}
               editable={true}
+              hideInlineMockButton={true}
               defaultStatus={record.status ?? 200}
               {...(vimMode !== undefined ? { vimMode } : {})}
               {...(onToggleVimMode ? { onToggleVimMode } : {})}
