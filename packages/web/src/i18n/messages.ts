@@ -27,11 +27,14 @@ export interface AppMessages {
   readonly clearFilters: string;
   readonly timelineTitle: string;
   readonly timelineClearRange: string;
+  readonly timelineDragHint: string;
+  readonly timelineVisibleFrame: string;
   readonly colStatus: string;
   readonly colMethod: string;
   readonly colUrl: string;
   readonly colClient: string;
   readonly colChanges: string;
+  readonly colWaterfall: string;
   readonly colTime: string;
   readonly emptyTrafficTitle: string;
   readonly emptyTrafficHint: string;
@@ -98,6 +101,10 @@ export interface AppMessages {
   readonly caDownload: string;
   readonly networkProfileLabel: string;
   readonly networkProfileNone: string;
+  readonly networkProfileCustomAdd: string;
+  readonly networkProfileLatency: string;
+  readonly networkProfileDownKbps: string;
+  readonly networkProfileUpKbps: string;
   readonly validationErrorPrefix: string;
   // AI Chat
   readonly chatTitle: string;
@@ -130,6 +137,7 @@ export interface AppMessages {
   readonly pairDeviceLabel: string;
   readonly pairCodeLabel: string;
   readonly pairHostStatus: string;
+  readonly pairOpenHostHint: string;
   readonly pairClientStatus: string;
   readonly pairVerified: string;
   readonly pairWaiting: string;
@@ -137,10 +145,14 @@ export interface AppMessages {
   readonly writePasskeyTitle: string;
   readonly writePasskeyDesc: string;
   readonly writePasskeyConfirm: string;
+  readonly hostWritePasskeyTitle: string;
+  readonly hostWritePasskeyDesc: string;
+  readonly hostWritePasskeyConfirm: string;
   readonly securityLoopbackOnlyBanner: string;
   readonly securityRequireRemoteAuth: string;
   readonly securityRequireMutualPasskey: string;
   readonly securityRequireWritePasskey: string;
+  readonly securityRequireLoopbackWritePasskey: string;
   readonly securityWriteGraceSeconds: string;
   readonly securitySessionTtlMinutes: string;
   readonly securityPairedSessions: string;
@@ -174,13 +186,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     allClients: '全部來源',
     allHosts: '全部主機',
     clearFilters: '清除篩選',
-    timelineTitle: '時間軸總覽',
+    timelineTitle: '時間軸瀑布流',
     timelineClearRange: '重設區間',
+    timelineDragHint: '拖曳選取時間範圍過濾',
+    timelineVisibleFrame: '目前可視範圍',
     colStatus: '狀態',
     colMethod: '方法',
     colUrl: '請求路徑',
     colClient: '來源',
     colChanges: '變更',
+    colWaterfall: '瀑布流',
     colTime: '耗時',
     emptyTrafficTitle: '目前沒有符合條件的流量記錄',
     emptyTrafficHint: '將瀏覽器、手機或指令列工具代理指向 127.0.0.1:8888，或放寬目前的篩選條件。',
@@ -245,8 +260,12 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     apiKeyLabel: 'API 金鑰（僅存於分頁記憶體，絕不寫入儲存空間）',
     apiKeyMemoryHint: '託管頁面金鑰透過 #key= 傳遞並立即從網址列移除。',
     caDownload: '下載 Root CA 憑證 (.pem)',
-    networkProfileLabel: '弱網模擬設定檔',
-    networkProfileNone: '正常網路（不限速）',
+    networkProfileLabel: '慢速網路模擬',
+    networkProfileNone: '正常網速',
+    networkProfileCustomAdd: '套用自訂慢速',
+    networkProfileLatency: '延遲 (ms)',
+    networkProfileDownKbps: '下載 (KB/s)',
+    networkProfileUpKbps: '上傳 (KB/s)',
     validationErrorPrefix: '驗證失敗：',
     chatTitle: 'proxybro AI 助理',
     chatSessionMarker: 'proxybro MCP 對話',
@@ -277,6 +296,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     pairDeviceLabel: '裝置名稱',
     pairCodeLabel: '6 位配對驗證碼',
     pairHostStatus: '主機 Passkey 狀態',
+    pairOpenHostHint: '請於 proxy 所在主機開啟本機管理頁完成 Passkey 核准：',
     pairClientStatus: '本裝置 Passkey 狀態',
     pairVerified: '已驗證',
     pairWaiting: '等待確認',
@@ -284,10 +304,14 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     writePasskeyTitle: '寫入操作 Passkey 二次驗證',
     writePasskeyDesc: '遠端裝置執行寫入變更前，需再次透過本裝置 Passkey 確認授權。',
     writePasskeyConfirm: '使用 Passkey 授權寫入',
-    securityLoopbackOnlyBanner: '安全性設定與 Passkey 政策於本機（loopback）修改時仍需驗證主機 Passkey；非 loopback 遠端修改需經由雙向 Passkey 互相認證。',
+    hostWritePasskeyTitle: '本機寫入一次性 Passkey 認證',
+    hostWritePasskeyDesc: 'localhost 讀取無需認證；首次寫入僅需驗證一次主機 Passkey，本次工作階段內免重複彈窗。',
+    hostWritePasskeyConfirm: '驗證主機 Passkey（本次一次）',
+    securityLoopbackOnlyBanner: 'localhost 讀取無需認證；本機寫入與安全設定只需驗證一次主機 Passkey；非 loopback 遠端安全變更需雙向 Passkey 認證。',
     securityRequireRemoteAuth: '限制 loopback 以外的遠端連線必須認證',
     securityRequireMutualPasskey: '啟用主機與遠端裝置雙向 Passkey 互相認證',
     securityRequireWritePasskey: '遠端寫入資料時需再次驗證裝置 Passkey',
+    securityRequireLoopbackWritePasskey: 'localhost 寫入時需進行一次主機 Passkey 認證',
     securityWriteGraceSeconds: '寫入 Passkey 免重驗寬限秒數（0 表示每次寫入皆驗證）',
     securitySessionTtlMinutes: '遠端已配對 Session 有效時間（分鐘）',
     securityPairedSessions: '已配對的遠端裝置',
@@ -319,13 +343,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     allClients: 'All clients',
     allHosts: 'All hosts',
     clearFilters: 'Clear filters',
-    timelineTitle: 'Overview Timeline',
+    timelineTitle: 'Timeline Waterfall',
     timelineClearRange: 'Reset range',
+    timelineDragHint: 'Drag to filter time range',
+    timelineVisibleFrame: 'Visible viewport',
     colStatus: 'Status',
     colMethod: 'Method',
     colUrl: 'URL',
     colClient: 'Client',
     colChanges: 'Changes',
+    colWaterfall: 'Waterfall',
     colTime: 'Time',
     emptyTrafficTitle: 'No traffic matches the current filters',
     emptyTrafficHint: 'Point a browser, phone, or CLI tool at 127.0.0.1:8888 or broaden your filter.',
@@ -390,8 +417,12 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     apiKeyLabel: 'API Key (in-memory only, never stored in web storage)',
     apiKeyMemoryHint: 'Hosted links pass #key= in the fragment and scrub the address bar immediately.',
     caDownload: 'Download Root CA (.pem)',
-    networkProfileLabel: 'Slow Network Profile',
+    networkProfileLabel: 'Throttling',
     networkProfileNone: 'No throttling',
+    networkProfileCustomAdd: 'Apply custom profile',
+    networkProfileLatency: 'Latency (ms)',
+    networkProfileDownKbps: 'Download (KB/s)',
+    networkProfileUpKbps: 'Upload (KB/s)',
     validationErrorPrefix: 'Validation refused: ',
     chatTitle: 'proxybro AI Assistant',
     chatSessionMarker: 'proxybro MCP Chat',
@@ -422,6 +453,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     pairDeviceLabel: 'Device Label',
     pairCodeLabel: '6-Digit Verification Code',
     pairHostStatus: 'Host Passkey',
+    pairOpenHostHint: 'Approve this code on the proxy server loopback App:',
     pairClientStatus: 'This Device Passkey',
     pairVerified: 'Verified',
     pairWaiting: 'Waiting',
@@ -429,10 +461,14 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     writePasskeyTitle: 'Write Passkey Re-Verification',
     writePasskeyDesc: 'Confirm with this device Passkey before writing changes to the proxy server.',
     writePasskeyConfirm: 'Authorize Write with Passkey',
-    securityLoopbackOnlyBanner: 'Security writes require Host Passkey verification on loopback; non-loopback security writes require Mutual Passkey approval (Client + Host).',
+    hostWritePasskeyTitle: 'Localhost One-Time Write Passkey',
+    hostWritePasskeyDesc: 'Reading on localhost needs no authentication. Verify your Host Passkey once to unlock writes for this session.',
+    hostWritePasskeyConfirm: 'Verify Host Passkey Once',
+    securityLoopbackOnlyBanner: 'Localhost reads need no auth; localhost writes require one Host Passkey verification per session. Remote security changes require Mutual Passkey approval.',
     securityRequireRemoteAuth: 'Require authentication for all non-loopback clients',
     securityRequireMutualPasskey: 'Require mutual Host + Client Passkey pairing',
     securityRequireWritePasskey: 'Require fresh Client Passkey verification on writes',
+    securityRequireLoopbackWritePasskey: 'Require one-time Host Passkey on localhost writes',
     securityWriteGraceSeconds: 'Write Passkey grace window in seconds (0 = every write)',
     securitySessionTtlMinutes: 'Paired session lifetime (minutes)',
     securityPairedSessions: 'Paired Remote Sessions',
@@ -464,13 +500,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     allClients: 'すべてのクライアント',
     allHosts: 'すべてのホスト',
     clearFilters: '条件をクリア',
-    timelineTitle: 'タイムライン概要',
+    timelineTitle: 'タイムライン・ウォーターフォール',
     timelineClearRange: '範囲リセット',
+    timelineDragHint: 'ドラッグで時間範囲を絞り込み',
+    timelineVisibleFrame: '現在の表示範囲',
     colStatus: '状態',
     colMethod: 'メソッド',
     colUrl: 'URL',
     colClient: '送信元',
     colChanges: '改変',
+    colWaterfall: 'ウォーターフォール',
     colTime: '時間',
     emptyTrafficTitle: '条件に一致する通信記録がありません',
     emptyTrafficHint: 'ブラウザや端末のプロキシを 127.0.0.1:8888 に設定するか、条件を緩和してください。',
@@ -535,8 +574,12 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     apiKeyLabel: 'API キー（タブメモリのみ保持、ストレージ保存なし）',
     apiKeyMemoryHint: 'ホスト版リンクの #key= は直ちにアドレスバーから消去されます。',
     caDownload: 'Root CA 証明書をダウンロード (.pem)',
-    networkProfileLabel: '低速ネットワークプロファイル',
+    networkProfileLabel: '低速ネットワーク',
     networkProfileNone: '制限なし',
+    networkProfileCustomAdd: 'カスタム速度を適用',
+    networkProfileLatency: '遅延 (ms)',
+    networkProfileDownKbps: '下り (KB/s)',
+    networkProfileUpKbps: '上り (KB/s)',
     validationErrorPrefix: '検証エラー：',
     chatTitle: 'proxybro AI アシスタント',
     chatSessionMarker: 'proxybro MCP チャット',
@@ -567,6 +610,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     pairDeviceLabel: '端末名',
     pairCodeLabel: '6 桁の確認コード',
     pairHostStatus: 'ホスト Passkey',
+    pairOpenHostHint: 'プロキシホスト側でローカル App を開いて承認してください：',
     pairClientStatus: 'この端末 Passkey',
     pairVerified: '認証済み',
     pairWaiting: '待機中',
@@ -574,10 +618,14 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     writePasskeyTitle: '書き込み操作の Passkey 再認証',
     writePasskeyDesc: 'リモート端末からの書き込みには、都度 Passkey の確認が必要です。',
     writePasskeyConfirm: 'Passkey で書き込みを許可',
-    securityLoopbackOnlyBanner: 'セキュリティ設定の変更は loopback 上でもホスト Passkey 認証が必要であり、リモートからの変更には相互 Passkey 認証が必要です。',
+    hostWritePasskeyTitle: 'localhost 書き込み初回 Passkey 認証',
+    hostWritePasskeyDesc: 'localhost の閲覧は認証不要です。初回書き込み時のみホスト Passkey を 1 回認証するとセッション中は再確認不要です。',
+    hostWritePasskeyConfirm: 'ホスト Passkey を 1 回認証',
+    securityLoopbackOnlyBanner: 'localhost の閲覧は認証不要、書き込みはセッション中 1 回のホスト Passkey 認証で許可されます。リモートからのセキュリティ変更には相互 Passkey が必要です。',
     securityRequireRemoteAuth: 'loopback 以外の接続に認証を必須化',
     securityRequireMutualPasskey: 'ホスト＋クライアント相互 Passkey ペアリングを必須化',
     securityRequireWritePasskey: '書き込み操作ごとにクライアント Passkey 再認証を必須化',
+    securityRequireLoopbackWritePasskey: 'localhost の書き込みに初回ホスト Passkey 認証を必須化',
     securityWriteGraceSeconds: '書き込み Passkey 猶予秒数（0 = 毎回認証）',
     securitySessionTtlMinutes: 'ペアリング済みセッション有効期限（分）',
     securityPairedSessions: 'ペアリング済みリモート端末',
@@ -609,13 +657,16 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     allClients: '모든 클라이언트',
     allHosts: '모든 호스트',
     clearFilters: '초기화',
-    timelineTitle: '타임라인 개요',
+    timelineTitle: '타임라인 워터폴',
     timelineClearRange: '구간 초기화',
+    timelineDragHint: '드래그하여 시간 범위 필터링',
+    timelineVisibleFrame: '현재 표시 범위',
     colStatus: '상태',
     colMethod: '메서드',
     colUrl: 'URL',
     colClient: '출처',
     colChanges: '변경',
+    colWaterfall: '워터폴',
     colTime: '시간',
     emptyTrafficTitle: '현재 필터와 일치하는 트래픽이 없습니다',
     emptyTrafficHint: '브라우저·모바일·CLI 프록시를 127.0.0.1:8888로 지정하거나 필터를 완화해 보세요.',
@@ -680,8 +731,12 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     apiKeyLabel: 'API 키 (탭 메모리에만 유지, 웹 스토리지 저장 금지)',
     apiKeyMemoryHint: '호스팅 링크의 #key= 값은 주소창에서 즉시 제거됩니다.',
     caDownload: 'Root CA 인증서 다운로드 (.pem)',
-    networkProfileLabel: '느린 네트워크 프로필',
+    networkProfileLabel: '느린 네트워크',
     networkProfileNone: '제한 없음',
+    networkProfileCustomAdd: '사용자 지정 속도 적용',
+    networkProfileLatency: '지연 (ms)',
+    networkProfileDownKbps: '다운로드 (KB/s)',
+    networkProfileUpKbps: '업로드 (KB/s)',
     validationErrorPrefix: '검증 거부: ',
     chatTitle: 'proxybro AI 어시스턴트',
     chatSessionMarker: 'proxybro MCP 채팅',
@@ -712,6 +767,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     pairDeviceLabel: '기기 이름',
     pairCodeLabel: '6자리 확인 코드',
     pairHostStatus: '호스트 Passkey',
+    pairOpenHostHint: '프록시 호스트에서 로컬 App을 열어 승인하세요:',
     pairClientStatus: '이 기기 Passkey',
     pairVerified: '인증 완료',
     pairWaiting: '대기 중',
@@ -719,10 +775,14 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     writePasskeyTitle: '쓰기 작업 Passkey 재인증',
     writePasskeyDesc: '원격 기기에서 데이터를 수정하려면 기기 Passkey로 다시 확인해야 합니다.',
     writePasskeyConfirm: 'Passkey로 쓰기 승인',
-    securityLoopbackOnlyBanner: '보안 설정 변경은 loopback에서도 호스트 Passkey 인증이 필요하며, 원격 변경은 양방향 Passkey 상호 인증이 필요합니다.',
+    hostWritePasskeyTitle: 'localhost 쓰기 1회 Passkey 인증',
+    hostWritePasskeyDesc: 'localhost 읽기는 인증이 필요 없으며, 첫 쓰기 작업 시 호스트 Passkey를 1회 인증하면 세션 동안 유지됩니다.',
+    hostWritePasskeyConfirm: '호스트 Passkey 1회 인증',
+    securityLoopbackOnlyBanner: 'localhost 읽기는 인증 불필요, 쓰기는 세션당 호스트 Passkey 1회 인증이 필요합니다. 원격 보안 변경은 양방향 Passkey 인증이 필요합니다.',
     securityRequireRemoteAuth: 'loopback 외 모든 원격 연결에 인증 필수',
     securityRequireMutualPasskey: '호스트 + 클라이언트 상호 Passkey 페어링 필수',
     securityRequireWritePasskey: '원격 쓰기 작업 시 클라이언트 Passkey 재인증 필수',
+    securityRequireLoopbackWritePasskey: 'localhost 쓰기 시 호스트 Passkey 1회 인증 필수',
     securityWriteGraceSeconds: '쓰기 Passkey 유예 시간(초, 0 = 매 쓰기마다 인증)',
     securitySessionTtlMinutes: '페어링 세션 유효 시간(분)',
     securityPairedSessions: '페어링된 원격 기기',

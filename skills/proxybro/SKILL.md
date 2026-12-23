@@ -87,7 +87,21 @@ proxybro stream close <record-id> --mode tcp-reset
 proxybro stream close --query "stream.example.com" --mode ws-close --code 1012 --reason "Service Restart"
 ```
 
-### 6. USB & LAN Device Management
+### 6. Slow Network / Throttling Profiles
+
+```bash
+# List presets (slow-4g, fast-3g, slow-3g, edge-2g, lossy-wifi, offline)
+proxybro slow list
+# Enable Slow 3G or Offline mode
+proxybro slow set slow-3g
+proxybro slow set offline
+# Custom latency & bandwidth
+proxybro slow custom --name "Elevator" --latency 900 --down 32000 --up 16000
+# Restore normal speed
+proxybro slow off
+```
+
+### 7. USB & LAN Device Management
 
 ```bash
 proxybro device list

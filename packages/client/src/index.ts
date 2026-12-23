@@ -4,6 +4,7 @@ import {
   encodeViewParams,
   type HeaderRule,
   type MockRule,
+  type NetworkProfile,
   type PairedSessionView,
   type PairingRequestView,
   type PasskeyProof,
@@ -23,6 +24,7 @@ export interface ProxybroClientOptions {
   readonly baseUrl?: string;
   readonly apiKey?: string;
   readonly sessionToken?: string;
+  readonly hostWriteToken?: string;
 }
 
 export interface HealthResponse {
@@ -32,6 +34,7 @@ export interface HealthResponse {
   readonly port: number;
   readonly isLoopback: boolean;
   readonly authorized: boolean;
+  readonly hostWriteAuthorized?: boolean;
   readonly authMode: 'loopback' | 'passkey-session' | 'api-key' | 'open' | 'none';
   readonly security: SecurityPolicy;
   readonly recordCount: number;
@@ -83,11 +86,13 @@ export class ProxybroClient {
   private apiKey: string | undefined;
   private sessionToken: string | undefined;
   private writeToken: string | undefined;
+  private hostWriteToken: string | undefined;
 
   constructor(options: ProxybroClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? `http://${DEFAULT_BIND_HOST}:${DEFAULT_PORT}`).replace(/\/$/, '');
     this.apiKey = options.apiKey;
     this.sessionToken = options.sessionToken;
+    this.hostWriteToken = options.hostWriteToken;
   }
 
   setApiKey(key: string | undefined): void {
@@ -102,6 +107,10 @@ export class ProxybroClient {
     this.writeToken = token;
   }
 
+  setHostWriteToken(token: string | undefined): void {
+    this.hostWriteToken = token;
+  }
+
   buildHeaders(withJson = false, writeTokenOverride?: string): Record<string, string> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (withJson) headers['content-type'] = 'application/json';
@@ -109,6 +118,7 @@ export class ProxybroClient {
     if (this.sessionToken) headers['x-proxybro-session'] = this.sessionToken;
     const wt = writeTokenOverride ?? this.writeToken;
     if (wt) headers['x-proxybro-write-token'] = wt;
+    if (this.hostWriteToken) headers['x-proxybro-host-write-token'] = this.hostWriteToken;
     return headers;
   }
 
@@ -208,7 +218,13 @@ export class ProxybroClient {
     });
   }
 
-  requestHostChallenge(action: string): Promise<{ ok: true; challengeId: string; challenge: string }> {
+  requestHostChallenge(action: string): Promise<{
+    ok: true;
+    challengeId: string;
+    challenge: string;
+    pinnedCredentialId?: string;
+    pinnedPublicKeySpki?: string;
+  }> {
     return this.request('/api/auth/host-challenge', {
       method: 'POST',
       body: JSON.stringify({ action })
@@ -218,7 +234,13 @@ export class ProxybroClient {
   verifyHostChallenge(
     challengeId: string,
     proof: PasskeyProof
-  ): Promise<{ ok: true; hostWriteToken: string; expiresAt: number }> {
+  ): Promise<{
+    ok: true;
+    hostWriteToken: string;
+    expiresAt: number;
+    credentialId: string;
+    publicKeySpki: string;
+  }> {
     return this.request('/api/auth/host-verify', {
       method: 'POST',
       body: JSON.stringify({ challengeId, proof })
@@ -468,6 +490,25 @@ export class ProxybroClient {
       writeToken
     );
     return res.settings;
+  }
+
+  async setNetworkProfile(
+    profileId: string | null,
+    customProfile?: NetworkProfile,
+    writeToken?: string
+  ): Promise<ProxySettings> {
+    if (customProfile) {
+      const current = await this.getSettings();
+      const filtered = current.networkProfiles.filter((p) => p.id !== customProfile.id);
+      return this.updateSettings(
+        {
+          networkProfiles: [...filtered, customProfile],
+          activeNetworkProfileId: customProfile.id
+        },
+        writeToken
+      );
+    }
+    return this.updateSettings({ activeNetworkProfileId: profileId }, writeToken);
   }
 
   recipe(name: RecipeName, limit = 20): Promise<RecipeResult> {

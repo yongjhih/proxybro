@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getStatusClass, type TrafficRecord } from '@proxybro/core';
 import { ArchiveIcon, RadioIcon, SparklesIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ interface TrafficTableProps {
   readonly records: readonly TrafficRecord[];
   readonly selectedId?: string;
   readonly onSelect: (record: TrafficRecord) => void;
+  readonly onVisibleTimeSpanChange?: (span?: readonly [number, number]) => void;
   readonly messages: AppMessages;
 }
 
@@ -23,7 +24,22 @@ function statusColorClass(record: TrafficRecord): string {
   return 'text-status-err';
 }
 
-export function TrafficTable({ records, selectedId, onSelect, messages }: TrafficTableProps) {
+function barColorClass(record: TrafficRecord): string {
+  const cls = getStatusClass(record);
+  if (cls === 'err' || cls === '5xx') return 'bg-status-err';
+  if (cls === '4xx') return 'bg-status-warn';
+  if (record.mutations.length > 0) return 'bg-mutation';
+  if (record.kind === 'ws' || record.kind === 'sse') return 'bg-primary';
+  return 'bg-status-ok';
+}
+
+export function TrafficTable({
+  records,
+  selectedId,
+  onSelect,
+  onVisibleTimeSpanChange,
+  messages
+}: TrafficTableProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(540);
@@ -33,16 +49,54 @@ export function TrafficTable({ records, selectedId, onSelect, messages }: Traffi
     if (!el) return;
     const update = () => setViewportHeight(el.clientHeight || 540);
     update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    return undefined;
   }, []);
 
   const totalHeight = records.length * ROW_HEIGHT;
-  const startIndex = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2;
-  const endIndex = Math.min(records.length, startIndex + visibleCount);
+  const firstVisibleIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT));
+  const visibleRowCount = Math.max(1, Math.ceil(viewportHeight / ROW_HEIGHT));
+  const lastVisibleIdx = Math.min(records.length, firstVisibleIdx + visibleRowCount);
+
+  const startIndex = Math.max(0, firstVisibleIdx - OVERSCAN);
+  const endIndex = Math.min(records.length, lastVisibleIdx + OVERSCAN);
   const visibleSlice = records.slice(startIndex, endIndex);
+
+  const { tableMinTs, tableSpanMs } = useMemo(() => {
+    if (records.length === 0) return { tableMinTs: 0, tableSpanMs: 1 };
+    let min = Infinity;
+    let max = -Infinity;
+    for (const r of records) {
+      const s = r.timing.startedAt;
+      const e = s + Math.max(1, r.timing.totalMs);
+      if (s < min) min = s;
+      if (e > max) max = e;
+    }
+    return { tableMinTs: min, tableSpanMs: Math.max(1, max - min) };
+  }, [records]);
+
+  // Report the exact time span of rows currently visible in the viewport to TimelineOverview
+  useEffect(() => {
+    if (!onVisibleTimeSpanChange) return;
+    const inView = records.slice(firstVisibleIdx, lastVisibleIdx);
+    if (inView.length === 0) {
+      onVisibleTimeSpanChange(undefined);
+      return;
+    }
+    let min = Infinity;
+    let max = -Infinity;
+    for (const r of inView) {
+      const s = r.timing.startedAt;
+      const e = s + Math.max(1, r.timing.totalMs);
+      if (s < min) min = s;
+      if (e > max) max = e;
+    }
+    onVisibleTimeSpanChange([min, max]);
+  }, [records, firstVisibleIdx, lastVisibleIdx, onVisibleTimeSpanChange]);
 
   if (records.length === 0) {
     return (
@@ -57,13 +111,14 @@ export function TrafficTable({ records, selectedId, onSelect, messages }: Traffi
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         role="row"
-        className="grid grid-cols-[64px_62px_minmax(0,1fr)_128px_86px_68px] items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]"
+        className="grid grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_92px_62px] items-center gap-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground max-lg:grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_62px] max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]"
       >
         <span>{messages.colStatus}</span>
         <span>{messages.colMethod}</span>
         <span>{messages.colUrl}</span>
         <span className="max-md:hidden">{messages.colClient}</span>
         <span className="max-md:hidden">{messages.colChanges}</span>
+        <span className="max-lg:hidden">{messages.colWaterfall}</span>
         <span className="text-right">{messages.colTime}</span>
       </div>
 
@@ -80,6 +135,16 @@ export function TrafficTable({ records, selectedId, onSelect, messages }: Traffi
             {visibleSlice.map((record) => {
               const selected = record.id === selectedId;
               const isStream = record.kind === 'ws' || record.kind === 'sse';
+              const leftPct = Math.max(0, Math.min(92, ((record.timing.startedAt - tableMinTs) / tableSpanMs) * 100));
+              const widthPct = Math.max(
+                4,
+                Math.min(100 - leftPct, (Math.max(1, record.timing.totalMs) / tableSpanMs) * 100)
+              );
+              const waitPct =
+                record.timing.totalMs > 0
+                  ? Math.min(100, Math.max(15, Math.round((record.timing.waitingMs / record.timing.totalMs) * 100)))
+                  : 50;
+
               return (
                 <button
                   key={record.id}
@@ -89,7 +154,7 @@ export function TrafficTable({ records, selectedId, onSelect, messages }: Traffi
                   onClick={() => onSelect(record)}
                   style={{ height: `${ROW_HEIGHT}px` }}
                   className={cn(
-                    'grid w-full grid-cols-[64px_62px_minmax(0,1fr)_128px_86px_68px] items-center gap-2 border-b border-border/60 px-3 text-left text-xs transition-colors max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]',
+                    'grid w-full grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_92px_62px] items-center gap-2 border-b border-border/60 px-3 text-left text-xs transition-colors max-lg:grid-cols-[60px_58px_minmax(0,1fr)_112px_84px_62px] max-md:grid-cols-[54px_54px_minmax(0,1fr)_58px]',
                     selected
                       ? 'bg-accent text-accent-foreground'
                       : 'hover:bg-muted/60 text-foreground',
@@ -128,6 +193,20 @@ export function TrafficTable({ records, selectedId, onSelect, messages }: Traffi
                     ) : (
                       <span className="text-muted-foreground/50">—</span>
                     )}
+                  </span>
+
+                  {/* Per-Row Chrome DevTools Mini Waterfall */}
+                  <span className="relative flex h-3 w-full items-center rounded-xs bg-muted/60 max-lg:hidden">
+                    <span
+                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                      className="absolute flex h-2 overflow-hidden rounded-[2px]"
+                    >
+                      <span
+                        style={{ width: `${waitPct}%` }}
+                        className={cn('h-full opacity-45', barColorClass(record))}
+                      />
+                      <span className={cn('h-full flex-1', barColorClass(record))} />
+                    </span>
                   </span>
 
                   <span className="text-right font-mono text-muted-foreground tabular-nums">

@@ -70,6 +70,7 @@ interface InternalHostToken {
   readonly token: string;
   readonly expiresAt: number;
   used: boolean;
+  readonly singleUse: boolean;
 }
 
 interface InternalSecurityChange extends SecurityChangeRequestView {
@@ -276,7 +277,7 @@ export class PasskeyAuthManager {
       if (hc.expiresAt <= now || hc.used) this.hostChallenges.delete(id);
     }
     for (const [t, ht] of this.hostTokens) {
-      if (ht.expiresAt <= now || ht.used) this.hostTokens.delete(t);
+      if (ht.expiresAt <= now || (ht.singleUse && ht.used)) this.hostTokens.delete(t);
     }
     for (const [id, sc] of this.securityChanges) {
       if (sc.status === 'pending' && sc.expiresAt <= now) sc.status = 'expired';
@@ -568,6 +569,7 @@ export class PasskeyAuthManager {
     readonly challengeId: string;
     readonly challenge: string;
     readonly pinnedCredentialId?: string;
+    readonly pinnedPublicKeySpki?: string;
   } {
     this.pruneExpired();
     const challengeId = `hch-${randomUUID()}`;
@@ -582,14 +584,28 @@ export class PasskeyAuthManager {
     return {
       challengeId,
       challenge,
-      ...(this.pinnedHostPasskey ? { pinnedCredentialId: this.pinnedHostPasskey.credentialId } : {})
+      ...(this.pinnedHostPasskey
+        ? {
+            pinnedCredentialId: this.pinnedHostPasskey.credentialId,
+            pinnedPublicKeySpki: this.pinnedHostPasskey.publicKeySpki
+          }
+        : {})
     };
   }
 
   verifyHostChallenge(params: {
     readonly challengeId: string;
     readonly proof: PasskeyProof;
-  }): { readonly ok: true; readonly hostWriteToken: string; readonly expiresAt: number } | { readonly ok: false; readonly reason: string } {
+    readonly policy?: SecurityPolicy;
+  }):
+    | {
+        readonly ok: true;
+        readonly hostWriteToken: string;
+        readonly expiresAt: number;
+        readonly credentialId: string;
+        readonly publicKeySpki: string;
+      }
+    | { readonly ok: false; readonly reason: string } {
     this.pruneExpired();
     const entry = this.hostChallenges.get(params.challengeId);
     if (!entry || entry.used) {
@@ -599,23 +615,46 @@ export class PasskeyAuthManager {
     if (!checked.ok) return checked;
 
     entry.used = true;
+    const graceSec = params.policy?.hostWriteGraceSeconds ?? 3600;
+    const singleUse = graceSec <= 0;
     const hostWriteToken = toBase64Url(randomBytes(32));
-    const expiresAt = Date.now() + 60_000;
+    const expiresAt = Date.now() + (singleUse ? 60_000 : graceSec * 1000);
     this.hostTokens.set(hostWriteToken, {
       token: hostWriteToken,
       expiresAt,
-      used: false
+      used: false,
+      singleUse
     });
-    return { ok: true, hostWriteToken, expiresAt };
+    return {
+      ok: true,
+      hostWriteToken,
+      expiresAt,
+      credentialId: checked.credentialId,
+      publicKeySpki: checked.publicKeySpki
+    };
   }
 
-  consumeHostWriteToken(token: string | undefined, policy: SecurityPolicy): boolean {
+  hasValidHostWriteToken(token: string | undefined): boolean {
     this.pruneExpired();
-    if (!policy.requireHostPasskeyForSecurityWrites) return true;
     if (!token) return false;
     const entry = this.hostTokens.get(token);
-    if (!entry || entry.used || entry.expiresAt <= Date.now()) return false;
-    entry.used = true;
+    return Boolean(entry && entry.expiresAt > Date.now() && !(entry.singleUse && entry.used));
+  }
+
+  consumeHostWriteToken(
+    token: string | undefined,
+    policy: SecurityPolicy,
+    options?: { readonly isSecurityWrite?: boolean }
+  ): boolean {
+    this.pruneExpired();
+    const isSec = options?.isSecurityWrite ?? true;
+    if (isSec ? !policy.requireHostPasskeyForSecurityWrites : !policy.requireLoopbackWritePasskey) {
+      return true;
+    }
+    if (!token) return false;
+    const entry = this.hostTokens.get(token);
+    if (!entry || entry.expiresAt <= Date.now() || (entry.singleUse && entry.used)) return false;
+    if (entry.singleUse) entry.used = true;
     return true;
   }
 

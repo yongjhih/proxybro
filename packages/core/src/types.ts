@@ -23,7 +23,7 @@ export type ClientScope =
 export interface RecordMutation {
   readonly ruleId: string;
   readonly ruleName?: string;
-  readonly kind: 'mock' | 'forward' | 'header' | 'stream_rule' | 'stream_close';
+  readonly kind: 'mock' | 'forward' | 'header' | 'stream_rule' | 'stream_close' | 'throttle';
   readonly summary: string;
   readonly details?: Record<string, string | number | boolean>;
 }
@@ -142,7 +142,17 @@ export interface NetworkProfile {
   readonly latencyMs: number;
   readonly downloadBps?: number;
   readonly uploadBps?: number;
+  readonly offline?: boolean;
 }
+
+export const BUILTIN_NETWORK_PROFILES: readonly NetworkProfile[] = [
+  { id: 'slow-4g', name: 'Slow 4G', latencyMs: 150, downloadBps: 500_000, uploadBps: 187_500 },
+  { id: 'fast-3g', name: 'Fast 3G', latencyMs: 300, downloadBps: 187_500, uploadBps: 93_750 },
+  { id: 'slow-3g', name: 'Slow 3G', latencyMs: 600, downloadBps: 50_000, uploadBps: 25_000 },
+  { id: 'edge-2g', name: '2G / Edge', latencyMs: 1200, downloadBps: 18_000, uploadBps: 10_000 },
+  { id: 'lossy-wifi', name: 'Congested Wi-Fi', latencyMs: 250, downloadBps: 350_000, uploadBps: 150_000 },
+  { id: 'offline', name: 'Offline', latencyMs: 0, offline: true }
+];
 
 export interface UpstreamProxyRule {
   readonly id: string;
@@ -156,9 +166,11 @@ export interface SecurityPolicy {
   readonly requireRemoteAuth: boolean;
   readonly requireMutualPasskey: boolean;
   readonly requireWritePasskey: boolean;
+  readonly requireLoopbackWritePasskey: boolean;
   readonly requireHostPasskeyForSecurityWrites: boolean;
   readonly allowRemoteSecurityViaMutualPasskey: boolean;
   readonly writePasskeyGraceSeconds: number;
+  readonly hostWriteGraceSeconds: number;
   readonly sessionTtlMinutes: number;
 }
 
@@ -166,9 +178,11 @@ export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
   requireRemoteAuth: true,
   requireMutualPasskey: true,
   requireWritePasskey: true,
+  requireLoopbackWritePasskey: true,
   requireHostPasskeyForSecurityWrites: true,
   allowRemoteSecurityViaMutualPasskey: true,
   writePasskeyGraceSeconds: 0,
+  hostWriteGraceSeconds: 3600,
   sessionTtlMinutes: 60
 };
 

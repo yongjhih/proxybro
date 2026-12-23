@@ -90,6 +90,34 @@ const ALL_TOOLS: readonly McpToolDef[] = [
     }
   },
   {
+    name: 'list_network_profiles',
+    description: 'List built-in and custom slow network throttling profiles and show the active profile.',
+    readOnly: true,
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'set_network_profile',
+    description: 'Enable, switch, create a custom slow network profile (e.g. slow-3g, fast-3g, slow-4g, edge-2g, offline), or disable throttling (profileId: null).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        profileId: { type: ['string', 'null'] },
+        customProfile: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            name: { type: 'string' },
+            latencyMs: { type: 'number' },
+            downloadBps: { type: 'number' },
+            uploadBps: { type: 'number' },
+            offline: { type: 'boolean' }
+          }
+        }
+      }
+    }
+  },
+  {
     name: 'create_mock',
     description: 'Create a mock, block, or forwardTo rule scoped to all or specific clients.',
     readOnly: false,
@@ -401,6 +429,53 @@ export async function handleMcpRequest(
       };
       ctx.store.emit({ type: 'app_focus_view', view });
       return { jsonrpc: '2.0', id, result: toolResult({ ok: true, focused: view }) };
+    }
+
+    if (name === 'list_network_profiles') {
+      const settings = ctx.store.getSettings();
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: toolResult({
+          activeNetworkProfileId: settings.activeNetworkProfileId,
+          networkProfiles: settings.networkProfiles
+        })
+      };
+    }
+
+    if (name === 'set_network_profile') {
+      const current = ctx.store.getSettings();
+      if (args.customProfile && typeof args.customProfile === 'object') {
+        const cp = args.customProfile as Record<string, unknown>;
+        const idVal = typeof cp.id === 'string' && cp.id.trim() ? cp.id.trim() : 'custom-slow';
+        const profile = {
+          id: idVal,
+          name: typeof cp.name === 'string' && cp.name.trim() ? cp.name.trim() : 'Custom Slow',
+          latencyMs: Math.max(0, Number(cp.latencyMs ?? 0)),
+          ...(typeof cp.downloadBps === 'number' ? { downloadBps: Math.max(0, cp.downloadBps) } : {}),
+          ...(typeof cp.uploadBps === 'number' ? { uploadBps: Math.max(0, cp.uploadBps) } : {}),
+          ...(cp.offline === true ? { offline: true } : {})
+        };
+        const updated = ctx.store.updateSettings({
+          networkProfiles: [...current.networkProfiles.filter((p) => p.id !== idVal), profile],
+          activeNetworkProfileId: idVal
+        });
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolResult({ activeNetworkProfileId: updated.activeNetworkProfileId, profile })
+        };
+      }
+      const nextId = typeof args.profileId === 'string' && args.profileId.trim() ? args.profileId.trim() : null;
+      if (nextId && !current.networkProfiles.some((p) => p.id === nextId)) {
+        return { jsonrpc: '2.0', id, result: toolResult(`Unknown network profile: ${nextId}`, true) };
+      }
+      const updated = ctx.store.updateSettings({ activeNetworkProfileId: nextId });
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: toolResult({ activeNetworkProfileId: updated.activeNetworkProfileId })
+      };
     }
 
     if (name === 'create_mock') {

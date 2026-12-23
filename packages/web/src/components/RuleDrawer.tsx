@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type {
   HeaderRule,
   MockRule,
+  NetworkProfile,
   PairedSessionView,
   ProxySettings,
   SecurityPolicy,
@@ -60,7 +61,7 @@ interface RuleDrawerProps {
   readonly onRevokeSession: (sessionId: string) => Promise<void>;
   readonly onOpenRemotePairing: () => void;
   readonly onUpdateConnection: (url: string, key: string) => void;
-  readonly onSelectNetworkProfile: (profileId: string | null) => Promise<void>;
+  readonly onSelectNetworkProfile: (profileId: string | null, customProfile?: NetworkProfile) => Promise<void>;
 }
 
 const EMPTY_MOCK: MockDraft = {
@@ -113,6 +114,9 @@ export function RuleDrawer({
   onSelectNetworkProfile
 }: RuleDrawerProps) {
   const [mockDraft, setMockDraft] = useState<MockDraft>(initialMockDraft ?? EMPTY_MOCK);
+  const [customLatency, setCustomLatency] = useState('500');
+  const [customDownKbps, setCustomDownKbps] = useState('64');
+  const [customUpKbps, setCustomUpKbps] = useState('32');
   const [hdrPattern, setHdrPattern] = useState('https://api.example.com/**');
   const [hdrOp, setHdrOp] = useState<'put' | 'remove'>('put');
   const [hdrName, setHdrName] = useState('x-env');
@@ -482,6 +486,16 @@ export function RuleDrawer({
                     }
                   />
                 </label>
+                <label className="flex items-center justify-between gap-3">
+                  <span>{messages.securityRequireLoopbackWritePasskey}</span>
+                  <Switch
+                    disabled={!isLoopbackHost && !settings.security.allowRemoteSecurityViaMutualPasskey}
+                    checked={settings.security.requireLoopbackWritePasskey}
+                    onCheckedChange={(checked) =>
+                      void runGuarded(() => onUpdateSecurityPolicy({ requireLoopbackWritePasskey: Boolean(checked) }))
+                    }
+                  />
+                </label>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <label className="flex flex-col gap-1">
@@ -592,7 +606,7 @@ export function RuleDrawer({
             </div>
 
             {settings && (
-              <div className="flex flex-col gap-1.5 rounded-md border bg-card p-3 text-xs">
+              <div className="flex flex-col gap-3 rounded-md border bg-card p-3 text-xs">
                 <label className="flex flex-col gap-1">
                   <span className="font-medium">{messages.networkProfileLabel}</span>
                   <select
@@ -603,11 +617,65 @@ export function RuleDrawer({
                     <option value="">{messages.networkProfileNone}</option>
                     {settings.networkProfiles.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} (+{p.latencyMs}ms)
+                        {p.offline
+                          ? `${p.name} (offline)`
+                          : `${p.name} (+${p.latencyMs}ms${p.downloadBps ? `, ${Math.round(p.downloadBps / 1000)} KB/s` : ''})`}
                       </option>
                     ))}
                   </select>
                 </label>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{messages.networkProfileLatency}</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={customLatency}
+                      onChange={(e) => setCustomLatency(e.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{messages.networkProfileDownKbps}</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={customDownKbps}
+                      onChange={(e) => setCustomDownKbps(e.target.value)}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-muted-foreground">{messages.networkProfileUpKbps}</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={customUpKbps}
+                      onChange={(e) => setCustomUpKbps(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      const latencyMs = Math.max(0, Number(customLatency) || 0);
+                      const downloadBps = Math.max(1, Number(customDownKbps) || 64) * 1000;
+                      const uploadBps = Math.max(1, Number(customUpKbps) || 32) * 1000;
+                      void runGuarded(() =>
+                        onSelectNetworkProfile('custom-slow', {
+                          id: 'custom-slow',
+                          name: `Custom (${latencyMs}ms)`,
+                          latencyMs,
+                          downloadBps,
+                          uploadBps
+                        })
+                      );
+                    }}
+                  >
+                    {messages.networkProfileCustomAdd}
+                  </Button>
+                </div>
               </div>
             )}
           </TabsContent>

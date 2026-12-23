@@ -81,6 +81,59 @@ describe('@proxybro/cli end-to-end commands', () => {
       const recMocks = await capture(['recipe', 'mocks']);
       expect(recMocks.code).toBe(0);
       expect(recMocks.stdout).toContain('https://api.example.com/v1/*');
+
+      // Slow network / throttling CLI parity
+      const slowList = await capture(['slow', 'list']);
+      expect(slowList.code).toBe(0);
+      expect(JSON.parse(slowList.stdout).profiles.some((p: { id: string }) => p.id === 'slow-3g')).toBe(true);
+
+      const slowSet = await capture(['slow', 'set', 'slow-3g']);
+      expect(slowSet.code).toBe(0);
+      expect(JSON.parse(slowSet.stdout).activeNetworkProfileId).toBe('slow-3g');
+
+      const slowCustom = await capture([
+        'slow',
+        'custom',
+        '--name',
+        'Elevator',
+        '--latency',
+        '800',
+        '--down',
+        '32000',
+        '--up',
+        '16000'
+      ]);
+      expect(slowCustom.code).toBe(0);
+      expect(JSON.parse(slowCustom.stdout).activeNetworkProfileId).toBe('custom-slow');
+
+      const slowOff = await capture(['slow', 'off']);
+      expect(slowOff.code).toBe(0);
+      expect(JSON.parse(slowOff.stdout).activeNetworkProfileId).toBeNull();
+
+      // MCP slow network profile parity
+      const mcpSet = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 9,
+          method: 'tools/call',
+          params: { name: 'set_network_profile', arguments: { profileId: 'fast-3g' } }
+        })
+      });
+      expect(mcpSet.status).toBe(200);
+      const mcpList = await fetch(`http://127.0.0.1:${port}/app/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 10,
+          method: 'tools/call',
+          params: { name: 'list_network_profiles', arguments: {} }
+        })
+      });
+      const mcpListJson = (await mcpList.json()) as { result: { content: { text: string }[] } };
+      expect(mcpListJson.result.content[0]?.text).toContain('"activeNetworkProfileId": "fast-3g"');
     } finally {
       await server.stop();
     }

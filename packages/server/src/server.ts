@@ -36,6 +36,7 @@ export interface ServerConfig {
   readonly requirePasskeyApproval: boolean;
   readonly defaultLocale: Locale;
   readonly webDistDir?: string;
+  readonly onHostAttentionNeeded?: (url: string) => void;
 }
 
 export function createDefaultServerConfig(dataDir: string): ServerConfig {
@@ -190,7 +191,19 @@ export class ProxybroServer {
     await new Promise<void>((resolveStop) => this.httpServer.close(() => resolveStop()));
   }
 
+  private notifyHostAttention(): void {
+    const hasLoopbackViewer = [...this.sseClients].some((c) => c.loopback && !c.res.destroyed);
+    if (!hasLoopbackViewer && this.config.onHostAttentionNeeded) {
+      const displayHost =
+        this.config.bindHost === '0.0.0.0' || this.config.bindHost === '::' ? '127.0.0.1' : this.config.bindHost;
+      this.config.onHostAttentionNeeded(`http://${displayHost}:${this.actualPort}/`);
+    }
+  }
+
   private broadcastSse(event: ServerEvent): void {
+    if (event.type === 'pair_request' || event.type === 'security_change_request') {
+      this.notifyHostAttention();
+    }
     if (this.sseClients.size === 0) return;
     const payload = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
     for (const client of this.sseClients) {
@@ -279,8 +292,13 @@ export class ProxybroServer {
   }
 
   /**
-   * Enforces per-write passkey re-verification for non-loopback clients when
-   * `security.requireWritePasskey` is active.
+   * Enforces write authorization:
+   * - Localhost browser writes require ONE Host Passkey verification (cached via
+   *   `x-proxybro-host-write-token` for `hostWriteGraceSeconds`), while localhost
+   *   reads never require authentication.
+   * - Localhost non-browser CLI/automation scripts (no browser Origin header) work directly.
+   * - Non-loopback clients require fresh Client Passkey verification when
+   *   `security.requireWritePasskey` is active.
    */
   private checkWriteAuth(req: IncomingMessage, res: ServerResponse): boolean {
     const authState = this.checkReadAuth(req);
@@ -291,9 +309,25 @@ export class ProxybroServer {
       });
       return false;
     }
-    if (authState.isLoopback) return true;
 
     const policy = this.store.getSettings().security;
+
+    if (authState.isLoopback) {
+      const isBrowserRequest = Boolean(req.headers.origin);
+      if (isBrowserRequest && policy.requireLoopbackWritePasskey) {
+        const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
+        if (!this.auth.consumeHostWriteToken(hostToken, policy, { isSecurityWrite: false })) {
+          sendJson(res, 403, {
+            error: 'HOST_PASSKEY_REQUIRED',
+            challengeRequired: true,
+            reason: 'Localhost writes require one-time Host Passkey verification.'
+          });
+          return false;
+        }
+      }
+      return true;
+    }
+
     if (!policy.requireWritePasskey) return true;
 
     const writeToken = getHeaderStr(req, 'x-proxybro-write-token');
@@ -409,6 +443,7 @@ export class ProxybroServer {
       if (method === 'GET' && pathname === '/api/health') {
         const authState = this.checkReadAuth(req);
         const policy = this.store.getSettings().security;
+        const hostToken = getHeaderStr(req, 'x-proxybro-host-write-token');
         sendJson(res, 200, {
           ok: true,
           version: '0.1.0',
@@ -416,6 +451,7 @@ export class ProxybroServer {
           port: this.actualPort,
           isLoopback,
           authorized: authState.authorized,
+          hostWriteAuthorized: isLoopback && this.auth.hasValidHostWriteToken(hostToken),
           authMode: authState.authMode,
           security: policy,
           recordCount: this.store.listRecords().length,
@@ -555,7 +591,8 @@ export class ProxybroServer {
         const body = await readJsonBody(req);
         const resVer = this.auth.verifyHostChallenge({
           challengeId: String(body.challengeId ?? ''),
-          proof: body.proof as PasskeyProof
+          proof: body.proof as PasskeyProof,
+          policy: this.store.getSettings().security
         });
         if (!resVer.ok) return sendJson(res, 403, resVer);
         return sendJson(res, 200, resVer);

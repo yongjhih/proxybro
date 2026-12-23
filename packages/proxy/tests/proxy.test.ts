@@ -298,6 +298,118 @@ describe('ProxyEngine end-to-end HTTP, rules, forwardTo, and HTTPS MITM', () => 
     proxyServer.close();
     upstream.close();
   });
+
+  it('enforces slow network profiles (latency + throttle mutation) and offline mode', async () => {
+    const dir = makeTempDir();
+    const records: TrafficRecord[] = [];
+    let activeProfile: {
+      id: string;
+      name: string;
+      latencyMs: number;
+      downloadBps?: number;
+      uploadBps?: number;
+      offline?: boolean;
+    } | null = {
+      id: 'test-slow',
+      name: 'Test Slow 3G',
+      latencyMs: 65,
+      downloadBps: 50_000,
+      uploadBps: 25_000
+    };
+
+    const mocks: MockRule[] = [
+      {
+        id: 'mock-slow',
+        name: 'Slow Target',
+        enabled: true,
+        method: 'GET',
+        urlPattern: 'http://slow.example.test/data',
+        clientScope: { mode: 'all' },
+        action: 'respond',
+        status: 200,
+        body: 'x'.repeat(512),
+        hitCount: 0,
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ];
+
+    const engine = new ProxyEngine(
+      { bindHost: '127.0.0.1', port: 0, dataDir: dir, blockRemoteLocalhost: true },
+      {
+        getMocks: () => mocks,
+        getHeaderRules: () => [],
+        getStreamRules: () => [],
+        getActiveNetworkProfile: () => activeProfile,
+        getUpstreamProxies: () => [],
+        onMockHit: () => {},
+        onHeaderRuleHit: () => {},
+        onStreamRuleHit: () => {},
+        onRecordCreated: (rec) => records.push(rec),
+        onRecordUpdated: (rec) => {
+          const idx = records.findIndex((r) => r.id === rec.id);
+          if (idx >= 0) records[idx] = rec;
+        }
+      }
+    );
+
+    const proxyServer = http.createServer((req, res) => {
+      void engine.handleProxyRequest(req, res, { scheme: 'http' });
+    });
+    await new Promise<void>((r) => proxyServer.listen(0, '127.0.0.1', r));
+    const proxyAddr = proxyServer.address() as net.AddressInfo;
+
+    try {
+      const t0 = Date.now();
+      const slowRes = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: proxyAddr.port,
+            path: 'http://slow.example.test/data',
+            method: 'GET',
+            headers: { host: 'slow.example.test' }
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (c) => (data += c));
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
+          }
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      const elapsed = Date.now() - t0;
+      expect(slowRes.status).toBe(200);
+      expect(elapsed).toBeGreaterThanOrEqual(55);
+      expect(records[0]?.mutations.some((m) => m.kind === 'throttle' && m.summary.includes('Test Slow 3G'))).toBe(
+        true
+      );
+
+      // Offline profile drops the connection and stamps an offline error + throttle mutation
+      activeProfile = { id: 'offline', name: 'Offline', latencyMs: 0, offline: true };
+      const offlineErr = await new Promise<Error | null>((resolve) => {
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: proxyAddr.port,
+            path: 'http://slow.example.test/data',
+            method: 'GET',
+            headers: { host: 'slow.example.test' }
+          },
+          () => resolve(null)
+        );
+        req.on('error', (err) => resolve(err));
+        req.end();
+      });
+      expect(offlineErr).not.toBeNull();
+      const offlineRec = records[records.length - 1];
+      expect(offlineRec?.error).toContain('Offline');
+      expect(offlineRec?.mutations.some((m) => m.kind === 'throttle' && m.summary.includes('offline'))).toBe(true);
+    } finally {
+      proxyServer.close();
+    }
+  });
 });
 
 function makeClientTaggedRecord(rec: TrafficRecord): TrafficRecord {

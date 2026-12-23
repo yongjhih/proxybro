@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,31 @@ export function createClientFromEnv(env: NodeJS.ProcessEnv = process.env): Proxy
   });
 }
 
+export function openBrowserUrl(url: string): void {
+  if (process.env.CI === 'true') return;
+  try {
+    let cmd: string;
+    let args: string[];
+    if (process.platform === 'darwin') {
+      cmd = 'open';
+      args = [url];
+    } else if (process.platform === 'win32') {
+      cmd = 'cmd';
+      args = ['/c', 'start', '', url];
+    } else {
+      cmd = 'xdg-open';
+      args = [url];
+    }
+    const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+    child.on('error', () => {
+      // Headless / missing opener: ignore gracefully
+    });
+    child.unref();
+  } catch {
+    // ignore
+  }
+}
+
 export function formatHelp(dataDir = '~/.proxybro'): string {
   const cfg = createDefaultServerConfig(dataDir);
   return [
@@ -41,7 +67,7 @@ export function formatHelp(dataDir = '~/.proxybro'): string {
     `Default listener: http://${cfg.bindHost}:${cfg.port} (state in ${cfg.dataDir})`,
     '',
     'Commands:',
-    '  proxybro start [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro]',
+    '  proxybro start [--host 127.0.0.1] [--port 8888] [--data-dir ~/.proxybro] [--no-open]',
     '  proxybro status [--json]',
     '  proxybro list [query] [--client <id>] [--archived] [--limit 50] [--json]',
     '  proxybro get <record-id> [--json]',
@@ -124,15 +150,21 @@ export async function runCli(
       ...createDefaultServerConfig(dataDir),
       bindHost,
       port,
-      webDistDir
+      webDistDir,
+      ...(!flags.has('no-open') ? { onHostAttentionNeeded: (url) => openBrowserUrl(url) } : {})
     });
     const started = await server.start();
+    const displayHost = started.host === '0.0.0.0' || started.host === '::' ? '127.0.0.1' : started.host;
+    const appUrl = `http://${displayHost}:${started.port}/`;
     io.stdout(
       `proxybro listening on http://${started.host}:${started.port}\n` +
-        `  App & CA: http://${started.host}:${started.port}/ (direct CA: /ca)\n` +
-        `  MCP:      http://${started.host}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
+        `  App & CA: ${appUrl} (direct CA: /ca)\n` +
+        `  MCP:      http://${displayHost}:${started.port}/mcp (full) & /app/mcp (read-only)\n` +
         `  API Key:  ${server.apiKey}`
     );
+    if (!flags.has('no-open')) {
+      openBrowserUrl(appUrl);
+    }
     await new Promise<void>((resolveWait) => {
       process.once('SIGINT', () => void server.stop().then(resolveWait));
       process.once('SIGTERM', () => void server.stop().then(resolveWait));
@@ -369,6 +401,51 @@ export async function runCli(
         io.stdout(JSON.stringify(await client.approveDevice(positional[2], 'approved', alias), null, 2));
         return 0;
       }
+    }
+
+    if (cmd === 'slow' || cmd === 'throttle') {
+      const sub = positional[1] ?? 'list';
+      if (sub === 'list') {
+        const cfg = await client.getSettings();
+        io.stdout(
+          JSON.stringify(
+            { activeNetworkProfileId: cfg.activeNetworkProfileId, profiles: cfg.networkProfiles },
+            null,
+            2
+          )
+        );
+        return 0;
+      }
+      if (sub === 'off' || sub === 'none') {
+        const updated = await client.setNetworkProfile(null);
+        io.stdout(JSON.stringify({ activeNetworkProfileId: updated.activeNetworkProfileId }, null, 2));
+        return 0;
+      }
+      if (sub === 'set' && positional[2]) {
+        const updated = await client.setNetworkProfile(positional[2]);
+        io.stdout(JSON.stringify({ activeNetworkProfileId: updated.activeNetworkProfileId }, null, 2));
+        return 0;
+      }
+      if (sub === 'custom') {
+        const id = flagOne(flags, 'id') ?? 'custom-slow';
+        const name = flagOne(flags, 'name') ?? 'Custom Slow';
+        const latencyMs = Math.max(0, Number(flagOne(flags, 'latency') ?? 500));
+        const downStr = flagOne(flags, 'down');
+        const upStr = flagOne(flags, 'up');
+        const offline = flags.has('offline');
+        const updated = await client.setNetworkProfile(id, {
+          id,
+          name,
+          latencyMs,
+          ...(downStr ? { downloadBps: Number(downStr) } : {}),
+          ...(upStr ? { uploadBps: Number(upStr) } : {}),
+          ...(offline ? { offline: true } : {})
+        });
+        io.stdout(JSON.stringify({ activeNetworkProfileId: updated.activeNetworkProfileId }, null, 2));
+        return 0;
+      }
+      io.stderr('Usage: proxybro slow <list|off|set <profile-id>|custom --latency <ms> --down <bps> --up <bps>>');
+      return 1;
     }
 
     if (cmd === 'focus') {

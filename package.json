@@ -13,6 +13,8 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
+    "serve": "node packages/cli/dist/index.js start",
+    "start": "node packages/cli/dist/index.js start",
     "build:docs-app": "npm --workspace=@proxybro/web run build && node -e \"const fs=require('node:fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('packages/web/dist','docs/app',{recursive:true});\"",
     "typecheck": "tsc -b packages/core packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/web run typecheck",
     "test": "vitest run",
@@ -23,8 +25,10 @@
     "dev:web": "npm --workspace=@proxybro/web run dev"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.10.0",
     "@vitest/coverage-v8": "^4.1.12",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.8.2",
     "vitest": "^4.1.12"
   }

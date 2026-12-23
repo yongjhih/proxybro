@@ -175,6 +175,19 @@ export function RemotePairingDialog({
                 {activePairing.hostApproved ? messages.pairVerified : messages.pairWaiting}
               </Badge>
             </div>
+            {!activePairing.hostApproved && (
+              <p className="rounded-md border bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+                {messages.pairOpenHostHint}{' '}
+                <a
+                  href="http://127.0.0.1:8888/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono font-medium text-primary underline"
+                >
+                  http://127.0.0.1:8888/
+                </a>
+              </p>
+            )}
             <div className="flex items-center justify-between text-xs">
               <span>{messages.pairClientStatus}</span>
               <Badge variant={activePairing.clientVerified ? 'secondary' : 'outline'}>
@@ -217,6 +230,7 @@ export function RemotePairingDialog({
 
 interface WritePasskeyPromptProps {
   readonly open: boolean;
+  readonly mode?: 'remote-write' | 'host-write';
   readonly actionLabel: string;
   readonly messages: AppMessages;
   readonly onConfirm: () => Promise<void>;
@@ -225,6 +239,7 @@ interface WritePasskeyPromptProps {
 
 export function WritePasskeyPromptDialog({
   open,
+  mode = 'remote-write',
   actionLabel,
   messages,
   onConfirm,
@@ -233,15 +248,20 @@ export function WritePasskeyPromptDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isHost = mode === 'host-write';
+  const title = isHost ? messages.hostWritePasskeyTitle : messages.writePasskeyTitle;
+  const desc = isHost ? messages.hostWritePasskeyDesc : messages.writePasskeyDesc;
+  const confirmLabel = isHost ? messages.hostWritePasskeyConfirm : messages.writePasskeyConfirm;
+
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FingerprintIcon className="size-4 text-primary" />
-            {messages.writePasskeyTitle}
+            {title}
           </DialogTitle>
-          <DialogDescription>{messages.writePasskeyDesc}</DialogDescription>
+          <DialogDescription>{desc}</DialogDescription>
         </DialogHeader>
 
         <div className="rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs text-foreground">
@@ -270,7 +290,7 @@ export function WritePasskeyPromptDialog({
             }}
           >
             <FingerprintIcon data-icon="inline-start" />
-            {messages.writePasskeyConfirm}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

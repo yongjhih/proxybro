@@ -273,8 +273,40 @@ export class ProxyEngine {
     this.hooks.onRecordCreated(baseRecord);
 
     const networkProfile = this.hooks.getActiveNetworkProfile();
-    if (networkProfile && networkProfile.latencyMs > 0) {
-      await sleep(networkProfile.latencyMs);
+    if (networkProfile) {
+      if (networkProfile.offline) {
+        mutations.push({
+          ruleId: networkProfile.id,
+          ruleName: networkProfile.name,
+          kind: 'throttle',
+          summary: `${networkProfile.name} (offline)`
+        });
+        const totalMs = Date.now() - startedAt;
+        this.hooks.onRecordUpdated({
+          ...baseRecord,
+          error: `Offline (${networkProfile.name})`,
+          timing: { startedAt, waitingMs: totalMs, downloadingMs: 0, totalMs },
+          mutations: [...mutations]
+        });
+        req.socket.destroy();
+        return;
+      }
+      const speedLabel = networkProfile.downloadBps
+        ? `, ${Math.round(networkProfile.downloadBps / 1000)} KB/s`
+        : '';
+      mutations.push({
+        ruleId: networkProfile.id,
+        ruleName: networkProfile.name,
+        kind: 'throttle',
+        summary: `${networkProfile.name} (+${networkProfile.latencyMs}ms${speedLabel})`
+      });
+      if (networkProfile.latencyMs > 0) {
+        await sleep(networkProfile.latencyMs);
+      }
+      if (networkProfile.uploadBps && networkProfile.uploadBps > 0 && reqBodyBuf.length > 0) {
+        const uploadDelayMs = Math.min(30_000, Math.round((reqBodyBuf.length / networkProfile.uploadBps) * 1000));
+        if (uploadDelayMs > 0) await sleep(uploadDelayMs);
+      }
     }
 
     const mock = this.findMatchingMock(method, fullUrl, client.id);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BUILTIN_NETWORK_PROFILES,
+  DEFAULT_SECURITY_POLICY,
   SUPPORTED_LOCALES,
   buildViewLink,
   createEmptyViewState,
@@ -9,6 +11,7 @@ import {
   type HeaderRule,
   type Locale,
   type MockRule,
+  type NetworkProfile,
   type PairedSessionView,
   type PairingRequestView,
   type ProxySettings,
@@ -31,6 +34,7 @@ import {
   CheckIcon,
   DownloadIcon,
   FingerprintIcon,
+  GaugeIcon,
   GlobeIcon,
   LanguagesIcon,
   LayersIcon,
@@ -114,8 +118,9 @@ function BrandMark() {
 }
 
 interface PendingWriteRetry {
+  readonly mode: 'remote-write' | 'host-write';
   readonly actionLabel: string;
-  readonly run: (writeToken: string) => Promise<void>;
+  readonly run: (token: string) => Promise<void>;
 }
 
 export function App() {
@@ -123,6 +128,7 @@ export function App() {
   const [proxyUrl, setProxyUrl] = useState(boot.proxyUrl);
   const [apiKey, setApiKey] = useState(boot.apiKey ?? '');
   const [sessionToken, setSessionToken] = useState<string>('');
+  const [hostWriteToken, setHostWriteToken] = useState<string>('');
   const [isLoopbackHost, setIsLoopbackHost] = useState(!boot.isHosted);
   const [connected, setConnected] = useState(false);
 
@@ -130,15 +136,23 @@ export function App() {
     resolveLocale(typeof navigator !== 'undefined' ? navigator.languages : undefined)
   );
   const [dark, setDark] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
   );
 
   const [view, setView] = useState<ViewState>(boot.initialView);
+  const [visibleTimeSpan, setVisibleTimeSpan] = useState<readonly [number, number] | undefined>(undefined);
   const [records, setRecords] = useState<readonly TrafficRecord[]>(SAMPLE_RECORDS);
   const [mocks, setMocks] = useState<readonly MockRule[]>(SAMPLE_MOCKS);
   const [headerRules, setHeaderRules] = useState<readonly HeaderRule[]>(SAMPLE_HEADERS);
   const [streamRules, setStreamRules] = useState<readonly StreamRule[]>([]);
-  const [settings, setSettings] = useState<ProxySettings | null>(null);
+  const [settings, setSettings] = useState<ProxySettings>(() => ({
+    activeNetworkProfileId: null,
+    networkProfiles: [...BUILTIN_NETWORK_PROFILES],
+    upstreamProxies: [],
+    requirePasskeyApproval: true,
+    security: DEFAULT_SECURITY_POLICY,
+    defaultLocale: 'en'
+  }));
   const [sessions, setSessions] = useState<readonly PairedSessionView[]>([]);
 
   // Responsive layout states (Desktop / Duo Foldable / Tablet / Narrow Phone)
@@ -169,9 +183,10 @@ export function App() {
       new ProxybroClient({
         baseUrl: proxyUrl,
         ...(apiKey ? { apiKey } : {}),
-        ...(sessionToken ? { sessionToken } : {})
+        ...(sessionToken ? { sessionToken } : {}),
+        ...(hostWriteToken ? { hostWriteToken } : {})
       }),
-    [proxyUrl, apiKey, sessionToken]
+    [proxyUrl, apiKey, sessionToken, hostWriteToken]
   );
 
   useEffect(() => {
@@ -211,12 +226,14 @@ export function App() {
       setSettings(cfg);
 
       if (health.isLoopback) {
-        const [sessList, pending] = await Promise.all([
+        const [sessList, pending, pendingSec] = await Promise.all([
           client.listSessions(),
-          client.listPendingPairings()
+          client.listPendingPairings(),
+          client.listPendingSecurityChanges()
         ]);
         setSessions(sessList);
         if (pending.length > 0) setHostPendingPairing(pending[0] ?? null);
+        if (pendingSec.length > 0) setHostPendingSecChange(pendingSec[0] ?? null);
       } else {
         setSessions([]);
       }
@@ -353,19 +370,32 @@ export function App() {
   }, [remotePairing, remotePollSecret, client]);
 
   /**
-   * Executes a server write; if the server responds with WRITE_PASSKEY_REQUIRED,
-   * automatically pops the Write Passkey Re-Verification dialog and retries once signed.
+   * Executes a server write:
+   * - On localhost: reading requires no auth; first write triggers ONE Host Passkey
+   *   verification (cached in `hostWriteToken` for the session).
+   * - On non-loopback remote devices: triggers Client Passkey verification when required.
    */
   const executeWithWritePasskey = useCallback(
-    async (actionLabel: string, fn: (writeToken?: string) => Promise<void>) => {
+    async (actionLabel: string, fn: (writeToken?: string, hostToken?: string) => Promise<void>) => {
       try {
-        await fn(undefined);
+        await fn(undefined, hostWriteToken || undefined);
       } catch (err) {
+        if (err instanceof HostPasskeyRequiredError) {
+          setPendingWriteRetry({
+            mode: 'host-write',
+            actionLabel,
+            run: async (newHostToken: string) => {
+              await fn(undefined, newHostToken);
+            }
+          });
+          return;
+        }
         if (err instanceof WritePasskeyRequiredError) {
           setPendingWriteRetry({
+            mode: 'remote-write',
             actionLabel,
             run: async (writeToken: string) => {
-              await fn(writeToken);
+              await fn(writeToken, undefined);
             }
           });
           return;
@@ -373,7 +403,30 @@ export function App() {
         throw err;
       }
     },
-    []
+    [hostWriteToken]
+  );
+
+  const handleSelectNetworkProfile = useCallback(
+    async (profileId: string | null, customProfile?: NetworkProfile) => {
+      if (!connected) {
+        setSettings((prev) => {
+          const nextProfiles = customProfile
+            ? [...prev.networkProfiles.filter((p) => p.id !== customProfile.id), customProfile]
+            : prev.networkProfiles;
+          return {
+            ...prev,
+            networkProfiles: nextProfiles,
+            activeNetworkProfileId: profileId
+          };
+        });
+        return;
+      }
+      await executeWithWritePasskey('PATCH /api/settings (networkProfile)', async (wt) => {
+        const updated = await client.setNetworkProfile(profileId, customProfile, wt);
+        setSettings(updated);
+      });
+    },
+    [connected, client, executeWithWritePasskey]
   );
 
   const filteredRecords = useMemo(
@@ -511,9 +564,37 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5">
+            {/* Chrome DevTools-style Slow Network / Throttling Quick Selector */}
+            <label
+              className={cn(
+                'inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs transition-colors',
+                settings.activeNetworkProfileId
+                  ? 'border-status-warn/60 bg-status-warn/10 text-status-warn'
+                  : 'border-input bg-background text-muted-foreground'
+              )}
+              title={t.networkProfileLabel}
+            >
+              <GaugeIcon className="size-3.5 shrink-0" />
+              <select
+                aria-label={t.networkProfileLabel}
+                data-testid="toolbar-throttle-select"
+                value={settings.activeNetworkProfileId ?? ''}
+                onChange={(e) => void handleSelectNetworkProfile(e.target.value || null)}
+                className="max-w-28 bg-transparent text-xs font-medium text-foreground outline-none"
+              >
+                <option value="">{t.networkProfileNone}</option>
+                {settings.networkProfiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <Button
               size="sm"
               variant="outline"
+              nativeButton={false}
               render={<a href={`${proxyUrl || ''}/ca.pem`} download="proxybro-ca.pem" />}
               title={t.caDownload}
               className="max-sm:px-2"
@@ -549,8 +630,8 @@ export function App() {
             </Button>
 
             <Select value={locale} onValueChange={(val) => val && setLocale(val as Locale)}>
-              <SelectTrigger size="sm" aria-label={t.languageLabel} className="w-24 bg-background text-xs sm:w-28">
-                <LanguagesIcon className="size-3.5 text-muted-foreground" />
+              <SelectTrigger size="sm" aria-label={t.languageLabel} className="w-28 shrink-0 bg-background text-xs">
+                <LanguagesIcon className="size-3.5 shrink-0 text-muted-foreground" />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -780,6 +861,8 @@ export function App() {
             <TimelineOverview
               records={records}
               {...(view.timeRange ? { timeRange: view.timeRange } : {})}
+              {...(visibleTimeSpan ? { visibleTimeSpan } : {})}
+              {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
               onChangeRange={(range) =>
                 setView((v) => {
                   const next = { ...v };
@@ -790,11 +873,14 @@ export function App() {
               }
               title={t.timelineTitle}
               clearLabel={t.timelineClearRange}
+              dragHint={t.timelineDragHint}
+              visibleFrameLabel={t.timelineVisibleFrame}
             />
 
             <TrafficTable
               records={filteredRecords}
               {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
+              onVisibleTimeSpanChange={setVisibleTimeSpan}
               onSelect={(rec) => {
                 setView((v) => ({ ...v, selectedRecordId: rec.id }));
                 setRightPaneTab('inspector');
@@ -819,7 +905,10 @@ export function App() {
               <Button
                 size="xs"
                 variant={rightPaneTab === 'inspector' ? 'default' : 'ghost'}
-                onClick={() => setRightPaneTab('inspector')}
+                onClick={() => {
+                  setRightPaneTab('inspector');
+                  if (mobilePane === 'chat') setMobilePane('inspector');
+                }}
               >
                 <ActivityIcon data-icon="inline-start" />
                 {t.paneInspector}
@@ -827,14 +916,17 @@ export function App() {
               <Button
                 size="xs"
                 variant={rightPaneTab === 'chat' ? 'default' : 'ghost'}
-                onClick={() => setRightPaneTab('chat')}
+                onClick={() => {
+                  setRightPaneTab('chat');
+                  if (mobilePane === 'inspector') setMobilePane('chat');
+                }}
               >
                 <MessageSquareIcon data-icon="inline-start" />
                 {t.paneAiChat}
               </Button>
             </div>
 
-            {(rightPaneTab === 'inspector' || mobilePane === 'inspector') && mobilePane !== 'chat' ? (
+            {rightPaneTab === 'inspector' ? (
               <RecordInspector
                 {...(selectedRecord ? { record: selectedRecord } : {})}
                 messages={t}
@@ -1022,18 +1114,32 @@ export function App() {
             });
           }}
           onUpdateSecurityPolicy={async (patch) => {
-            if (!connected || !settings) return;
+            if (!connected) {
+              setSettings((prev) => ({
+                ...prev,
+                security: { ...prev.security, ...patch }
+              }));
+              return;
+            }
             const ensureHostToken = async (action: string) => {
               const ch = await client.requestHostChallenge(action);
+              const knownIdentity =
+                hostPasskeyIdentity ??
+                (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
+                  ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
+                  : null);
               let proof;
-              if (hostPasskeyIdentity) {
-                proof = await assertExistingPasskey(ch.challenge, hostPasskeyIdentity);
+              if (knownIdentity) {
+                setHostPasskeyIdentity(knownIdentity);
+                proof = await assertExistingPasskey(ch.challenge, knownIdentity);
               } else {
                 const reg = await registerAndSignPasskey(ch.challenge, 'proxybro Host');
                 setHostPasskeyIdentity(reg.identity);
                 proof = reg.proof;
               }
               const ver = await client.verifyHostChallenge(ch.challengeId, proof);
+              setHostWriteToken(ver.hostWriteToken);
+              client.setHostWriteToken(ver.hostWriteToken);
               return ver.hostWriteToken;
             };
             try {
@@ -1071,13 +1177,20 @@ export function App() {
             } catch (err) {
               if (err instanceof HostPasskeyRequiredError) {
                 const ch = await client.requestHostChallenge(`revoke_session:${sessionId}`);
-                const proof = hostPasskeyIdentity
-                  ? await assertExistingPasskey(ch.challenge, hostPasskeyIdentity)
+                const knownIdentity =
+                  hostPasskeyIdentity ??
+                  (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
+                    ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
+                    : null);
+                const proof = knownIdentity
+                  ? await assertExistingPasskey(ch.challenge, knownIdentity)
                   : await registerAndSignPasskey(ch.challenge, 'proxybro Host').then((r) => {
                       setHostPasskeyIdentity(r.identity);
                       return r.proof;
                     });
                 const ver = await client.verifyHostChallenge(ch.challengeId, proof);
+                setHostWriteToken(ver.hostWriteToken);
+                client.setHostWriteToken(ver.hostWriteToken);
                 await client.revokeSession(sessionId, ver.hostWriteToken);
               } else {
                 throw err;
@@ -1095,12 +1208,7 @@ export function App() {
             setApiKey(key);
             setDrawerOpen(false);
           }}
-          onSelectNetworkProfile={async (profileId) => {
-            if (!connected) return;
-            await executeWithWritePasskey('PATCH /api/settings', async (wt) => {
-              setSettings(await client.updateSettings({ activeNetworkProfileId: profileId }, wt));
-            });
-          }}
+          onSelectNetworkProfile={handleSelectNetworkProfile}
         />
 
         {/* Host Loopback Passkey Approval Popup (Pairing or Remote Mutual Security Change) */}
@@ -1171,9 +1279,15 @@ export function App() {
             setRemotePollSecret(pollSecret);
           }}
           onVerifyClientPasskey={async (pairing) => {
-            const reg = await registerAndSignPasskey(pairing.clientChallenge, pairing.clientLabel);
-            setClientPasskeyIdentity(reg.identity);
-            const res = await client.clientVerifyPairing(pairing.pairId, remotePollSecret, reg.proof);
+            let proof;
+            if (clientPasskeyIdentity) {
+              proof = await assertExistingPasskey(pairing.clientChallenge, clientPasskeyIdentity);
+            } else {
+              const reg = await registerAndSignPasskey(pairing.clientChallenge, pairing.clientLabel);
+              setClientPasskeyIdentity(reg.identity);
+              proof = reg.proof;
+            }
+            const res = await client.clientVerifyPairing(pairing.pairId, remotePollSecret, proof);
             setRemotePairing(res.pairing);
             if (res.sessionToken) {
               setSessionToken(res.sessionToken);
@@ -1184,21 +1298,46 @@ export function App() {
           }}
         />
 
-        {/* Per-Write Client Passkey Re-Verification Prompt */}
+        {/* Per-Write Client Passkey OR Localhost One-Time Host Passkey Prompt */}
         <WritePasskeyPromptDialog
           open={Boolean(pendingWriteRetry)}
+          mode={pendingWriteRetry?.mode ?? 'remote-write'}
           actionLabel={pendingWriteRetry?.actionLabel ?? ''}
           messages={t}
           onCancel={() => setPendingWriteRetry(null)}
           onConfirm={async () => {
             if (!pendingWriteRetry) return;
+            const retry = pendingWriteRetry;
+            if (retry.mode === 'host-write') {
+              const ch = await client.requestHostChallenge(retry.actionLabel);
+              const knownIdentity =
+                hostPasskeyIdentity ??
+                (ch.pinnedCredentialId && ch.pinnedPublicKeySpki
+                  ? { credentialId: ch.pinnedCredentialId, publicKeySpki: ch.pinnedPublicKeySpki }
+                  : null);
+              let proof;
+              if (knownIdentity) {
+                setHostPasskeyIdentity(knownIdentity);
+                proof = await assertExistingPasskey(ch.challenge, knownIdentity);
+              } else {
+                const reg = await registerAndSignPasskey(ch.challenge, 'proxybro Host');
+                setHostPasskeyIdentity(reg.identity);
+                proof = reg.proof;
+              }
+              const ver = await client.verifyHostChallenge(ch.challengeId, proof);
+              setHostWriteToken(ver.hostWriteToken);
+              client.setHostWriteToken(ver.hostWriteToken);
+              setPendingWriteRetry(null);
+              await retry.run(ver.hostWriteToken);
+              return;
+            }
+
             if (!clientPasskeyIdentity) {
               throw new Error('Please pair this device with Passkey first.');
             }
-            const ch = await client.requestWriteChallenge(pendingWriteRetry.actionLabel);
+            const ch = await client.requestWriteChallenge(retry.actionLabel);
             const proof = await assertExistingPasskey(ch.challenge, clientPasskeyIdentity);
             const ver = await client.verifyWriteChallenge(ch.challengeId, proof);
-            const retry = pendingWriteRetry;
             setPendingWriteRetry(null);
             await retry.run(ver.writeToken);
           }}

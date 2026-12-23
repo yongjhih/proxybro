@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  BUILTIN_NETWORK_PROFILES,
   DEFAULT_MAX_RECORDS,
   DEFAULT_SECURITY_POLICY,
   type HeaderRule,
@@ -33,11 +34,7 @@ interface PersistedRulesFile {
   streams: StreamRule[];
 }
 
-const DEFAULT_NETWORK_PROFILES: NetworkProfile[] = [
-  { id: 'slow-3g', name: 'Slow 3G', latencyMs: 400, downloadBps: 50_000, uploadBps: 25_000 },
-  { id: 'fast-3g', name: 'Fast 3G', latencyMs: 150, downloadBps: 180_000, uploadBps: 85_000 },
-  { id: 'lossy-wifi', name: 'Congested Wi-Fi', latencyMs: 250, downloadBps: 500_000, uploadBps: 250_000 }
-];
+const DEFAULT_NETWORK_PROFILES: NetworkProfile[] = [...BUILTIN_NETWORK_PROFILES];
 
 function atomicWriteJson(filePath: string, data: unknown): void {
   const tmp = `${filePath}.${randomUUID()}.tmp`;
@@ -102,10 +99,16 @@ export class ProxybroStore {
     }
     try {
       const parsed = JSON.parse(readFileSync(this.settingsPath, 'utf8')) as Partial<ProxySettings>;
+      const savedProfiles = parsed.networkProfiles ?? [];
+      const savedIds = new Set(savedProfiles.map((p) => p.id));
+      const mergedProfiles = [
+        ...savedProfiles,
+        ...defaults.networkProfiles.filter((p) => !savedIds.has(p.id))
+      ];
       return {
         ...defaults,
         ...parsed,
-        networkProfiles: parsed.networkProfiles ?? defaults.networkProfiles,
+        networkProfiles: savedProfiles.length > 0 ? mergedProfiles : defaults.networkProfiles,
         upstreamProxies: parsed.upstreamProxies ?? [],
         security: {
           ...DEFAULT_SECURITY_POLICY,
