@@ -36,6 +36,7 @@ vi.mock('../src/lib/webauthn', () => ({
 }));
 
 beforeEach(() => {
+  window.localStorage.clear();
   mockAssertPasskey.mockClear();
   mockRegisterPasskey.mockClear();
   window.history.replaceState({}, '', '/');
@@ -66,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -498,6 +500,43 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.change(chatCmd, { target: { value: 'send' } });
     fireEvent.submit(chatCmd.closest('form')!);
     expect(await screen.findByText(/3 requests in list/i)).toBeTruthy();
+  });
+
+  it('persists UI preferences (Vim Mode, Dark Theme, [group]/[stream], wrap, line numbers, columns) across reloads without storing any secrets', () => {
+    const first = render(<App />);
+
+    // Open a record so BodyViewerEditor is visible
+    const recRow1 = getTrafficRows().find((el) => el.getAttribute('data-record-id') === 'sample-1');
+    fireEvent.click(recRow1!);
+
+    // Enable Vim Mode, Dark Theme, turn off [group], hide Host column, toggle Wrap & Line Numbers off
+    fireEvent.click(screen.getByTestId('global-vim-toggle-btn'));
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Light/Dark Theme' }));
+    fireEvent.click(screen.getByTestId('toggle-group-items-chip'));
+    fireEvent.click(screen.getByTestId('columns-config-btn'));
+    fireEvent.click(screen.getByTestId('col-toggle-host'));
+    fireEvent.click(screen.getByTestId('body-wrap-toggle-btn'));
+    fireEvent.click(screen.getByTestId('body-line-numbers-toggle-btn'));
+
+    // Verify localStorage holds ONLY non-sensitive UI preferences (no keys/tokens/credentials)
+    const rawSaved = window.localStorage.getItem('proxybro:ui-prefs:v1') ?? '';
+    expect(rawSaved).toContain('"vimMode":true');
+    expect(rawSaved).toContain('"dark":true');
+    expect(rawSaved).not.toMatch(/apiKey|token|secret|credential|proxyUrl/i);
+
+    // Unmount and remount fresh App (reset URL so URL view doesn't override prefs)
+    first.unmount();
+    window.history.replaceState({}, '', '/');
+
+    render(<App />);
+    const recRow2 = getTrafficRows().find((el) => el.getAttribute('data-record-id') === 'sample-1');
+    fireEvent.click(recRow2!);
+    expect(screen.getByTestId('global-vim-toggle-btn').getAttribute('aria-pressed')).toBe('true');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(screen.getByTestId('toggle-group-items-chip').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByTestId('col-header-host')).toBeNull();
+    expect(screen.getByTestId('body-wrap-toggle-btn').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('body-line-numbers-toggle-btn').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('requires ZERO auth to read on localhost, prompts Host Passkey ONCE on first write, and reuses token on second write', async () => {

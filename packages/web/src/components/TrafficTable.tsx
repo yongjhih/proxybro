@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { AppMessages } from '@/i18n/messages';
+import { loadUiPreferences, saveUiPreferences } from '@/lib/ui-prefs';
 import { cn } from '@/lib/utils';
 
 interface TrafficTableProps {
@@ -142,6 +143,32 @@ function entryLabelSeq(entry: TrafficListEntry, fallbackNum: number): string {
   return `#${entry.record.seq ?? fallbackNum}`;
 }
 
+function loadInitialColumns(): readonly ColumnConfig[] {
+  const saved = loadUiPreferences().trafficColumns;
+  if (!saved || saved.length === 0) return DEFAULT_COLUMNS;
+  const byId = new Map<TrafficColumnId, ColumnConfig>(DEFAULT_COLUMNS.map((c) => [c.id, c]));
+  const result: ColumnConfig[] = [];
+  const seen = new Set<TrafficColumnId>();
+  for (const item of saved) {
+    const base = byId.get(item.id as TrafficColumnId);
+    if (!base || seen.has(base.id)) continue;
+    seen.add(base.id);
+    result.push({
+      ...base,
+      visible: item.visible,
+      width: Math.max(base.minWidth, Math.min(680, item.width)),
+      ...(item.customWidth ? { customWidth: true } : {})
+    });
+  }
+  for (const base of DEFAULT_COLUMNS) {
+    if (!seen.has(base.id)) result.push(base);
+  }
+  if (!result.some((c) => c.visible)) {
+    return DEFAULT_COLUMNS;
+  }
+  return result;
+}
+
 export function TrafficTable({
   rows,
   selectedRecordId,
@@ -159,10 +186,26 @@ export function TrafficTable({
   const anchorRowIdxRef = useRef<number | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(540);
-  const [columns, setColumns] = useState<readonly ColumnConfig[]>(DEFAULT_COLUMNS);
+  const [columns, setColumns] = useState<readonly ColumnConfig[]>(loadInitialColumns);
   const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
   const [draggingColId, setDraggingColId] = useState<TrafficColumnId | null>(null);
   const [dragOverColId, setDragOverColId] = useState<TrafficColumnId | null>(null);
+
+  const isFirstColumnsRender = useRef(true);
+  useEffect(() => {
+    if (isFirstColumnsRender.current) {
+      isFirstColumnsRender.current = false;
+      return;
+    }
+    saveUiPreferences({
+      trafficColumns: columns.map((c) => ({
+        id: c.id,
+        visible: c.visible,
+        width: c.width,
+        ...(c.customWidth ? { customWidth: true } : {})
+      }))
+    });
+  }, [columns]);
 
   useEffect(() => {
     const el = containerRef.current;

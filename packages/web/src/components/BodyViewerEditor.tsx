@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { AppMessages } from '@/i18n/messages';
+import { loadUiPreferences, saveUiPreferences } from '@/lib/ui-prefs';
 import { cn } from '@/lib/utils';
 import { useGlobalVimMode } from '@/lib/vim-context';
 
@@ -444,10 +445,16 @@ export function BodyViewerEditor({
   const [rejsonDecodedPaths, setRejsonDecodedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [rejsonRawPaths, setRejsonRawPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [foldedLines, setFoldedLines] = useState<ReadonlySet<number>>(() => new Set());
-  const [wordWrap, setWordWrap] = useState(true);
-  const [showLineNumbers, setShowLineNumbers] = useState(true);
+  const [wordWrap, setWordWrap] = useState<boolean>(() => loadUiPreferences().editorWordWrap ?? true);
+  const [showLineNumbers, setShowLineNumbers] = useState<boolean>(
+    () => loadUiPreferences().editorShowLineNumbers ?? true
+  );
   const [editorFocused, setEditorFocused] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    saveUiPreferences({ editorWordWrap: wordWrap, editorShowLineNumbers: showLineNumbers });
+  }, [wordWrap, showLineNumbers]);
 
   const [draftError, setDraftError] = useState<string | null>(null);
   const [savingMock, setSavingMock] = useState(false);

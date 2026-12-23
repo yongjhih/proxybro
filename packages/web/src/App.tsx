@@ -84,6 +84,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
 import { bootstrapFromLocation, sanitizeProxyUrl, syncViewToUrl } from '@/lib/connection';
 import { SAMPLE_HEADERS, SAMPLE_MOCKS, SAMPLE_RECORDS } from '@/lib/sampleData';
+import { loadUiPreferences, saveUiPreferences } from '@/lib/ui-prefs';
 import { cn } from '@/lib/utils';
 import { VimProvider } from '@/lib/vim-context';
 import {
@@ -135,6 +136,7 @@ interface PendingWriteRetry {
 
 export function App() {
   const boot = useMemo(() => bootstrapFromLocation(), []);
+  const savedPrefs = useMemo(() => loadUiPreferences(), []);
   const [proxyUrl, setProxyUrl] = useState(boot.proxyUrl);
   const [apiKey, setApiKey] = useState(boot.apiKey ?? '');
   const [sessionToken, setSessionToken] = useState<string>('');
@@ -143,14 +145,26 @@ export function App() {
   const [hasRegisteredDevices, setHasRegisteredDevices] = useState(false);
   const [connected, setConnected] = useState(false);
 
-  const [locale, setLocale] = useState<Locale>(() =>
-    resolveLocale(typeof navigator !== 'undefined' ? navigator.languages : undefined)
+  const [locale, setLocale] = useState<Locale>(
+    () =>
+      savedPrefs.locale ??
+      resolveLocale(typeof navigator !== 'undefined' ? navigator.languages : undefined)
   );
-  const [dark, setDark] = useState<boolean>(() =>
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  const [dark, setDark] = useState<boolean>(
+    () =>
+      savedPrefs.dark ??
+      (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   );
 
-  const [view, setView] = useState<ViewState>(boot.initialView);
+  const [view, setView] = useState<ViewState>(() => ({
+    ...boot.initialView,
+    ...(boot.initialView.expandStreams !== false && savedPrefs.expandStreams !== undefined
+      ? { expandStreams: savedPrefs.expandStreams }
+      : {}),
+    ...(boot.initialView.groupConsecutive !== false && savedPrefs.groupConsecutive !== undefined
+      ? { groupConsecutive: savedPrefs.groupConsecutive }
+      : {})
+  }));
   const [selectedFrameId, setSelectedFrameId] = useState<string | undefined>(undefined);
   const [checkedRecordIds, setCheckedRecordIds] = useState<ReadonlySet<string>>(() => new Set());
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -175,7 +189,7 @@ export function App() {
   const [mobilePane, setMobilePane] = useState<'sidebar' | 'traffic' | 'inspector' | 'chat'>('traffic');
 
   // Global Vim Mode state (syncs with BodyViewerEditor & enables global Esc, /, : commands)
-  const [vimMode, setVimMode] = useState(false);
+  const [vimMode, setVimMode] = useState<boolean>(() => savedPrefs.vimMode ?? false);
   const [globalVimCmdOpen, setGlobalVimCmdOpen] = useState(false);
   const [globalVimCmdText, setGlobalVimCmdText] = useState('');
   const [globalVimNotice, setGlobalVimNotice] = useState<string | null>(null);
@@ -215,6 +229,16 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+
+  useEffect(() => {
+    saveUiPreferences({
+      vimMode,
+      dark,
+      locale,
+      expandStreams: view.expandStreams !== false,
+      groupConsecutive: view.groupConsecutive !== false
+    });
+  }, [vimMode, dark, locale, view.expandStreams, view.groupConsecutive]);
 
   useEffect(() => {
     syncViewToUrl(view, boot.isHosted);

@@ -8,6 +8,7 @@ import { MESSAGES } from '../src/i18n/messages';
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
 });
 
 const SAMPLE_PROTO_B64 = Buffer.concat([
