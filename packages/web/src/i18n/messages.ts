@@ -15,7 +15,20 @@ export interface AppMessages {
   readonly themeToggle: string;
   readonly showArchived: string;
   readonly archiveCurrentList: string;
+  readonly archiveSelected: string;
+  readonly archiveRange: string;
+  readonly unarchiveAll: string;
   readonly deleteArchivedAll: string;
+  readonly toggleStreamItemsHint: string;
+  readonly toggleGroupItemsHint: string;
+  readonly groupExpandLabel: string;
+  readonly groupCollapseLabel: string;
+  readonly streamFrameSelected: string;
+  readonly streamShowAllFrames: string;
+  readonly timelineZoomIn: string;
+  readonly timelineZoomOut: string;
+  readonly timelineZoomReset: string;
+  readonly timelineZoomToSelection: string;
   readonly paneSidebar: string;
   readonly paneTraffic: string;
   readonly paneInspector: string;
@@ -35,11 +48,17 @@ export interface AppMessages {
   readonly timelineVisibleFrame: string;
   readonly colStatus: string;
   readonly colMethod: string;
+  readonly colPath: string;
+  readonly colHost: string;
   readonly colUrl: string;
   readonly colClient: string;
   readonly colChanges: string;
   readonly colWaterfall: string;
   readonly colTime: string;
+  readonly colSeq: string;
+  readonly columnsCustomize: string;
+  readonly columnsReset: string;
+  readonly columnsResizeHint: string;
   readonly emptyTrafficTitle: string;
   readonly emptyTrafficHint: string;
   readonly selectRecordHint: string;
@@ -62,12 +81,11 @@ export interface AppMessages {
   readonly bodyDecodedProtobuf: string;
   readonly bodyDecodedBase64: string;
   readonly bodyRaw: string;
-  readonly bodyModeTree: string;
-  readonly bodyModePretty: string;
-  readonly bodyModeRaw: string;
-  readonly bodyModeEdit: string;
   readonly bodyRejsonLabel: string;
-  readonly bodyBeauty: string;
+  readonly bodyFormat: string;
+  readonly bodyRevert: string;
+  readonly bodyWrap: string;
+  readonly bodyLineNumbers: string;
   readonly bodyExpandAll: string;
   readonly bodyCollapseAll: string;
   readonly bodyVimMode: string;
@@ -88,6 +106,11 @@ export interface AppMessages {
   readonly streamCloseWs: string;
   readonly dialogRulesTitle: string;
   readonly dialogRulesDesc: string;
+  readonly dialogMockTitle: string;
+  readonly dialogMockDesc: string;
+  readonly editMock: string;
+  readonly updateMock: string;
+  readonly newMock: string;
   readonly tabMocks: string;
   readonly tabHeaderRules: string;
   readonly tabStreamRules: string;
@@ -198,8 +221,21 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     languageLabel: '語言',
     themeToggle: '切換明暗主題',
     showArchived: '顯示封存',
-    archiveCurrentList: '一鍵封存列表',
-    deleteArchivedAll: '清空封存',
+    archiveCurrentList: '封存',
+    archiveSelected: '封存已選',
+    archiveRange: '封存選區',
+    unarchiveAll: '取消封存',
+    deleteArchivedAll: '刪除封存',
+    toggleStreamItemsHint: '於流量列表中依時間展開並混排串流訊息（點擊可取消勾選收合）',
+    toggleGroupItemsHint: '合併連續相同的請求或串流訊息（點擊可取消勾選展開全部）',
+    groupExpandLabel: '展開群組',
+    groupCollapseLabel: '收合群組',
+    streamFrameSelected: '已選取的串流訊息',
+    streamShowAllFrames: '顯示全部',
+    timelineZoomIn: '放大時間刻度',
+    timelineZoomOut: '縮小時間刻度',
+    timelineZoomReset: '重設縮放 (1×)',
+    timelineZoomToSelection: '縮放至選區',
     paneSidebar: '範圍',
     paneTraffic: '流量',
     paneInspector: '檢視',
@@ -219,11 +255,17 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineVisibleFrame: '目前可視範圍',
     colStatus: '狀態',
     colMethod: '方法',
+    colPath: '路徑',
+    colHost: '主機',
     colUrl: '請求路徑',
     colClient: '來源',
     colChanges: '變更',
     colWaterfall: '瀑布流',
     colTime: '耗時',
+    colSeq: '編號',
+    columnsCustomize: '編輯欄位',
+    columnsReset: '重設欄位',
+    columnsResizeHint: '拖曳調整欄寬（雙擊重設）',
     emptyTrafficTitle: '目前沒有符合條件的流量記錄',
     emptyTrafficHint: '將瀏覽器、手機或指令列工具代理指向 127.0.0.1:8888，或放寬目前的篩選條件。',
     selectRecordHint: '選擇一筆流量記錄以檢視標頭、解碼內容、串流訊息與修改紀錄。',
@@ -246,12 +288,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedProtobuf: 'Protobuf 解碼（無 Schema）',
     bodyDecodedBase64: 'Base64 解碼',
     bodyRaw: '原始內容',
-    bodyModeTree: '摺疊樹',
-    bodyModePretty: '高亮美化',
-    bodyModeRaw: '原始',
-    bodyModeEdit: '編輯',
     bodyRejsonLabel: 'ReJSON 遞迴解碼',
-    bodyBeauty: 'Beauty 美化',
+    bodyFormat: 'Format',
+    bodyRevert: '還原',
+    bodyWrap: '自動換行',
+    bodyLineNumbers: '行號',
     bodyExpandAll: '全部展開',
     bodyCollapseAll: '全部摺疊',
     bodyVimMode: 'Vim 模式',
@@ -270,8 +311,13 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     streamSendToServer: '推送至伺服器',
     streamCloseReset: 'TCP 斷線 (Reset)',
     streamCloseWs: 'WS Close (1012)',
-    dialogRulesTitle: '流量規則與安全設定',
-    dialogRulesDesc: '管理 Mock、forwardTo、標頭規則、串流規則、雙向 Passkey 認證與代理連線。',
+    dialogRulesTitle: '規則與安全設定',
+    dialogRulesDesc: '管理請求標頭規則、串流規則、雙向 Passkey 認證與代理連線。',
+    dialogMockTitle: 'Mock / 轉發規則',
+    dialogMockDesc: '新增或編輯單筆 Mock 回應、forwardTo 轉發重寫或阻擋規則。',
+    editMock: '編輯 Mock',
+    updateMock: '更新 Mock',
+    newMock: '新增 Mock',
     tabMocks: 'Mock / 轉發',
     tabHeaderRules: '標頭規則',
     tabStreamRules: '串流規則',
@@ -378,8 +424,21 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     languageLabel: 'Language',
     themeToggle: 'Toggle Light/Dark Theme',
     showArchived: 'Archived',
-    archiveCurrentList: 'Archive List',
+    archiveCurrentList: 'Archive',
+    archiveSelected: 'Archive Selected',
+    archiveRange: 'Archive Range',
+    unarchiveAll: 'Unarchive',
     deleteArchivedAll: 'Delete Archived',
+    toggleStreamItemsHint: 'Expand and interleave stream messages by time in the traffic list (click to unselect)',
+    toggleGroupItemsHint: 'Group consecutive identical requests or stream messages (click to unselect)',
+    groupExpandLabel: 'Expand group',
+    groupCollapseLabel: 'Collapse group',
+    streamFrameSelected: 'Selected Stream Message',
+    streamShowAllFrames: 'Show all',
+    timelineZoomIn: 'Zoom in timeline',
+    timelineZoomOut: 'Zoom out timeline',
+    timelineZoomReset: 'Reset zoom (1×)',
+    timelineZoomToSelection: 'Zoom to range',
     paneSidebar: 'Scope',
     paneTraffic: 'Traffic',
     paneInspector: 'Inspect',
@@ -399,11 +458,17 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineVisibleFrame: 'Visible viewport',
     colStatus: 'Status',
     colMethod: 'Method',
+    colPath: 'Path',
+    colHost: 'Host',
     colUrl: 'URL',
     colClient: 'Client',
     colChanges: 'Changes',
     colWaterfall: 'Waterfall',
     colTime: 'Time',
+    colSeq: '#',
+    columnsCustomize: 'Customize columns',
+    columnsReset: 'Reset columns',
+    columnsResizeHint: 'Drag to resize column (double-click to reset)',
     emptyTrafficTitle: 'No traffic matches the current filters',
     emptyTrafficHint: 'Point a browser, phone, or CLI tool at 127.0.0.1:8888 or broaden your filter.',
     selectRecordHint: 'Select a traffic record to inspect headers, decoded bodies, stream frames, and mutations.',
@@ -426,12 +491,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedProtobuf: 'Schema-less Protobuf',
     bodyDecodedBase64: 'Base64 Decoded',
     bodyRaw: 'Raw Payload',
-    bodyModeTree: 'Tree',
-    bodyModePretty: 'Pretty',
-    bodyModeRaw: 'Raw',
-    bodyModeEdit: 'Edit',
     bodyRejsonLabel: 'ReJSON',
-    bodyBeauty: 'Beauty',
+    bodyFormat: 'Format',
+    bodyRevert: 'Revert',
+    bodyWrap: 'Wrap',
+    bodyLineNumbers: 'Lines',
     bodyExpandAll: 'Expand all',
     bodyCollapseAll: 'Collapse all',
     bodyVimMode: 'Vim',
@@ -450,8 +514,13 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     streamSendToServer: 'Send to Server',
     streamCloseReset: 'TCP Reset',
     streamCloseWs: 'WS Close (1012)',
-    dialogRulesTitle: 'Traffic Rules & Security Settings',
-    dialogRulesDesc: 'Manage mocks, forwardTo rules, header rules, stream rules, mutual Passkey policies, and connection settings.',
+    dialogRulesTitle: 'Rules & Security Settings',
+    dialogRulesDesc: 'Manage header rules, stream rules, mutual Passkey policies, and connection settings.',
+    dialogMockTitle: 'Mock / Rewrite Rules',
+    dialogMockDesc: 'Create or edit mock responses, forwardTo rewrites, or network block rules.',
+    editMock: 'Edit Mock',
+    updateMock: 'Update Mock',
+    newMock: 'New Mock',
     tabMocks: 'Mocks / Forward',
     tabHeaderRules: 'Headers',
     tabStreamRules: 'Streams',
@@ -558,8 +627,21 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     languageLabel: '言語',
     themeToggle: 'ライト／ダーク切替',
     showArchived: 'アーカイブ表示',
-    archiveCurrentList: '一覧を一括アーカイブ',
+    archiveCurrentList: 'アーカイブ',
+    archiveSelected: '選択分をアーカイブ',
+    archiveRange: '選択範囲をアーカイブ',
+    unarchiveAll: 'アーカイブ解除',
     deleteArchivedAll: 'アーカイブを削除',
+    toggleStreamItemsHint: 'ストリームメッセージを通信一覧へ時系列で展開表示（クリックで解除）',
+    toggleGroupItemsHint: '連続する同一リクエスト／ストリームメッセージをグループ化（クリックで解除）',
+    groupExpandLabel: 'グループを展開',
+    groupCollapseLabel: 'グループを折畳',
+    streamFrameSelected: '選択中のストリームメッセージ',
+    streamShowAllFrames: 'すべて表示',
+    timelineZoomIn: 'タイムライン拡大',
+    timelineZoomOut: 'タイムライン縮小',
+    timelineZoomReset: 'ズーム解除 (1×)',
+    timelineZoomToSelection: '選択範囲へズーム',
     paneSidebar: 'スコープ',
     paneTraffic: '通信',
     paneInspector: '詳細',
@@ -579,11 +661,17 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineVisibleFrame: '現在の表示範囲',
     colStatus: '状態',
     colMethod: 'メソッド',
+    colPath: 'パス',
+    colHost: 'ホスト',
     colUrl: 'URL',
     colClient: '送信元',
     colChanges: '改変',
     colWaterfall: 'ウォーターフォール',
     colTime: '時間',
+    colSeq: '#',
+    columnsCustomize: '列を編集',
+    columnsReset: '列をリセット',
+    columnsResizeHint: 'ドラッグで列幅を調整（ダブルクリックで戻す）',
     emptyTrafficTitle: '条件に一致する通信記録がありません',
     emptyTrafficHint: 'ブラウザや端末のプロキシを 127.0.0.1:8888 に設定するか、条件を緩和してください。',
     selectRecordHint: 'レコードを選択するとヘッダー・デコード済みボディ・ストリーム・変更履歴を確認できます。',
@@ -606,12 +694,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedProtobuf: 'Protobuf デコード（スキーマ不要）',
     bodyDecodedBase64: 'Base64 デコード',
     bodyRaw: '生データ',
-    bodyModeTree: 'ツリー',
-    bodyModePretty: '整形表示',
-    bodyModeRaw: '生データ',
-    bodyModeEdit: '編集',
     bodyRejsonLabel: 'ReJSON 再帰デコード',
-    bodyBeauty: 'Beauty 整形',
+    bodyFormat: 'Format',
+    bodyRevert: '元に戻す',
+    bodyWrap: '折り返し',
+    bodyLineNumbers: '行番号',
     bodyExpandAll: 'すべて展開',
     bodyCollapseAll: 'すべて折畳',
     bodyVimMode: 'Vim モード',
@@ -630,8 +717,13 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     streamSendToServer: 'サーバーへ送信',
     streamCloseReset: 'TCP リセット切断',
     streamCloseWs: 'WS Close (1012)',
-    dialogRulesTitle: 'トラフィックルールとセキュリティ設定',
-    dialogRulesDesc: 'モック、forwardTo 転送、ヘッダールール、ストリームルール、相互 Passkey 認証を管理します。',
+    dialogRulesTitle: 'ルールとセキュリティ設定',
+    dialogRulesDesc: 'ヘッダールール、ストリームルール、相互 Passkey 認証と接続設定を管理します。',
+    dialogMockTitle: 'モック／転送ルール',
+    dialogMockDesc: 'モック応答、forwardTo リライト転送、またはブロックルールを作成・編集します。',
+    editMock: 'モックを編集',
+    updateMock: 'モックを更新',
+    newMock: '新規モック',
     tabMocks: 'モック／転送',
     tabHeaderRules: 'ヘッダー',
     tabStreamRules: 'ストリーム',
@@ -738,8 +830,21 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     languageLabel: '언어',
     themeToggle: '라이트/다크 전환',
     showArchived: '보관함',
-    archiveCurrentList: '목록 일괄 보관',
-    deleteArchivedAll: '보관함 비우기',
+    archiveCurrentList: '보관',
+    archiveSelected: '선택 항목 보관',
+    archiveRange: '선택 범위 보관',
+    unarchiveAll: '보관 해제',
+    deleteArchivedAll: '보관함 삭제',
+    toggleStreamItemsHint: '스트림 메시지를 트래픽 목록에 시간순으로 펼쳐 함께 표시 (클릭하여 해제)',
+    toggleGroupItemsHint: '연속된 동일 요청 또는 스트림 메시지 묶기 (클릭하여 해제)',
+    groupExpandLabel: '그룹 펼치기',
+    groupCollapseLabel: '그룹 접기',
+    streamFrameSelected: '선택된 스트림 메시지',
+    streamShowAllFrames: '전체 보기',
+    timelineZoomIn: '타임라인 확대',
+    timelineZoomOut: '타임라인 축소',
+    timelineZoomReset: '배율 초기화 (1×)',
+    timelineZoomToSelection: '선택 범위로 확대',
     paneSidebar: '범위',
     paneTraffic: '트래픽',
     paneInspector: '검사',
@@ -759,11 +864,17 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineVisibleFrame: '현재 표시 범위',
     colStatus: '상태',
     colMethod: '메서드',
+    colPath: '경로',
+    colHost: '호스트',
     colUrl: 'URL',
     colClient: '출처',
     colChanges: '변경',
     colWaterfall: '워터폴',
     colTime: '시간',
+    colSeq: '#',
+    columnsCustomize: '열 편집',
+    columnsReset: '열 초기화',
+    columnsResizeHint: '드래그하여 열 너비 조정 (더블 클릭으로 초기화)',
     emptyTrafficTitle: '현재 필터와 일치하는 트래픽이 없습니다',
     emptyTrafficHint: '브라우저·모바일·CLI 프록시를 127.0.0.1:8888로 지정하거나 필터를 완화해 보세요.',
     selectRecordHint: '트래픽을 선택해 헤더, 디코딩된 본문, 스트림 메시지, 변경 내역을 확인하세요.',
@@ -786,12 +897,11 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedProtobuf: 'Protobuf 디코딩 (스키마 불필요)',
     bodyDecodedBase64: 'Base64 디코딩',
     bodyRaw: '원본 데이터',
-    bodyModeTree: '트리',
-    bodyModePretty: '예쁘게',
-    bodyModeRaw: '원본',
-    bodyModeEdit: '편집',
     bodyRejsonLabel: 'ReJSON 재귀 디코딩',
-    bodyBeauty: 'Beauty 정렬',
+    bodyFormat: 'Format',
+    bodyRevert: '되돌리기',
+    bodyWrap: '줄 바꿈',
+    bodyLineNumbers: '줄 번호',
     bodyExpandAll: '모두 펼치기',
     bodyCollapseAll: '모두 접기',
     bodyVimMode: 'Vim 모드',
@@ -810,8 +920,13 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     streamSendToServer: '서버로 전송',
     streamCloseReset: 'TCP 리셋 종료',
     streamCloseWs: 'WS Close (1012)',
-    dialogRulesTitle: '트래픽 규칙 및 보안 설정',
-    dialogRulesDesc: 'Mock, forwardTo, 헤더 규칙, 스트림 규칙, 상호 Passkey 인증 및 연결을 관리합니다.',
+    dialogRulesTitle: '규칙 및 보안 설정',
+    dialogRulesDesc: '헤더 규칙, 스트림 규칙, 상호 Passkey 인증 및 연결 설정을 관리합니다.',
+    dialogMockTitle: 'Mock / 리라이트 규칙',
+    dialogMockDesc: 'Mock 응답, forwardTo 리라이트 전달 또는 차단 규칙을 생성·편집합니다.',
+    editMock: 'Mock 편집',
+    updateMock: 'Mock 업데이트',
+    newMock: '새 Mock',
     tabMocks: 'Mock / 포워드',
     tabHeaderRules: '헤더 규칙',
     tabStreamRules: '스트림 규칙',

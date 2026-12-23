@@ -3,8 +3,10 @@ import {
   BUILTIN_NETWORK_PROFILES,
   DEFAULT_SECURITY_POLICY,
   SUPPORTED_LOCALES,
+  buildTrafficListEntries,
   buildViewLink,
   createEmptyViewState,
+  groupConsecutiveTrafficEntries,
   matchesViewFilter,
   resolveLocale,
   summarizeSidebar,
@@ -32,6 +34,7 @@ import {
 import {
   ActivityIcon,
   ArchiveIcon,
+  ArchiveRestoreIcon,
   CheckIcon,
   DownloadIcon,
   FingerprintIcon,
@@ -53,13 +56,14 @@ import {
   WifiOffIcon
 } from 'lucide-react';
 import { AiChatPane } from '@/components/AiChatPane';
+import { MockDialog } from '@/components/MockDialog';
 import {
   HostPasskeyApprovalDialog,
   RemotePairingDialog,
   WritePasskeyPromptDialog
 } from '@/components/PasskeyDialogs';
 import { RecordInspector } from '@/components/RecordInspector';
-import { RuleDrawer, type MockDraft } from '@/components/RuleDrawer';
+import { RuleDrawer } from '@/components/RuleDrawer';
 import { TimelineOverview } from '@/components/TimelineOverview';
 import { TrafficTable } from '@/components/TrafficTable';
 import { Badge } from '@/components/ui/badge';
@@ -74,7 +78,6 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MESSAGES } from '@/i18n/messages';
@@ -146,6 +149,9 @@ export function App() {
   );
 
   const [view, setView] = useState<ViewState>(boot.initialView);
+  const [selectedFrameId, setSelectedFrameId] = useState<string | undefined>(undefined);
+  const [checkedRecordIds, setCheckedRecordIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [visibleTimeSpan, setVisibleTimeSpan] = useState<readonly [number, number] | undefined>(undefined);
   const [records, setRecords] = useState<readonly TrafficRecord[]>(SAMPLE_RECORDS);
   const [mocks, setMocks] = useState<readonly MockRule[]>(SAMPLE_MOCKS);
@@ -163,12 +169,13 @@ export function App() {
 
   // Responsive layout states (Desktop / Duo Foldable / Tablet / Narrow Phone)
   const [tabletSidebarOpen, setTabletSidebarOpen] = useState(false);
-  const [rightPaneTab, setRightPaneTab] = useState<'inspector' | 'chat'>('inspector');
+  const [aiChatOpen, setAiChatOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'sidebar' | 'traffic' | 'inspector' | 'chat'>('traffic');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<'mocks' | 'headers' | 'streams' | 'security' | 'settings'>('mocks');
-  const [mockDraft, setMockDraft] = useState<MockDraft | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'headers' | 'streams' | 'security' | 'settings'>('headers');
+  const [mockDialogOpen, setMockDialogOpen] = useState(false);
+  const [editingMockId, setEditingMockId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [simulating, setSimulating] = useState(false);
 
@@ -516,29 +523,106 @@ export function App() {
     [records, view]
   );
 
+  const expandStreams = view.expandStreams !== false;
+  const groupConsecutive = view.groupConsecutive !== false;
+
+  const totalStreamFrameCount = useMemo(() => {
+    let count = 0;
+    for (const r of filteredRecords) {
+      if ((r.kind === 'ws' || r.kind === 'sse') && r.frames) {
+        count += r.frames.length;
+      }
+    }
+    return count;
+  }, [filteredRecords]);
+
+  const trafficEntries = useMemo(
+    () =>
+      buildTrafficListEntries(filteredRecords, {
+        expandStreams,
+        ...(view.timeRange ? { timeRange: view.timeRange } : {}),
+        query: view.query
+      }),
+    [filteredRecords, expandStreams, view.timeRange, view.query]
+  );
+
+  const trafficRows = useMemo(
+    () =>
+      groupConsecutiveTrafficEntries(trafficEntries, {
+        groupConsecutive,
+        expandedGroupKeys
+      }),
+    [trafficEntries, groupConsecutive, expandedGroupKeys]
+  );
+
+  const toggleGroupExpanded = useCallback((groupKey: string) => {
+    setExpandedGroupKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  }, []);
+
   const activeFilteredIds = useMemo(
     () => filteredRecords.filter((r) => !r.archived).map((r) => r.id),
     [filteredRecords]
   );
 
-  const archivedCount = useMemo(
-    () => records.filter((r) => r.archived).length,
-    [records]
+  const checkedActiveIds = useMemo(
+    () => activeFilteredIds.filter((id) => checkedRecordIds.has(id)),
+    [activeFilteredIds, checkedRecordIds]
   );
 
+  const archiveTargetIds = checkedActiveIds.length > 0 ? checkedActiveIds : activeFilteredIds;
+
+  const archivedIds = useMemo(
+    () => records.filter((r) => r.archived).map((r) => r.id),
+    [records]
+  );
+  const archivedCount = archivedIds.length;
+
   const handleArchiveCurrentList = useCallback(async () => {
-    if (activeFilteredIds.length === 0) return;
-    if (!connected) {
-      const idSet = new Set(activeFilteredIds);
+    if (archiveTargetIds.length === 0) return;
+    const idSet = new Set(archiveTargetIds);
+    const applyArchiveLocally = () => {
       setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: true } : r)));
+      setCheckedRecordIds(new Set());
+      setSelectedFrameId(undefined);
+      setView((v) => {
+        const next: ViewState = {
+          ...v,
+          includeArchived: false
+        };
+        if (v.selectedRecordId && idSet.has(v.selectedRecordId)) {
+          delete (next as { selectedRecordId?: string }).selectedRecordId;
+        }
+        return next;
+      });
+    };
+    if (!connected) {
+      applyArchiveLocally();
       return;
     }
     await executeWithWritePasskey('POST /api/records/archive', async (wt) => {
-      await client.archiveRecords(activeFilteredIds, true, wt);
-      const idSet = new Set(activeFilteredIds);
-      setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: true } : r)));
+      await client.archiveRecords(archiveTargetIds, true, wt);
+      applyArchiveLocally();
     });
-  }, [activeFilteredIds, connected, client, executeWithWritePasskey]);
+  }, [archiveTargetIds, connected, client, executeWithWritePasskey]);
+
+  const handleUnarchiveAll = useCallback(async () => {
+    if (archivedIds.length === 0) return;
+    if (!connected) {
+      const idSet = new Set(archivedIds);
+      setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: false } : r)));
+      return;
+    }
+    await executeWithWritePasskey('POST /api/records/archive (unarchive)', async (wt) => {
+      await client.archiveRecords(archivedIds, false, wt);
+      const idSet = new Set(archivedIds);
+      setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, archived: false } : r)));
+    });
+  }, [archivedIds, connected, client, executeWithWritePasskey]);
 
   const handleDeleteArchivedAll = useCallback(async () => {
     if (archivedCount === 0) return;
@@ -580,23 +664,39 @@ export function App() {
         filterInputRef.current?.focus();
         return;
       }
-      if (inEditable || filteredRecords.length === 0) return;
+      if (inEditable || trafficRows.length === 0) return;
+
+      const rowTargetEntry = (row: (typeof trafficRows)[number]) =>
+        row.rowType === 'group' ? row.latest : row.entry;
+
+      const currentIdx = trafficRows.findIndex((row) => {
+        const entry = rowTargetEntry(row);
+        return entry.entryType === 'stream_frame'
+          ? entry.record.id === view.selectedRecordId && entry.frame.id === selectedFrameId
+          : entry.record.id === view.selectedRecordId && !selectedFrameId;
+      });
 
       if (e.key === 'j' || e.key === 'ArrowDown') {
         e.preventDefault();
-        const curIdx = filteredRecords.findIndex((r) => r.id === view.selectedRecordId);
-        const next = filteredRecords[Math.min(filteredRecords.length - 1, curIdx + 1)];
-        if (next) setView((v) => ({ ...v, selectedRecordId: next.id }));
+        const nextRow = trafficRows[Math.min(trafficRows.length - 1, currentIdx + 1)];
+        if (nextRow) {
+          const entry = rowTargetEntry(nextRow);
+          setView((v) => ({ ...v, selectedRecordId: entry.record.id }));
+          setSelectedFrameId(entry.entryType === 'stream_frame' ? entry.frame.id : undefined);
+        }
       } else if (e.key === 'k' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const curIdx = filteredRecords.findIndex((r) => r.id === view.selectedRecordId);
-        const prev = filteredRecords[Math.max(0, curIdx <= 0 ? 0 : curIdx - 1)];
-        if (prev) setView((v) => ({ ...v, selectedRecordId: prev.id }));
+        const prevRow = trafficRows[Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1)];
+        if (prevRow) {
+          const entry = rowTargetEntry(prevRow);
+          setView((v) => ({ ...v, selectedRecordId: entry.record.id }));
+          setSelectedFrameId(entry.entryType === 'stream_frame' ? entry.frame.id : undefined);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [filteredRecords, view.selectedRecordId]);
+  }, [trafficRows, view.selectedRecordId, selectedFrameId]);
 
   const handleCopyViewLink = async () => {
     const link = `${window.location.origin}${window.location.pathname}${buildViewLink(view, boot.isHosted)}`;
@@ -609,20 +709,9 @@ export function App() {
     }
   };
 
-  const handleCreateMockFromRecord = (rec: TrafficRecord) => {
-    setMockDraft({
-      name: `Mock ${rec.method} ${rec.path}`,
-      method: rec.method,
-      urlPattern: `${rec.scheme}://${rec.host}${rec.path}${rec.query ? `?${rec.query}` : ''}`,
-      action: 'respond',
-      status: String(rec.status ?? 200),
-      body: rec.responseBody?.content ?? '',
-      delayMs: '0',
-      forwardTo: '',
-      clients: rec.client.id
-    });
-    setDrawerTab('mocks');
-    setDrawerOpen(true);
+  const handleOpenMockDialog = (mockId?: string | null) => {
+    setEditingMockId(mockId ?? null);
+    setMockDialogOpen(true);
   };
 
   const toggleClientFilter = (clientId: string) => {
@@ -719,15 +808,17 @@ export function App() {
                 try {
                   if (!connected) {
                     const now = Date.now();
-                    setRecords((prev) => [
-                      {
-                        id: `sim-preview-${now}`,
+                    setRecords((prev) => {
+                      const baseSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0);
+                      const heartbeatBatch: TrafficRecord[] = [0, 1, 2].map((i) => ({
+                        id: `sim-preview-${now}-${i}`,
+                        seq: baseSeq + i + 1,
                         kind: 'https',
-                        method: 'POST',
-                        url: 'https://api.example.test/v1/sim-ping',
+                        method: 'GET',
+                        url: 'https://api.example.test/v1/heartbeat',
                         scheme: 'https',
                         host: 'api.example.test',
-                        path: '/v1/sim-ping',
+                        path: '/v1/heartbeat',
                         query: '',
                         status: 200,
                         contentType: 'application/json',
@@ -735,17 +826,17 @@ export function App() {
                         responseHeaders: { 'content-type': 'application/json' },
                         responseBody: {
                           encoding: 'utf8',
-                          content: '{"simulated":true}',
-                          byteLength: 18,
+                          content: JSON.stringify({ status: 'ok', simulated: true, tick: i + 1 }),
+                          byteLength: 42,
                           truncated: false
                         },
                         client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
-                        timing: { startedAt: now, waitingMs: 42, downloadingMs: 18, totalMs: 60 },
+                        timing: { startedAt: now + i * 25, waitingMs: 18, downloadingMs: 6, totalMs: 24 },
                         archived: false,
                         mutations: []
-                      },
-                      ...prev
-                    ]);
+                      }));
+                      return [...heartbeatBatch.reverse(), ...prev];
+                    });
                   } else {
                     await executeWithWritePasskey('POST /api/sim/traffic', async (wt) => {
                       await client.simulateTraffic(1, wt);
@@ -788,10 +879,28 @@ export function App() {
 
             <Button
               size="sm"
+              variant={aiChatOpen ? 'default' : 'outline'}
+              aria-pressed={aiChatOpen}
+              data-testid="global-ai-chat-btn"
+              onClick={() => {
+                setAiChatOpen((open) => {
+                  const next = !open;
+                  if (next) setMobilePane('chat');
+                  else if (mobilePane === 'chat') setMobilePane('traffic');
+                  return next;
+                });
+              }}
+              className="max-sm:px-2"
+            >
+              <MessageSquareIcon data-icon="inline-start" />
+              <span className="max-md:hidden">{t.paneAiChat}</span>
+            </Button>
+
+            <Button
+              size="sm"
               variant="default"
               onClick={() => {
-                setMockDraft(null);
-                setDrawerTab('mocks');
+                setDrawerTab('headers');
                 setDrawerOpen(true);
               }}
               className="max-sm:px-2"
@@ -876,8 +985,55 @@ export function App() {
             ))}
           </ToggleGroup>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-            {activeFilteredIds.length > 0 && (
+          <Separator orientation="vertical" className="h-4 shrink-0" />
+
+          <Button
+            size="xs"
+            variant={expandStreams ? 'secondary' : 'outline'}
+            aria-pressed={expandStreams}
+            data-testid="toggle-stream-items-chip"
+            title={t.toggleStreamItemsHint}
+            onClick={() => {
+              const nextExpand = !expandStreams;
+              if (!nextExpand) setSelectedFrameId(undefined);
+              setView((v) => ({ ...v, expandStreams: nextExpand }));
+            }}
+            className={cn(
+              'h-6 shrink-0 gap-1 px-2 font-mono text-[11px]',
+              expandStreams
+                ? 'border border-primary/50 bg-primary/15 text-primary hover:bg-primary/20'
+                : 'text-muted-foreground'
+            )}
+          >
+            <RadioIcon className="size-3" />
+            <span>stream</span>
+            {totalStreamFrameCount > 0 && (
+              <span className="tabular-nums opacity-80">{totalStreamFrameCount}</span>
+            )}
+          </Button>
+
+          <Button
+            size="xs"
+            variant={groupConsecutive ? 'secondary' : 'outline'}
+            aria-pressed={groupConsecutive}
+            data-testid="toggle-group-items-chip"
+            title={t.toggleGroupItemsHint}
+            onClick={() =>
+              setView((v) => ({ ...v, groupConsecutive: v.groupConsecutive === false ? true : false }))
+            }
+            className={cn(
+              'h-6 shrink-0 gap-1 px-2 font-mono text-[11px]',
+              groupConsecutive
+                ? 'border border-primary/50 bg-primary/15 text-primary hover:bg-primary/20'
+                : 'text-muted-foreground'
+            )}
+          >
+            <LayersIcon className="size-3" />
+            <span>group</span>
+          </Button>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
+            {archiveTargetIds.length > 0 && (
               <Button
                 size="xs"
                 variant="outline"
@@ -885,33 +1041,35 @@ export function App() {
                 onClick={() => void handleArchiveCurrentList()}
               >
                 <ArchiveIcon data-icon="inline-start" />
-                {t.archiveCurrentList} ({activeFilteredIds.length})
+                {checkedActiveIds.length > 0
+                  ? `${t.archiveSelected} (${checkedActiveIds.length})`
+                  : view.timeRange
+                    ? `${t.archiveRange} (${archiveTargetIds.length})`
+                    : `${t.archiveCurrentList} (${archiveTargetIds.length})`}
               </Button>
             )}
 
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Switch
-                id="toggle-show-archived"
-                aria-label={t.showArchived}
-                checked={view.includeArchived}
-                onCheckedChange={(checked) => setView((v) => ({ ...v, includeArchived: Boolean(checked) }))}
-              />
-              <label htmlFor="toggle-show-archived" className="cursor-pointer select-none">
-                {t.showArchived}
-                {archivedCount > 0 ? ` (${archivedCount})` : ''}
-              </label>
-            </div>
-
-            {view.includeArchived && archivedCount > 0 && (
-              <Button
-                size="xs"
-                variant="destructive"
-                data-testid="delete-archived-btn"
-                onClick={() => void handleDeleteArchivedAll()}
-              >
-                <Trash2Icon data-icon="inline-start" />
-                {t.deleteArchivedAll} ({archivedCount})
-              </Button>
+            {archivedCount > 0 && (
+              <>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  data-testid="unarchive-all-btn"
+                  onClick={() => void handleUnarchiveAll()}
+                >
+                  <ArchiveRestoreIcon data-icon="inline-start" />
+                  {t.unarchiveAll} ({archivedCount})
+                </Button>
+                <Button
+                  size="xs"
+                  variant="destructive"
+                  data-testid="delete-archived-btn"
+                  onClick={() => void handleDeleteArchivedAll()}
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  {t.deleteArchivedAll} ({archivedCount})
+                </Button>
+              </>
             )}
 
             {(view.query ||
@@ -920,8 +1078,18 @@ export function App() {
               view.statusClasses.length > 0 ||
               view.methods.length > 0 ||
               view.kinds.length > 0 ||
+              view.expandStreams === false ||
+              view.groupConsecutive === false ||
               view.timeRange) && (
-              <Button size="xs" variant="ghost" onClick={() => setView(createEmptyViewState())}>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  setSelectedFrameId(undefined);
+                  setExpandedGroupKeys(new Set());
+                  setView(createEmptyViewState());
+                }}
+              >
                 {t.clearFilters}
               </Button>
             )}
@@ -1011,17 +1179,37 @@ export function App() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setDrawerTab('mocks');
-                  setDrawerOpen(true);
-                }}
-                className="flex items-center justify-between rounded-md px-2 py-1 text-left hover:bg-accent"
+                data-testid="sidebar-mocks-open-btn"
+                onClick={() => handleOpenMockDialog(null)}
+                className="flex items-center justify-between rounded-md px-2 py-1 text-left font-medium hover:bg-accent"
               >
                 <span>{t.sectionMocks}</span>
                 <Badge variant="outline" className="h-5 font-mono text-[11px] tabular-nums">
                   {mocks.length}
                 </Badge>
               </button>
+              {mocks.length > 0 && (
+                <div className="flex flex-col gap-0.5 pl-1.5">
+                  {mocks.slice(0, 12).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-testid="sidebar-mock-item"
+                      onClick={() => handleOpenMockDialog(m.id)}
+                      className={cn(
+                        'flex items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left text-[11px] hover:bg-accent',
+                        !m.enabled && 'opacity-50'
+                      )}
+                      title={m.urlPattern}
+                    >
+                      <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">
+                        {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLK' : m.status}
+                      </span>
+                      <span className="truncate font-mono text-sidebar-foreground">{m.name || m.urlPattern}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1059,7 +1247,7 @@ export function App() {
             )}
           >
             <TimelineOverview
-              records={records}
+              records={records.filter((r) => view.includeArchived || !r.archived)}
               {...(view.timeRange ? { timeRange: view.timeRange } : {})}
               {...(visibleTimeSpan ? { visibleTimeSpan } : {})}
               {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
@@ -1075,15 +1263,28 @@ export function App() {
               clearLabel={t.timelineClearRange}
               dragHint={t.timelineDragHint}
               visibleFrameLabel={t.timelineVisibleFrame}
+              zoomInLabel={t.timelineZoomIn}
+              zoomOutLabel={t.timelineZoomOut}
+              zoomResetLabel={t.timelineZoomReset}
+              zoomToSelectionLabel={t.timelineZoomToSelection}
             />
 
             <TrafficTable
-              records={filteredRecords}
-              {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
+              rows={trafficRows}
+              {...(view.selectedRecordId ? { selectedRecordId: view.selectedRecordId } : {})}
+              {...(selectedFrameId ? { selectedFrameId } : {})}
+              checkedRecordIds={checkedRecordIds}
+              onChangeCheckedRecordIds={setCheckedRecordIds}
               onVisibleTimeSpanChange={setVisibleTimeSpan}
-              onSelect={(rec) => {
+              onToggleGroup={toggleGroupExpanded}
+              onSelectRecord={(rec) => {
+                setSelectedFrameId(undefined);
                 setView((v) => ({ ...v, selectedRecordId: rec.id }));
-                setRightPaneTab('inspector');
+                setMobilePane('inspector');
+              }}
+              onSelectFrame={(rec, frame) => {
+                setSelectedFrameId(frame.id);
+                setView((v) => ({ ...v, selectedRecordId: rec.id }));
                 setMobilePane('inspector');
               }}
               messages={t}
@@ -1093,140 +1294,136 @@ export function App() {
           {/* Surface Duo Physical Hinge Spacer (hidden outside dual-screen devices) */}
           <div className="proxybro-duo-hinge hidden" aria-hidden="true" />
 
-          {/* Right / Duo-Right Pane: Inspector + AI Chat */}
+          {/* Right / Duo-Right Pane: Pure Traffic Item Details (Inspector) */}
           <div
             className={cn(
-              'proxybro-duo-right flex w-[380px] shrink-0 flex-col lg:w-[440px] xl:w-[480px] max-md:w-full',
-              mobilePane !== 'inspector' && mobilePane !== 'chat' && 'max-md:hidden'
+              'proxybro-duo-right flex w-[380px] shrink-0 flex-col lg:w-[440px] xl:w-[460px] max-md:w-full',
+              mobilePane !== 'inspector' && 'max-md:hidden'
             )}
           >
-            {/* Desktop / Tablet / Duo mode switcher between Inspector & AI Chat */}
-            <div className="flex shrink-0 items-center gap-1 border-b bg-sidebar px-2.5 py-1.5 max-md:hidden">
-              <Button
-                size="xs"
-                variant={rightPaneTab === 'inspector' ? 'default' : 'ghost'}
-                onClick={() => {
-                  setRightPaneTab('inspector');
-                  if (mobilePane === 'chat') setMobilePane('inspector');
-                }}
-              >
-                <ActivityIcon data-icon="inline-start" />
-                {t.paneInspector}
-              </Button>
-              <Button
-                size="xs"
-                variant={rightPaneTab === 'chat' ? 'default' : 'ghost'}
-                onClick={() => {
-                  setRightPaneTab('chat');
-                  if (mobilePane === 'inspector') setMobilePane('chat');
-                }}
-              >
-                <MessageSquareIcon data-icon="inline-start" />
-                {t.paneAiChat}
-              </Button>
-            </div>
+            <RecordInspector
+              {...(selectedRecord ? { record: selectedRecord } : {})}
+              {...(selectedFrameId ? { selectedFrameId } : {})}
+              onSelectFrame={setSelectedFrameId}
+              messages={t}
+              onOpenMockEditor={(mockId) => handleOpenMockDialog(mockId ?? null)}
+              onSaveDirectMock={async (rec, { body, status }) => {
+                const contentType =
+                  rec.contentType ??
+                  (typeof rec.responseHeaders['content-type'] === 'string'
+                    ? rec.responseHeaders['content-type']
+                    : 'application/json; charset=utf-8');
+                const payload = {
+                  name: `Mock ${rec.method} ${rec.path}`,
+                  method: rec.method,
+                  urlPattern: `${rec.scheme}://${rec.host}${rec.path}${rec.query ? `?${rec.query}` : ''}`,
+                  action: 'respond',
+                  status,
+                  headers: { 'content-type': contentType },
+                  body,
+                  clientScope: { mode: 'selected', clients: [rec.client.id] }
+                };
+                if (!connected) {
+                  const now = Date.now();
+                  const localId = `mock-local-${now}`;
+                  setMocks((prev) => [
+                    {
+                      id: localId,
+                      name: payload.name,
+                      enabled: true,
+                      method: payload.method,
+                      urlPattern: payload.urlPattern,
+                      clientScope: { mode: 'selected', clients: [rec.client.id] },
+                      action: 'respond',
+                      status,
+                      headers: payload.headers,
+                      body,
+                      hitCount: 0,
+                      createdAt: now,
+                      updatedAt: now
+                    },
+                    ...prev
+                  ]);
+                  return localId;
+                }
+                let createdId: string | undefined;
+                await executeWithWritePasskey(`POST /api/mocks (${rec.path})`, async (wt) => {
+                  const created = await client.createMock(payload, wt);
+                  createdId = created.id;
+                  setMocks(await client.listMocks());
+                });
+                return createdId;
+              }}
+              onResend={(rec) => {
+                if (!connected) return;
+                void executeWithWritePasskey(`POST /api/records/${rec.id}/resend`, async (wt) => {
+                  const resent = await client.resendRecord(rec.id, undefined, wt);
+                  setView((v) => ({ ...v, selectedRecordId: resent.id }));
+                });
+              }}
+              onToggleArchive={(rec) => {
+                const nextArchived = !rec.archived;
+                if (!connected) {
+                  setRecords((prev) => prev.map((r) => (r.id === rec.id ? { ...r, archived: nextArchived } : r)));
+                  return;
+                }
+                void executeWithWritePasskey(`POST /api/records/${rec.id}/archive`, async (wt) => {
+                  await client.archiveRecord(rec.id, nextArchived, wt);
+                });
+              }}
+              onDelete={(rec) => {
+                if (!connected) {
+                  setRecords((prev) => prev.filter((r) => r.id !== rec.id));
+                  return;
+                }
+                void executeWithWritePasskey(`DELETE /api/records/${rec.id}`, async (wt) => {
+                  await client.deleteRecord(rec.id, wt);
+                });
+              }}
+              onSendStream={(id, dir, data) => {
+                if (!connected) return;
+                void executeWithWritePasskey(`POST /api/streams/${id}/send`, async (wt) => {
+                  await client.sendStreamMessage(id, dir, data, wt);
+                });
+              }}
+              onCloseStream={(id, mode: StreamCloseMode) => {
+                if (!connected) return;
+                void executeWithWritePasskey(`POST /api/streams/close (${mode})`, async (wt) => {
+                  await client.closeStream(
+                    {
+                      id,
+                      mode,
+                      ...(mode === 'ws_close' ? { code: 1012, reason: 'Closed from proxybro App' } : {})
+                    },
+                    wt
+                  );
+                });
+              }}
+            />
+          </div>
 
-            {rightPaneTab === 'inspector' ? (
-              <RecordInspector
-                {...(selectedRecord ? { record: selectedRecord } : {})}
-                messages={t}
-                onCreateMockFromRecord={handleCreateMockFromRecord}
-                onSaveDirectMock={async (rec, { body, status }) => {
-                  const contentType =
-                    rec.contentType ??
-                    (typeof rec.responseHeaders['content-type'] === 'string'
-                      ? rec.responseHeaders['content-type']
-                      : 'application/json; charset=utf-8');
-                  const payload = {
-                    name: `Mock ${rec.method} ${rec.path}`,
-                    method: rec.method,
-                    urlPattern: `${rec.scheme}://${rec.host}${rec.path}${rec.query ? `?${rec.query}` : ''}`,
-                    action: 'respond',
-                    status,
-                    headers: { 'content-type': contentType },
-                    body,
-                    clientScope: { mode: 'selected', clients: [rec.client.id] }
-                  };
-                  if (!connected) {
-                    const now = Date.now();
-                    setMocks((prev) => [
-                      {
-                        id: `mock-local-${now}`,
-                        name: payload.name,
-                        enabled: true,
-                        method: payload.method,
-                        urlPattern: payload.urlPattern,
-                        clientScope: { mode: 'selected', clients: [rec.client.id] },
-                        action: 'respond',
-                        status,
-                        headers: payload.headers,
-                        body,
-                        hitCount: 0,
-                        createdAt: now,
-                        updatedAt: now
-                      },
-                      ...prev
-                    ]);
-                    return;
-                  }
-                  await executeWithWritePasskey(`POST /api/mocks (${rec.path})`, async (wt) => {
-                    await client.createMock(payload, wt);
-                    setMocks(await client.listMocks());
-                  });
-                }}
-                onResend={(rec) => {
-                  if (!connected) return;
-                  void executeWithWritePasskey(`POST /api/records/${rec.id}/resend`, async (wt) => {
-                    const resent = await client.resendRecord(rec.id, undefined, wt);
-                    setView((v) => ({ ...v, selectedRecordId: resent.id }));
-                  });
-                }}
-                onToggleArchive={(rec) => {
-                  const nextArchived = !rec.archived;
-                  if (!connected) {
-                    setRecords((prev) => prev.map((r) => (r.id === rec.id ? { ...r, archived: nextArchived } : r)));
-                    return;
-                  }
-                  void executeWithWritePasskey(`POST /api/records/${rec.id}/archive`, async (wt) => {
-                    await client.archiveRecord(rec.id, nextArchived, wt);
-                  });
-                }}
-                onDelete={(rec) => {
-                  if (!connected) {
-                    setRecords((prev) => prev.filter((r) => r.id !== rec.id));
-                    return;
-                  }
-                  void executeWithWritePasskey(`DELETE /api/records/${rec.id}`, async (wt) => {
-                    await client.deleteRecord(rec.id, wt);
-                  });
-                }}
-                onSendStream={(id, dir, data) => {
-                  if (!connected) return;
-                  void executeWithWritePasskey(`POST /api/streams/${id}/send`, async (wt) => {
-                    await client.sendStreamMessage(id, dir, data, wt);
-                  });
-                }}
-                onCloseStream={(id, mode: StreamCloseMode) => {
-                  if (!connected) return;
-                  void executeWithWritePasskey(`POST /api/streams/close (${mode})`, async (wt) => {
-                    await client.closeStream(
-                      {
-                        id,
-                        mode,
-                        ...(mode === 'ws_close' ? { code: 1012, reason: 'Closed from proxybro App' } : {})
-                      },
-                      wt
-                    );
-                  });
-                }}
-              />
-            ) : (
+          {/* Global AI Chat Panel (scoped to entire Traffic List; independent of Item Details) */}
+          {(aiChatOpen || mobilePane === 'chat') && (
+            <div
+              data-testid="global-ai-chat-panel"
+              className={cn(
+                'flex min-h-0 shrink-0 flex-col border-l bg-card',
+                'max-md:w-full',
+                mobilePane !== 'chat' && 'max-md:hidden',
+                'md:absolute md:inset-y-0 md:right-0 md:z-30 md:w-[380px] md:shadow-xl',
+                '2xl:static 2xl:z-auto 2xl:w-[360px] 2xl:shadow-none'
+              )}
+            >
               <AiChatPane
                 records={filteredRecords}
                 mocks={mocks}
                 {...(selectedRecord ? { selectedRecord } : {})}
                 connected={connected}
                 messages={t}
+                onClose={() => {
+                  setAiChatOpen(false);
+                  if (mobilePane === 'chat') setMobilePane('traffic');
+                }}
                 onFocusView={(patch) => setView((v) => ({ ...v, ...patch }))}
                 onCreateQuickMock={async (rec, status) => {
                   const payload = {
@@ -1246,8 +1443,8 @@ export function App() {
                   }
                 }}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Thumb-Friendly Bottom Tab Bar on Narrow Phones (< 768px) */}
@@ -1271,8 +1468,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setMobilePane(tab.id);
-                  if (tab.id === 'chat') setRightPaneTab('chat');
-                  if (tab.id === 'inspector') setRightPaneTab('inspector');
+                  setAiChatOpen(tab.id === 'chat');
                 }}
                 className={cn(
                   'flex flex-col items-center justify-center gap-0.5 rounded-md py-1 text-[11px] font-medium transition-colors',
@@ -1286,25 +1482,51 @@ export function App() {
           })}
         </nav>
 
-        {/* Rules, Security & Settings Modal */}
-        <RuleDrawer
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-          initialTab={drawerTab}
-          initialMockDraft={mockDraft}
+        {/* Pure Mock / Rewrite Modal (no Settings tabs; includes full BodyViewerEditor) */}
+        <MockDialog
+          open={mockDialogOpen}
+          onOpenChange={setMockDialogOpen}
+          editingMockId={editingMockId}
           mocks={mocks}
-          headers={headerRules}
-          streamRules={streamRules}
-          settings={settings}
-          sessions={sessions}
-          isLoopbackHost={isLoopbackHost}
-          proxyUrl={proxyUrl}
-          apiKey={apiKey}
           messages={t}
           onCreateMock={async (payload) => {
-            if (!connected) return;
+            if (!connected) {
+              const now = Date.now();
+              setMocks((prev) => [
+                {
+                  id: `mock-local-${now}`,
+                  name: String(payload.name ?? 'Mock'),
+                  enabled: true,
+                  method: String(payload.method ?? 'GET'),
+                  urlPattern: String(payload.urlPattern ?? ''),
+                  clientScope: (payload.clientScope as MockRule['clientScope']) ?? { mode: 'all' },
+                  action: (payload.action as MockRule['action']) ?? 'respond',
+                  ...(payload.status !== undefined ? { status: Number(payload.status) } : {}),
+                  ...(payload.body !== undefined ? { body: String(payload.body) } : {}),
+                  ...(payload.delayMs !== undefined ? { delayMs: Number(payload.delayMs) } : {}),
+                  ...(payload.forwardTo !== undefined ? { forwardTo: String(payload.forwardTo) } : {}),
+                  hitCount: 0,
+                  createdAt: now,
+                  updatedAt: now
+                },
+                ...prev
+              ]);
+              return;
+            }
             await executeWithWritePasskey('POST /api/mocks', async (wt) => {
               await client.createMock(payload, wt);
+              setMocks(await client.listMocks());
+            });
+          }}
+          onUpdateMock={async (id, patch) => {
+            if (!connected) {
+              setMocks((prev) =>
+                prev.map((m) => (m.id === id ? { ...m, ...(patch as Partial<MockRule>), updatedAt: Date.now() } : m))
+              );
+              return;
+            }
+            await executeWithWritePasskey(`PATCH /api/mocks/${id}`, async (wt) => {
+              await client.updateMock(id, patch, wt);
               setMocks(await client.listMocks());
             });
           }}
@@ -1328,6 +1550,21 @@ export function App() {
               setMocks(await client.listMocks());
             });
           }}
+        />
+
+        {/* Rules, Security & Settings Modal (Headers, Streams, Security, Connection — no Mocks mixed in) */}
+        <RuleDrawer
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          initialTab={drawerTab}
+          headers={headerRules}
+          streamRules={streamRules}
+          settings={settings}
+          sessions={sessions}
+          isLoopbackHost={isLoopbackHost}
+          proxyUrl={proxyUrl}
+          apiKey={apiKey}
+          messages={t}
           onCreateHeaderRule={async (payload) => {
             if (!connected) return;
             await executeWithWritePasskey('POST /api/headers', async (wt) => {

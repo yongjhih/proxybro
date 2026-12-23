@@ -17,7 +17,7 @@ const SAMPLE_PROTO_B64 = Buffer.concat([
 ]).toString('base64');
 
 describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
-  it('defaults RecordInspector to Body tab showing Response Body first with ReJSON recursive decoding and collapsible tree', () => {
+  it('provides one unified always-highlighted editable editor with inline folding, ReJSON toggle, Format, and conditional Revert', () => {
     const nested = JSON.stringify({
       user: 'alice',
       meta: JSON.stringify({ level: 2, deep: JSON.stringify({ ok: true }) }),
@@ -54,7 +54,6 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       <RecordInspector
         record={record}
         messages={MESSAGES.en}
-        onCreateMockFromRecord={() => {}}
         onResend={() => {}}
         onToggleArchive={() => {}}
         onDelete={() => {}}
@@ -63,29 +62,66 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       />
     );
 
-    // Body tab is active by default — Response Body tree renders immediately without clicking tabs!
+    // Zero redundant mode buttons (no Edit, Pretty, Raw, Code, or Tree toggle buttons!)
     expect(screen.getByTestId('body-viewer-response')).toBeTruthy();
-    expect(screen.getByTestId('body-json-tree')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pretty' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Raw' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tree' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Code' })).toBeNull();
 
-    // ReJSON automatically decoded nested JSON strings + Base64 JSON
+    // Revert button is hidden until content actually changes
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
+
+    // Preserves exact original raw content with syntax highlighting
+    const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    expect(textarea.value).toBe(nested);
+    expect(screen.getByTestId('body-highlighted-code').textContent).toContain(nested);
+
+    // Wrap & Line Numbers toggle buttons work cleanly
+    const wrapBtn = screen.getByTestId('body-wrap-toggle-btn');
+    const lineNumBtn = screen.getByTestId('body-line-numbers-toggle-btn');
+    expect(wrapBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(lineNumBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByTestId('editor-line-number').length).toBeGreaterThan(0);
+
+    fireEvent.click(lineNumBtn);
+    expect(lineNumBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryAllByTestId('editor-line-number')).toHaveLength(0);
+    fireEvent.click(lineNumBtn);
+    expect(screen.getAllByTestId('editor-line-number').length).toBeGreaterThan(0);
+
+    fireEvent.click(wrapBtn);
+    expect(wrapBtn.getAttribute('aria-pressed')).toBe('false');
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).getAttribute('wrap')).toBe('off');
+    fireEvent.click(wrapBtn);
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).getAttribute('wrap')).toBe('soft');
+
+    // Clicking Format formats JSON in-place and reveals the Revert button
+    fireEvent.click(screen.getByTestId('body-format-btn'));
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toContain('\n  "user": "alice"');
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+
+    // Built-in inline code folding works directly inside the editor without switching modes
+    fireEvent.click(screen.getByTestId('body-collapse-all-btn'));
+    expect(screen.getByTestId('body-folded-code')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('body-expand-all-btn'));
+    expect(screen.getByTestId('body-highlighted-code')).toBeTruthy();
+
+    // Clicking ReJSON (+N) recursively decodes nested JSON + Base64 JSON right in the editor
     const rejsonBtn = screen.getByTestId('rejson-toggle-btn');
     expect(rejsonBtn.textContent).toContain('ReJSON');
-    expect(screen.getByText('"ap-east-1"')).toBeTruthy();
+    fireEvent.click(rejsonBtn);
+    const activeTextarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    expect(activeTextarea.value).toContain('"region": "ap-east-1"');
 
-    // Collapse All hides nested leaf values; Expand All brings them back
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
-    expect(screen.queryByText('"ap-east-1"')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
-    expect(screen.getByText('"ap-east-1"')).toBeTruthy();
-
-    // Pretty syntax-highlighted code mode & Raw mode
-    fireEvent.click(screen.getByRole('button', { name: 'Pretty' }));
-    expect(screen.getByTestId('body-highlighted-code').textContent).toContain('"region": "ap-east-1"');
-    fireEvent.click(screen.getByRole('button', { name: 'Raw' }));
-    expect(screen.getByTestId('body-raw-pre').textContent).toContain('"meta":');
+    // Clicking Revert restores the exact original untouched content and hides Revert again
+    fireEvent.click(screen.getByTestId('body-revert-btn'));
+    expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(nested);
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
   });
 
-  it('auto-decodes binary Protobuf payloads without a schema', () => {
+  it('auto-decodes binary Protobuf payloads without a schema in the unified highlighted foldable editor', () => {
     const protoBody: BodySnapshot = {
       encoding: 'base64',
       content: SAMPLE_PROTO_B64,
@@ -105,11 +141,14 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     );
 
     expect(screen.getByText('Schema-less Protobuf')).toBeTruthy();
-    expect(screen.getByText('"checkout.started"')).toBeTruthy();
-    expect(screen.getByText('42')).toBeTruthy();
+    const highlighted = screen.getByTestId('body-highlighted-code').textContent ?? '';
+    expect(highlighted).toContain('"checkout.started"');
+    expect(highlighted).toContain('42');
+    // Multi-line decoded protobuf immediately has inline gutter fold toggle on line 0
+    expect(screen.getByTestId('fold-toggle-line-0')).toBeTruthy();
   });
 
-  it('supports inline Edit mode, Beauty formatting, Vim Mode (NORMAL/INSERT/dd/u/:w), and 1-click Add to Mock', async () => {
+  it('allows immediate editing, Format, conditional Revert, Vim Mode (NORMAL/INSERT/dd/u/:w), and 1-click Add to Mock', async () => {
     const onSaveDirectMock = vi.fn().mockResolvedValue(undefined);
     const body: BodySnapshot = {
       encoding: 'utf8',
@@ -130,13 +169,15 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       />
     );
 
-    // Switch to Edit mode
-    fireEvent.click(screen.getByTestId('body-edit-mode-btn'));
+    // Directly editable right away — no Edit button click needed!
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
+    expect(textarea.value).toBe('{"a":1,"b":2}');
+    expect(screen.queryByTestId('body-revert-btn')).toBeNull();
 
-    // Minify and run Beauty button
+    // Edit content -> Revert button appears; click Format to pretty-print
     fireEvent.change(textarea, { target: { value: '{"alpha":1,"beta":2}' } });
-    fireEvent.click(screen.getByTestId('body-beauty-btn'));
+    expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('body-format-btn'));
     expect(textarea.value).toBe('{\n  "alpha": 1,\n  "beta": 2\n}');
 
     // Enable Vim Mode -> starts in NORMAL mode

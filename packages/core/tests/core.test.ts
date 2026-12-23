@@ -5,11 +5,13 @@ import {
   DEFAULT_MAX_RECORDS,
   DEFAULT_PORT,
   SUPPORTED_LOCALES,
+  buildTrafficListEntries,
   buildViewLink,
   createEmptyViewState,
   decodeProtobufSchemaless,
   decodeViewParams,
   deepDecodeJson,
+  groupConsecutiveTrafficEntries,
   isSensitiveFieldName,
   isSensitiveHeader,
   maskSecretValue,
@@ -196,6 +198,99 @@ describe('filter query, sidebar narrowing, and view links', () => {
     expect(extracted.proxyUrl).toBe('http://127.0.0.1:8888');
     expect(extracted.view).toEqual(view);
     expect(extracted.cleanedHash).not.toContain('secret-demo-token');
+
+    const collapsedView = { ...createEmptyViewState(), expandStreams: false, groupConsecutive: false };
+    const collapsedLink = buildViewLink(collapsedView, false);
+    expect(collapsedLink).toContain('streams=0');
+    expect(collapsedLink).toContain('group=0');
+    const decodedCollapsed = decodeViewParams(new URLSearchParams(collapsedLink.slice(1)));
+    expect(decodedCollapsed.expandStreams).toBe(false);
+    expect(decodedCollapsed.groupConsecutive).toBe(false);
+  });
+
+  it('groups consecutive identical requests (request key) and stream frames (response key) with expand/collapse', () => {
+    const t0 = 1_700_000_000_000;
+    const poll1 = makeRecord({ id: 'p1', seq: 1, path: '/v1/health', url: 'https://api.example.com/v1/health', timing: { startedAt: t0 + 100, waitingMs: 10, downloadingMs: 5, totalMs: 15 } });
+    const poll2 = makeRecord({ id: 'p2', seq: 2, path: '/v1/health', url: 'https://api.example.com/v1/health', timing: { startedAt: t0 + 200, waitingMs: 10, downloadingMs: 5, totalMs: 15 } });
+    const pollErr = makeRecord({ id: 'p3', seq: 3, status: 503, path: '/v1/health', url: 'https://api.example.com/v1/health', timing: { startedAt: t0 + 300, waitingMs: 10, downloadingMs: 5, totalMs: 15 } });
+    const wsRec = makeRecord({
+      id: 'ws1',
+      seq: 4,
+      kind: 'ws',
+      timing: { startedAt: t0 + 400, waitingMs: 10, downloadingMs: 500, totalMs: 510 },
+      frames: [
+        { id: 'f1', timestamp: t0 + 450, direction: 'in', opcode: 'text', data: '{"symbol":"BTC-USD","price":98000}' },
+        { id: 'f2', timestamp: t0 + 500, direction: 'in', opcode: 'text', data: '{"symbol":"BTC-USD","price":98050}' },
+        { id: 'f3', timestamp: t0 + 550, direction: 'in', opcode: 'text', data: '{"symbol":"ETH-USD","price":3200}' }
+      ]
+    });
+
+    const entries = buildTrafficListEntries([poll1, poll2, pollErr, wsRec]);
+    const grouped = groupConsecutiveTrafficEntries(entries);
+
+    // Expected newest-first: f3 (ETH single), group(f2+f1 BTC x2), ws1 handshake, pollErr (503 separate!), group(poll2+poll1 x2)
+    expect(grouped.map((r) => (r.rowType === 'group' ? `group:${r.count}` : r.entry.key))).toEqual([
+      'ws1::frame::f3',
+      'group:2',
+      'ws1',
+      'p3',
+      'group:2'
+    ]);
+
+    // Expanding the BTC group materializes its 2 members inline directly below the header
+    const btcGroupKey = grouped[1]!.key;
+    const withExpanded = groupConsecutiveTrafficEntries(entries, {
+      expandedGroupKeys: new Set([btcGroupKey])
+    });
+    expect(withExpanded).toHaveLength(grouped.length + 2);
+    expect(withExpanded[2]?.rowType === 'entry' && withExpanded[2].groupMember).toBe(true);
+    expect(withExpanded[3]?.rowType === 'entry' && withExpanded[3].groupMember).toBe(true);
+
+    // Disabling grouping flattens all 7 entries
+    expect(groupConsecutiveTrafficEntries(entries, { groupConsecutive: false })).toHaveLength(7);
+  });
+
+  it('expands stream frames interleaved chronologically by default and hides them when expandStreams is false', () => {
+    const t0 = 1_700_000_000_000;
+    const httpEarly = makeRecord({
+      id: 'r1',
+      seq: 1,
+      timing: { startedAt: t0 + 100, waitingMs: 10, downloadingMs: 5, totalMs: 15 }
+    });
+    const wsRec = makeRecord({
+      id: 'r2',
+      seq: 2,
+      kind: 'ws',
+      timing: { startedAt: t0 + 200, waitingMs: 10, downloadingMs: 500, totalMs: 510 },
+      frames: [
+        { id: 'f1', timestamp: t0 + 250, direction: 'out', opcode: 'text', data: '{"sub":1}' },
+        { id: 'f2', timestamp: t0 + 450, direction: 'in', opcode: 'text', data: '{"price":99}' }
+      ]
+    });
+    const httpMid = makeRecord({
+      id: 'r3',
+      seq: 3,
+      timing: { startedAt: t0 + 350, waitingMs: 10, downloadingMs: 5, totalMs: 15 }
+    });
+
+    const expanded = buildTrafficListEntries([httpEarly, wsRec, httpMid]);
+    expect(expanded.map((e) => (e.entryType === 'stream_frame' ? `${e.record.id}:${e.frame.id}` : e.record.id))).toEqual([
+      'r2:f2',
+      'r3',
+      'r2:f1',
+      'r2',
+      'r1'
+    ]);
+
+    const collapsed = buildTrafficListEntries([httpEarly, wsRec, httpMid], { expandStreams: false });
+    expect(collapsed.map((e) => e.record.id)).toEqual(['r3', 'r2', 'r1']);
+
+    // Time range filtering includes only entries whose timestamps fall inside the window
+    const ranged = buildTrafficListEntries([httpEarly, wsRec, httpMid], { timeRange: [t0 + 240, t0 + 400] });
+    expect(ranged.map((e) => (e.entryType === 'stream_frame' ? `${e.record.id}:${e.frame.id}` : e.record.id))).toEqual([
+      'r3',
+      'r2:f1'
+    ]);
   });
 });
 

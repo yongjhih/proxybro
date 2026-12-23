@@ -86,7 +86,8 @@ const ALL_TOOLS: readonly McpToolDef[] = [
       properties: {
         query: { type: 'string' },
         selectedRecordId: { type: 'string' },
-        clients: { type: 'array', items: { type: 'string' } }
+        clients: { type: 'array', items: { type: 'string' } },
+        expandStreams: { type: 'boolean' }
       }
     }
   },
@@ -449,7 +450,8 @@ export async function handleMcpRequest(
       const view: Partial<ViewState> = {
         ...(typeof args.query === 'string' ? { query: args.query } : {}),
         ...(typeof args.selectedRecordId === 'string' ? { selectedRecordId: args.selectedRecordId } : {}),
-        ...(Array.isArray(args.clients) ? { clients: args.clients.map(String) } : {})
+        ...(Array.isArray(args.clients) ? { clients: args.clients.map(String) } : {}),
+        ...(typeof args.expandStreams === 'boolean' ? { expandStreams: args.expandStreams } : {})
       };
       ctx.store.emit({ type: 'app_focus_view', view });
       return { jsonrpc: '2.0', id, result: toolResult({ ok: true, focused: view }) };

@@ -153,7 +153,7 @@ describe('@proxybro/server unified port, persistence, auth, and MCP', () => {
       expect(simRes.status).toBe(200);
       const simJson = (await simRes.json()) as { ok: boolean; sent: number };
       expect(simJson.ok).toBe(true);
-      expect(simJson.sent).toBe(8);
+      expect(simJson.sent).toBe(11);
 
       const recsRes = await fetch(`${baseUrl}/api/records?limit=50`);
       const recsJson = (await recsRes.json()) as { records: { kind: string; status?: number; path: string }[] };

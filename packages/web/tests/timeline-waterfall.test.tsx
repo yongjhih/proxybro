@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TrafficRecord } from '@proxybro/core';
 import { TimelineOverview } from '../src/components/TimelineOverview';
@@ -120,5 +120,58 @@ describe('TimelineOverview Chrome DevTools waterfall UX', () => {
     // Double-click also clears active range
     fireEvent.doubleClick(track);
     expect(onChangeRange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('supports Chrome DevTools-style timeline scale zoom (buttons, wheel, zoom-to-range, and 1x reset)', () => {
+    render(
+      <TimelineOverview
+        records={records}
+        timeRange={[base + 150, base + 550]}
+        onChangeRange={() => {}}
+        title="Timeline Waterfall"
+        clearLabel="Reset range"
+        zoomInLabel="Zoom in timeline"
+        zoomOutLabel="Zoom out timeline"
+        zoomResetLabel="Reset zoom (1×)"
+        zoomToSelectionLabel="Zoom to range"
+      />
+    );
+
+    const zoomReadout = screen.getByTestId('timeline-zoom-level');
+    expect(zoomReadout.textContent).toBe('1.0×');
+    const rulerBefore = screen.getByTestId('timeline-ruler').textContent;
+
+    // Click Zoom In (+) -> scales to 2.0× and rescales ruler ticks
+    fireEvent.click(screen.getByTestId('timeline-zoom-in-btn'));
+    expect(zoomReadout.textContent).toBe('2.0×');
+    expect(screen.getByTestId('timeline-ruler').textContent).not.toBe(rulerBefore);
+
+    // Native ctrl+wheel (trackpad pinch-zoom) calls preventDefault() so browser page NEVER zooms, while timeline zooms in
+    const track = screen.getByTestId('timeline-waterfall-track');
+    const pinchEvent = new WheelEvent('wheel', {
+      deltaY: -40,
+      ctrlKey: true,
+      clientX: 500,
+      cancelable: true,
+      bubbles: true
+    });
+    act(() => {
+      track.dispatchEvent(pinchEvent);
+    });
+    expect(pinchEvent.defaultPrevented).toBe(true);
+    expect(Number.parseFloat(zoomReadout.textContent ?? '1')).toBeGreaterThan(2.0);
+
+    // Click Zoom Out (-) reduces zoom level
+    const zoomedLevel = Number.parseFloat(zoomReadout.textContent ?? '1');
+    fireEvent.click(screen.getByTestId('timeline-zoom-out-btn'));
+    expect(Number.parseFloat(zoomReadout.textContent ?? '1')).toBeLessThan(zoomedLevel);
+
+    // Click Zoom to range zooms to the selected timeRange
+    fireEvent.click(screen.getByTestId('timeline-zoom-selection-btn'));
+    expect(Number.parseFloat(zoomReadout.textContent ?? '1')).toBeGreaterThan(2.0);
+
+    // Click 1× reset returns scale to 1.0×
+    fireEvent.click(screen.getByTestId('timeline-zoom-reset-btn'));
+    expect(zoomReadout.textContent).toBe('1.0×');
   });
 });

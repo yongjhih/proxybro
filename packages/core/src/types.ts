@@ -266,6 +266,8 @@ export interface ViewState {
   readonly clients: readonly string[];
   readonly timeRange?: readonly [number, number];
   readonly includeArchived: boolean;
+  readonly expandStreams?: boolean;
+  readonly groupConsecutive?: boolean;
   readonly selectedRecordId?: string;
 }
 

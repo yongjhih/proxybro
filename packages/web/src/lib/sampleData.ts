@@ -73,7 +73,7 @@ export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
       truncated: false
     },
     client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' },
-    timing: { startedAt: now - 25_000, waitingMs: 180, downloadingMs: 8, totalMs: 188 },
+    timing: { startedAt: now - 20_000, waitingMs: 180, downloadingMs: 8, totalMs: 188 },
     archived: false,
     mutations: [{ ruleId: 'mock-demo1', kind: 'mock', summary: 'mock 503 (+180ms)' }]
   },
@@ -93,7 +93,7 @@ export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
     frames: [
       {
         id: 'f-1',
-        timestamp: now - 14_000,
+        timestamp: now - 28_000,
         direction: 'out',
         opcode: 'text',
         data: '{"subscribe":"BTC-USD"}'
@@ -104,11 +104,18 @@ export const SAMPLE_RECORDS: readonly TrafficRecord[] = [
         direction: 'in',
         opcode: 'text',
         data: '{"symbol":"BTC-USD","price":98210.5}'
+      },
+      {
+        id: 'f-3',
+        timestamp: now - 10_000,
+        direction: 'in',
+        opcode: 'text',
+        data: '{"symbol":"BTC-USD","price":98245.0}'
       }
     ],
     streamState: 'open',
     client: { id: 'usb:adb', kind: 'usb', label: 'usb:adb' },
-    timing: { startedAt: now - 15_000, waitingMs: 32, downloadingMs: 2_800, totalMs: 2_832 },
+    timing: { startedAt: now - 30_000, waitingMs: 32, downloadingMs: 20_000, totalMs: 20_032 },
     archived: false,
     mutations: []
   }

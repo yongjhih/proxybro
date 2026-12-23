@@ -15,10 +15,12 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
   CopyIcon,
-  PencilIcon,
+  HashIcon,
+  RotateCcwIcon,
   SparklesIcon,
   TerminalIcon,
-  Wand2Icon
+  Wand2Icon,
+  WrapTextIcon
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,17 +28,18 @@ import { Input } from '@/components/ui/input';
 import type { AppMessages } from '@/i18n/messages';
 import { cn } from '@/lib/utils';
 
+type VimState = 'NORMAL' | 'INSERT';
+
 interface BodyViewerEditorProps {
   readonly title: string;
   readonly body?: BodySnapshot;
   readonly editable?: boolean;
   readonly defaultStatus?: number;
+  readonly hideInlineMockBar?: boolean;
   readonly messages: AppMessages;
+  readonly onDraftChange?: (params: { readonly body: string; readonly status: number }) => void;
   readonly onSaveDirectMock?: (params: { readonly body: string; readonly status: number }) => Promise<void>;
 }
-
-type ViewMode = 'tree' | 'pretty' | 'raw' | 'edit';
-type VimState = 'NORMAL' | 'INSERT';
 
 interface ParsedBodyInfo {
   readonly rawText: string;
@@ -143,165 +146,103 @@ function analyzeBody(body: BodySnapshot): ParsedBodyInfo {
   }
 }
 
-/**
- * Tokenizes pretty-printed JSON into syntax-highlighted spans synchronously.
- */
-function HighlightedJsonCode({ text }: { text: string }) {
-  const tokens = useMemo(() => {
-    const regex =
-      /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
-    const parts: { text: string; kind: 'plain' | 'key' | 'string' | 'number' | 'boolean' | 'null' }[] = [];
-    let last = 0;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(text)) !== null) {
-      if (match.index > last) {
-        parts.push({ text: text.slice(last, match.index), kind: 'plain' });
-      }
-      const raw = match[0]!;
-      let kind: 'key' | 'string' | 'number' | 'boolean' | 'null' = 'number';
-      if (raw.startsWith('"')) {
-        kind = raw.endsWith(':') ? 'key' : 'string';
-      } else if (raw === 'true' || raw === 'false') {
-        kind = 'boolean';
-      } else if (raw === 'null') {
-        kind = 'null';
-      }
-      parts.push({ text: raw, kind });
-      last = regex.lastIndex;
-    }
-    if (last < text.length) {
-      parts.push({ text: text.slice(last), kind: 'plain' });
-    }
-    return parts;
-  }, [text]);
-
-  return (
-    <pre
-      data-testid="body-highlighted-code"
-      className="max-h-96 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words"
-    >
-      {tokens.map((tok, i) => {
-        if (tok.kind === 'plain') return <span key={i}>{tok.text}</span>;
-        const cls =
-          tok.kind === 'key'
-            ? 'text-primary font-medium'
-            : tok.kind === 'string'
-              ? 'text-status-ok'
-              : tok.kind === 'number'
-                ? 'text-status-warn'
-                : tok.kind === 'boolean'
-                  ? 'text-mutation font-medium'
-                  : 'text-muted-foreground italic';
-        return (
-          <span key={i} className={cls}>
-            {tok.text}
-          </span>
-        );
-      })}
-    </pre>
-  );
+interface SyntaxToken {
+  readonly text: string;
+  readonly kind: 'plain' | 'key' | 'string' | 'number' | 'boolean' | 'null';
 }
 
-function JsonTreeNode({
-  name,
-  value,
-  depth,
-  collapseSignal,
-  expandAll
-}: {
-  name?: string;
-  value: unknown;
-  depth: number;
-  collapseSignal: number;
-  expandAll: boolean;
-}) {
-  const isContainer = value !== null && typeof value === 'object';
-  const [expanded, setExpanded] = useState(depth < 3);
-
-  useEffect(() => {
-    if (collapseSignal > 0) {
-      setExpanded(expandAll);
+function tokenizeJsonSyntax(text: string): readonly SyntaxToken[] {
+  const regex =
+    /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
+  const parts: SyntaxToken[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) {
+      parts.push({ text: text.slice(last, match.index), kind: 'plain' });
     }
-  }, [collapseSignal, expandAll]);
-
-  if (!isContainer) {
-    let valEl: React.ReactNode;
-    if (typeof value === 'string') {
-      valEl = <span className="break-all text-status-ok">{JSON.stringify(value)}</span>;
-    } else if (typeof value === 'number') {
-      valEl = <span className="text-status-warn tabular-nums">{String(value)}</span>;
-    } else if (typeof value === 'boolean') {
-      valEl = <span className="font-medium text-mutation">{String(value)}</span>;
-    } else {
-      valEl = <span className="italic text-muted-foreground">null</span>;
+    const raw = match[0]!;
+    let kind: SyntaxToken['kind'] = 'number';
+    if (raw.startsWith('"')) {
+      kind = raw.endsWith(':') ? 'key' : 'string';
+    } else if (raw === 'true' || raw === 'false') {
+      kind = 'boolean';
+    } else if (raw === 'null') {
+      kind = 'null';
     }
-    return (
-      <div className="flex items-start gap-1 py-0.5 leading-5">
-        {name !== undefined && <span className="shrink-0 font-medium text-primary">{name}:</span>}
-        {valEl}
-      </div>
-    );
+    parts.push({ text: raw, kind });
+    last = regex.lastIndex;
   }
+  if (last < text.length) {
+    parts.push({ text: text.slice(last), kind: 'plain' });
+  }
+  return parts;
+}
 
-  const isArr = Array.isArray(value);
-  const entries = isArr
-    ? (value as unknown[]).map((v, i) => [String(i), v] as const)
-    : Object.entries(value as Record<string, unknown>);
-  const rejsonTag = !isArr && typeof (value as Record<string, unknown>).__rejson === 'string'
-    ? String((value as Record<string, unknown>).__rejson)
-    : null;
-  const openBracket = isArr ? '[' : '{';
-  const closeBracket = isArr ? ']' : '}';
-  const summary = isArr ? `${entries.length} items` : `${entries.length} keys`;
+function renderHighlightedTokens(tokens: readonly SyntaxToken[]) {
+  return tokens.map((tok, i) => {
+    if (tok.kind === 'plain') return <span key={i}>{tok.text}</span>;
+    const cls =
+      tok.kind === 'key'
+        ? 'text-primary font-medium'
+        : tok.kind === 'string'
+          ? 'text-status-ok'
+          : tok.kind === 'number'
+            ? 'text-status-warn'
+            : tok.kind === 'boolean'
+              ? 'text-mutation font-medium'
+              : 'text-muted-foreground italic';
+    return (
+      <span key={i} className={cls}>
+        {tok.text}
+      </span>
+    );
+  });
+}
 
-  return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-1 py-0.5 leading-5">
-        <button
-          type="button"
-          data-testid={`tree-toggle-${name ?? 'root'}`}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((e) => !e)}
-          className="inline-flex size-4 shrink-0 items-center justify-center rounded-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          {expanded ? <ChevronDownIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
-        </button>
-        {name !== undefined && <span className="font-medium text-primary">{name}:</span>}
-        {rejsonTag && (
-          <Badge variant="secondary" className="h-4 px-1 text-[10px] text-mutation">
-            {rejsonTag}
-          </Badge>
-        )}
-        <span className="text-muted-foreground">{openBracket}</span>
-        {!expanded && (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="rounded-xs bg-muted px-1 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            {summary}
-          </button>
-        )}
-        {!expanded && <span className="text-muted-foreground">{closeBracket}</span>}
-      </div>
+/**
+ * Computes foldable multi-line `{ ... }` and `[ ... ]` block ranges by 0-based line index
+ * (ignoring braces/brackets inside JSON string literals).
+ */
+function computeFoldRanges(lines: readonly string[]): ReadonlyMap<number, number> {
+  const ranges = new Map<number, number>();
+  const stack: { line: number; ch: '{' | '[' }[] = [];
 
-      {expanded && (
-        <div className="ml-3 border-l border-border/70 pl-2.5">
-          {entries.map(([k, v]) => (
-            <JsonTreeNode
-              key={k}
-              name={isArr ? `[${k}]` : k}
-              value={v}
-              depth={depth + 1}
-              collapseSignal={collapseSignal}
-              expandAll={expandAll}
-            />
-          ))}
-        </div>
-      )}
-      {expanded && <div className="pl-5 text-muted-foreground">{closeBracket}</div>}
-    </div>
-  );
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const line = lines[lineIdx]!;
+    let inString = false;
+    let escaped = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i]!;
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === '{' || ch === '[') {
+        stack.push({ line: lineIdx, ch });
+      } else if (ch === '}' || ch === ']') {
+        const expected = ch === '}' ? '{' : '[';
+        for (let s = stack.length - 1; s >= 0; s -= 1) {
+          if (stack[s]!.ch === expected) {
+            const opened = stack.splice(s, 1)[0]!;
+            if (lineIdx > opened.line && !ranges.has(opened.line)) {
+              ranges.set(opened.line, lineIdx);
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+  return ranges;
 }
 
 function getLineBounds(text: string, pos: number): { start: number; end: number; line: number; col: number } {
@@ -315,26 +256,42 @@ function getLineBounds(text: string, pos: number): { start: number; end: number;
   return { start, end, line, col };
 }
 
+function initialTextForBody(body: BodySnapshot | undefined, analyzed: ParsedBodyInfo | null): string {
+  if (!body) return '';
+  // Preserve exact original UTF-8 text without silently altering formatting!
+  if (body.encoding === 'utf8') return body.content;
+  // For binary payloads (e.g. schema-less Protobuf or Base64 text), show decoded JSON representation
+  if (analyzed?.protobufObj) {
+    try {
+      return JSON.stringify(analyzed.protobufObj, null, 2);
+    } catch {
+      return body.content;
+    }
+  }
+  return analyzed?.base64Text ?? body.content;
+}
+
 export function BodyViewerEditor({
   title,
   body,
   editable = false,
   defaultStatus = 200,
+  hideInlineMockBar = false,
   messages,
+  onDraftChange,
   onSaveDirectMock
 }: BodyViewerEditorProps) {
   const analyzed = useMemo(() => (body ? analyzeBody(body) : null), [body]);
-  const hasStructured = Boolean(analyzed && (analyzed.rejsonValue !== null || analyzed.baseParsed !== null));
+  const originalText = useMemo(() => initialTextForBody(body, analyzed), [body, analyzed]);
 
-  const [mode, setMode] = useState<ViewMode>(hasStructured ? 'tree' : 'pretty');
-  const [rejsonEnabled, setRejsonEnabled] = useState(true);
-  const [collapseSignal, setCollapseSignal] = useState(0);
-  const [expandAll, setExpandAll] = useState(true);
+  const [draft, setDraft] = useState(originalText);
+  const [mockStatus, setMockStatus] = useState(String(defaultStatus));
+  const [rejsonActive, setRejsonActive] = useState(false);
+  const [foldedLines, setFoldedLines] = useState<ReadonlySet<number>>(() => new Set());
+  const [wordWrap, setWordWrap] = useState(true);
+  const [showLineNumbers, setShowLineNumbers] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  // Direct editor + Vim Mode + 1-click Mock state
-  const [draft, setDraft] = useState('');
-  const [mockStatus, setMockStatus] = useState(String(defaultStatus));
   const [draftError, setDraftError] = useState<string | null>(null);
   const [savingMock, setSavingMock] = useState(false);
   const [savedMock, setSavedMock] = useState(false);
@@ -348,37 +305,52 @@ export function BodyViewerEditor({
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const highlightBackdropRef = useRef<HTMLDivElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
 
-  const activeData = useMemo(() => {
-    if (!analyzed) return null;
-    if (rejsonEnabled && analyzed.rejsonValue !== null) return analyzed.rejsonValue;
-    return analyzed.baseParsed;
-  }, [analyzed, rejsonEnabled]);
+  // Dynamically check ReJSON decodable fields on original/live content
+  const liveAnalyzed = useMemo(() => {
+    if (!body && !draft) return null;
+    if (body && draft === originalText) return analyzed;
+    return analyzeBody({
+      encoding: 'utf8',
+      content: draft,
+      byteLength: draft.length,
+      truncated: false
+    });
+  }, [body, draft, originalText, analyzed]);
 
-  const prettyText = useMemo(() => {
-    if (!analyzed) return '';
-    if (activeData !== null) {
-      try {
-        return JSON.stringify(activeData, null, 2);
-      } catch {
-        return analyzed.rawText;
-      }
-    }
-    return analyzed.base64Text ?? analyzed.rawText;
-  }, [analyzed, activeData]);
+  const lines = useMemo(() => draft.split('\n'), [draft]);
+  const foldRanges = useMemo(() => computeFoldRanges(lines), [lines]);
+  const hasChanged = draft !== originalText;
+  const hasAnyFolded = foldedLines.size > 0;
+  const canFormat = useMemo(() => {
+    const t = draft.trim();
+    return t.startsWith('{') || t.startsWith('[');
+  }, [draft]);
 
-  // Reset editor draft & default mode when switching to a different record body
+  // Reset only when switching to a different body snapshot
+  const lastBodyRef = useRef<BodySnapshot | undefined>(body);
   useEffect(() => {
-    setMode(hasStructured ? 'tree' : 'pretty');
-    setDraft(prettyText || body?.content || '');
+    if (lastBodyRef.current === body) return;
+    lastBodyRef.current = body;
+    setDraft(originalText);
     setMockStatus(String(defaultStatus));
+    setRejsonActive(false);
+    setFoldedLines(new Set());
     setDraftError(null);
     setSavedMock(false);
     setUndoStack([]);
     setVimState('NORMAL');
     setVimPendingOp('');
     setVimCmdOpen(false);
-  }, [body, defaultStatus, hasStructured, prettyText]);
+  }, [body, originalText, defaultStatus]);
+
+  useEffect(() => {
+    if (!onDraftChange) return;
+    const statusNum = Math.max(100, Math.min(599, Number(mockStatus) || defaultStatus));
+    onDraftChange({ body: draft, status: statusNum });
+  }, [draft, mockStatus, defaultStatus, onDraftChange]);
 
   const setTextareaSelection = (pos: number) => {
     const el = textareaRef.current;
@@ -392,13 +364,14 @@ export function BodyViewerEditor({
   const pushDraft = (next: string, nextCursor?: number) => {
     setUndoStack((prev) => [...prev.slice(-24), draft]);
     setDraft(next);
+    setFoldedLines(new Set());
     setDraftError(null);
     if (nextCursor !== undefined) {
       window.setTimeout(() => setTextareaSelection(nextCursor), 0);
     }
   };
 
-  const handleBeautyFormat = () => {
+  const handleFormat = () => {
     try {
       const parsed = JSON.parse(draft) as unknown;
       const formatted = JSON.stringify(parsed, null, 2);
@@ -409,14 +382,69 @@ export function BodyViewerEditor({
     }
   };
 
+  const handleRevert = () => {
+    setRejsonActive(false);
+    pushDraft(originalText, 0);
+  };
+
+  const handleToggleRejson = () => {
+    if (rejsonActive) {
+      setRejsonActive(false);
+      pushDraft(originalText, 0);
+      return;
+    }
+    const target = liveAnalyzed?.rejsonValue ?? analyzed?.rejsonValue;
+    if (target !== null && target !== undefined) {
+      try {
+        const formatted = JSON.stringify(target, null, 2);
+        setRejsonActive(true);
+        pushDraft(formatted, 0);
+      } catch {
+        // ignore unserializable
+      }
+    }
+  };
+
+  const toggleFoldLine = (lineIdx: number) => {
+    setFoldedLines((prev) => {
+      const next = new Set(prev);
+      if (next.has(lineIdx)) next.delete(lineIdx);
+      else next.add(lineIdx);
+      return next;
+    });
+  };
+
+  const handleCollapseAll = () => {
+    let targetRanges = foldRanges;
+    // If valid single-line JSON has no line breaks yet, format first so its blocks can fold!
+    if (targetRanges.size === 0 && canFormat) {
+      try {
+        const formatted = JSON.stringify(JSON.parse(draft) as unknown, null, 2);
+        const formattedLines = formatted.split('\n');
+        targetRanges = computeFoldRanges(formattedLines);
+        setUndoStack((prev) => [...prev.slice(-24), draft]);
+        setDraft(formatted);
+      } catch {
+        return;
+      }
+    }
+    if (targetRanges.size === 0) return;
+    // Fold nested blocks (depth >= 1) if present, else fold root
+    const nestedStarts = [...targetRanges.keys()].filter((ln) => ln > 0);
+    setFoldedLines(new Set(nestedStarts.length > 0 ? nestedStarts : [...targetRanges.keys()]));
+  };
+
+  const handleExpandAll = () => {
+    setFoldedLines(new Set());
+  };
+
   const handleSaveMock = async () => {
     if (!onSaveDirectMock) return;
     setSavingMock(true);
     setDraftError(null);
     try {
-      const bodyToSave = mode === 'edit' ? draft : prettyText || body?.content || '';
       const parsedStatus = Math.max(100, Math.min(599, Number(mockStatus) || defaultStatus || 200));
-      await onSaveDirectMock({ body: bodyToSave, status: parsedStatus });
+      await onSaveDirectMock({ body: draft, status: parsedStatus });
       setSavedMock(true);
       window.setTimeout(() => setSavedMock(false), 2000);
     } catch (err) {
@@ -432,14 +460,16 @@ export function BodyViewerEditor({
     setVimCmdText('');
     if (cmd === 'w' || cmd === 'wq') {
       void handleSaveMock();
-    } else if (cmd === 'fmt' || cmd === 'beauty') {
-      handleBeautyFormat();
+    } else if (cmd === 'fmt' || cmd === 'format' || cmd === 'beauty') {
+      handleFormat();
+    } else if (cmd === 'e!' || cmd === 'revert') {
+      handleRevert();
     }
     textareaRef.current?.focus();
   };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!vimEnabled) return;
+    if (!vimEnabled || !editable) return;
     const el = e.currentTarget;
     const pos = el.selectionStart ?? 0;
 
@@ -453,130 +483,129 @@ export function BodyViewerEditor({
       return;
     }
 
-    // NORMAL mode
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Shift') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key;
+    if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta' || key === 'Tab') return;
+
     e.preventDefault();
+    const bounds = getLineBounds(draft, pos);
 
-    const { start, end } = getLineBounds(draft, pos);
-
-    // Handle two-key operators (dd, yy, gg)
-    if (vimPendingOp) {
-      const combo = `${vimPendingOp}${e.key}`;
+    if (vimPendingOp === 'd') {
       setVimPendingOp('');
-      if (combo === 'dd') {
-        const lineContent = draft.slice(start, end);
-        setVimYank(lineContent);
-        const delStart = start > 0 && end === draft.length ? start - 1 : start;
-        const delEnd = end < draft.length ? end + 1 : end;
-        const next = draft.slice(0, delStart) + draft.slice(delEnd);
-        pushDraft(next, Math.min(delStart, next.length));
-        return;
-      }
-      if (combo === 'yy') {
-        setVimYank(draft.slice(start, end));
-        return;
-      }
-      if (combo === 'gg') {
-        setTextareaSelection(0);
-        return;
+      if (key === 'd') {
+        const lineText = draft.slice(bounds.start, bounds.end);
+        setVimYank(lineText);
+        const removeStart = bounds.start > 0 && bounds.end === draft.length ? bounds.start - 1 : bounds.start;
+        const removeEnd = bounds.end < draft.length ? bounds.end + 1 : bounds.end;
+        pushDraft(draft.slice(0, removeStart) + draft.slice(removeEnd), Math.min(bounds.start, draft.length));
       }
       return;
     }
 
-    if (e.key === 'd' || e.key === 'y' || e.key === 'g') {
-      setVimPendingOp(e.key);
+    if (vimPendingOp === 'y') {
+      setVimPendingOp('');
+      if (key === 'y') {
+        setVimYank(draft.slice(bounds.start, bounds.end));
+      }
       return;
     }
 
-    switch (e.key) {
-      case 'i':
-        setVimState('INSERT');
-        return;
-      case 'a':
-        setVimState('INSERT');
-        setTextareaSelection(Math.min(end, pos + 1));
-        return;
-      case 'I':
-        setVimState('INSERT');
-        setTextareaSelection(start);
-        return;
-      case 'A':
-        setVimState('INSERT');
-        setTextareaSelection(end);
-        return;
-      case 'o': {
-        const next = `${draft.slice(0, end)}\n${draft.slice(end)}`;
-        setVimState('INSERT');
-        pushDraft(next, end + 1);
-        return;
-      }
-      case 'O': {
-        const next = `${draft.slice(0, start)}\n${draft.slice(start)}`;
-        setVimState('INSERT');
-        pushDraft(next, start);
-        return;
-      }
+    if (vimPendingOp === 'g') {
+      setVimPendingOp('');
+      if (key === 'g') setTextareaSelection(0);
+      return;
+    }
+
+    switch (key) {
       case 'h':
       case 'ArrowLeft':
-        setTextareaSelection(Math.max(start, pos - 1));
+        setTextareaSelection(Math.max(0, pos - 1));
         return;
       case 'l':
       case 'ArrowRight':
-        setTextareaSelection(Math.min(end, pos + 1));
+        setTextareaSelection(Math.min(draft.length, pos + 1));
         return;
       case 'j':
       case 'ArrowDown': {
-        if (end >= draft.length) return;
-        const nextLineStart = end + 1;
+        if (bounds.end >= draft.length) return;
+        const nextLineStart = bounds.end + 1;
         const nextBounds = getLineBounds(draft, nextLineStart);
-        const colOffset = pos - start;
+        const colOffset = pos - bounds.start;
         setTextareaSelection(Math.min(nextBounds.end, nextLineStart + colOffset));
         return;
       }
       case 'k':
       case 'ArrowUp': {
-        if (start === 0) return;
-        const prevBounds = getLineBounds(draft, start - 1);
-        const colOffset = pos - start;
+        if (bounds.start === 0) return;
+        const prevLineEnd = bounds.start - 1;
+        const prevBounds = getLineBounds(draft, prevLineEnd);
+        const colOffset = pos - bounds.start;
         setTextareaSelection(Math.min(prevBounds.end, prevBounds.start + colOffset));
         return;
       }
       case '0':
-        setTextareaSelection(start);
+        setTextareaSelection(bounds.start);
         return;
       case '$':
-        setTextareaSelection(end);
-        return;
-      case 'G':
-        setTextareaSelection(draft.length);
+        setTextareaSelection(bounds.end);
         return;
       case 'w': {
         const rest = draft.slice(pos);
-        const m = /^\S*\s+/.exec(rest);
-        setTextareaSelection(m ? pos + m[0].length : draft.length);
+        const m = /^\S*\s*/.exec(rest);
+        setTextareaSelection(Math.min(draft.length, pos + Math.max(1, m?.[0].length ?? 1)));
         return;
       }
       case 'b': {
         const before = draft.slice(0, pos);
         const m = /\S+\s*$/.exec(before);
-        setTextareaSelection(m ? pos - m[0].length : 0);
+        setTextareaSelection(Math.max(0, pos - Math.max(1, m?.[0].length ?? 1)));
         return;
       }
-      case 'x': {
-        if (pos < draft.length && draft[pos] !== '\n') {
-          const next = draft.slice(0, pos) + draft.slice(pos + 1);
-          pushDraft(next, pos);
+      case 'g':
+        setVimPendingOp('g');
+        return;
+      case 'G':
+        setTextareaSelection(draft.length);
+        return;
+      case 'i':
+        setVimState('INSERT');
+        return;
+      case 'a':
+        setVimState('INSERT');
+        setTextareaSelection(Math.min(draft.length, pos + 1));
+        return;
+      case 'I':
+        setVimState('INSERT');
+        setTextareaSelection(bounds.start);
+        return;
+      case 'A':
+        setVimState('INSERT');
+        setTextareaSelection(bounds.end);
+        return;
+      case 'o':
+        setVimState('INSERT');
+        pushDraft(`${draft.slice(0, bounds.end)}\n${draft.slice(bounds.end)}`, bounds.end + 1);
+        return;
+      case 'O':
+        setVimState('INSERT');
+        pushDraft(`${draft.slice(0, bounds.start)}\n${draft.slice(bounds.start)}`, bounds.start);
+        return;
+      case 'x':
+        if (pos < draft.length) {
+          pushDraft(draft.slice(0, pos) + draft.slice(pos + 1), pos);
         }
         return;
-      }
-      case 'p': {
+      case 'd':
+        setVimPendingOp('d');
+        return;
+      case 'y':
+        setVimPendingOp('y');
+        return;
+      case 'p':
         if (vimYank) {
-          const next = `${draft.slice(0, end)}\n${vimYank}${draft.slice(end)}`;
-          pushDraft(next, end + 1);
+          pushDraft(`${draft.slice(0, bounds.end)}\n${vimYank}${draft.slice(bounds.end)}`, bounds.end + 1);
         }
         return;
-      }
       case 'u': {
         if (undoStack.length > 0) {
           const prev = undoStack[undoStack.length - 1]!;
@@ -595,6 +624,24 @@ export function BodyViewerEditor({
     }
   };
 
+  // Compute visible line descriptors when 1 or more blocks are folded
+  const foldedDisplayLines = useMemo(() => {
+    if (!hasAnyFolded) return null;
+    const out: { readonly lineIdx: number; readonly text: string; readonly foldedEnd?: number }[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      const end = foldRanges.get(i);
+      if (end !== undefined && foldedLines.has(i)) {
+        out.push({ lineIdx: i, text: lines[i]!, foldedEnd: end });
+        i = end + 1;
+      } else {
+        out.push({ lineIdx: i, text: lines[i]! });
+        i += 1;
+      }
+    }
+    return out;
+  }, [hasAnyFolded, lines, foldRanges, foldedLines]);
+
   if (!body && !editable) {
     return (
       <div className="flex flex-col gap-1">
@@ -606,7 +653,7 @@ export function BodyViewerEditor({
 
   return (
     <div className="flex flex-col gap-2" data-testid={`body-viewer-${editable ? 'response' : 'request'}`}>
-      {/* Header Row: Title + Size + Decoded Badges */}
+      {/* Header Row: Title + Size + Decoded Badges + Direct Action Toolbar (Zero redundant mode buttons!) */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <h3 className="text-xs font-semibold text-foreground">{title}</h3>
@@ -615,84 +662,61 @@ export function BodyViewerEditor({
               {messages.bodyDecodedProtobuf}
             </Badge>
           )}
-          {analyzed && analyzed.rejsonCount > 0 && (
+          {((analyzed && analyzed.rejsonCount > 0) || (liveAnalyzed && liveAnalyzed.rejsonCount > 0)) && (
             <button
               type="button"
               data-testid="rejson-toggle-btn"
-              onClick={() => setRejsonEnabled((v) => !v)}
+              onClick={handleToggleRejson}
               className={cn(
                 'inline-flex h-5 items-center gap-1 rounded-full border px-2 text-[10px] font-medium transition-colors',
-                rejsonEnabled
+                rejsonActive
                   ? 'border-mutation/60 bg-mutation/15 text-mutation'
-                  : 'border-border bg-muted text-muted-foreground'
+                  : 'border-border bg-muted text-muted-foreground hover:text-foreground'
               )}
             >
               <Wand2Icon className="size-2.5" />
-              {messages.bodyRejsonLabel} (+{analyzed.rejsonCount})
+              {messages.bodyRejsonLabel} (+{analyzed?.rejsonCount || liveAnalyzed?.rejsonCount})
             </button>
           )}
-        </div>
-        {body && (
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-            {body.byteLength.toLocaleString()} B{body.truncated ? ' (truncated)' : ''}
-          </span>
-        )}
-      </div>
-
-      {/* Mode & Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap items-center gap-1">
-          {hasStructured && (
-            <Button
-              size="xs"
-              variant={mode === 'tree' ? 'default' : 'outline'}
-              onClick={() => setMode('tree')}
-            >
-              {messages.bodyModeTree}
-            </Button>
-          )}
-          <Button
-            size="xs"
-            variant={mode === 'pretty' ? 'default' : 'outline'}
-            onClick={() => setMode('pretty')}
-          >
-            {messages.bodyModePretty}
-          </Button>
-          <Button
-            size="xs"
-            variant={mode === 'raw' ? 'default' : 'outline'}
-            onClick={() => setMode('raw')}
-          >
-            {messages.bodyModeRaw}
-          </Button>
-          {editable && (
-            <Button
-              size="xs"
-              variant={mode === 'edit' ? 'default' : 'outline'}
-              data-testid="body-edit-mode-btn"
-              onClick={() => {
-                if (mode !== 'edit' && !draft) setDraft(prettyText || body?.content || '');
-                setMode('edit');
-              }}
-            >
-              <PencilIcon data-icon="inline-start" />
-              {messages.bodyModeEdit}
-            </Button>
+          {body && (
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              {body.byteLength.toLocaleString()} B{body.truncated ? ' (truncated)' : ''}
+            </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
-          {mode === 'tree' && hasStructured && (
+          <Button
+            size="xs"
+            variant="outline"
+            data-testid="body-format-btn"
+            onClick={handleFormat}
+          >
+            <Wand2Icon data-icon="inline-start" />
+            {messages.bodyFormat}
+          </Button>
+
+          {hasChanged && (
+            <Button
+              size="xs"
+              variant="outline"
+              data-testid="body-revert-btn"
+              onClick={handleRevert}
+            >
+              <RotateCcwIcon data-icon="inline-start" />
+              {messages.bodyRevert}
+            </Button>
+          )}
+
+          {(foldRanges.size > 0 || canFormat) && (
             <>
               <Button
                 size="icon-xs"
                 variant="ghost"
                 title={messages.bodyExpandAll}
                 aria-label={messages.bodyExpandAll}
-                onClick={() => {
-                  setExpandAll(true);
-                  setCollapseSignal((n) => n + 1);
-                }}
+                data-testid="body-expand-all-btn"
+                onClick={handleExpandAll}
               >
                 <ChevronsUpDownIcon />
               </Button>
@@ -701,46 +725,58 @@ export function BodyViewerEditor({
                 variant="ghost"
                 title={messages.bodyCollapseAll}
                 aria-label={messages.bodyCollapseAll}
-                onClick={() => {
-                  setExpandAll(false);
-                  setCollapseSignal((n) => n + 1);
-                }}
+                data-testid="body-collapse-all-btn"
+                onClick={handleCollapseAll}
               >
                 <ChevronsDownUpIcon />
               </Button>
             </>
           )}
 
-          {mode === 'edit' && (
-            <>
-              <Button
-                size="xs"
-                variant="outline"
-                data-testid="body-beauty-btn"
-                onClick={handleBeautyFormat}
-              >
-                <Wand2Icon data-icon="inline-start" />
-                {messages.bodyBeauty}
-              </Button>
-              <Button
-                size="xs"
-                variant={vimEnabled ? 'default' : 'outline'}
-                data-testid="body-vim-toggle-btn"
-                onClick={() => {
-                  setVimEnabled((v) => {
-                    const next = !v;
-                    setVimState('NORMAL');
-                    setVimPendingOp('');
-                    setVimCmdOpen(false);
-                    return next;
-                  });
-                  textareaRef.current?.focus();
-                }}
-              >
-                <TerminalIcon data-icon="inline-start" />
-                {messages.bodyVimMode}
-              </Button>
-            </>
+          <Button
+            size="xs"
+            variant={wordWrap ? 'secondary' : 'ghost'}
+            aria-pressed={wordWrap}
+            data-testid="body-wrap-toggle-btn"
+            title={messages.bodyWrap}
+            onClick={() => setWordWrap((w) => !w)}
+          >
+            <WrapTextIcon data-icon="inline-start" />
+            {messages.bodyWrap}
+          </Button>
+
+          <Button
+            size="xs"
+            variant={showLineNumbers ? 'secondary' : 'ghost'}
+            aria-pressed={showLineNumbers}
+            data-testid="body-line-numbers-toggle-btn"
+            title={messages.bodyLineNumbers}
+            onClick={() => setShowLineNumbers((n) => !n)}
+          >
+            <HashIcon data-icon="inline-start" />
+            {messages.bodyLineNumbers}
+          </Button>
+
+          {editable && (
+            <Button
+              size="xs"
+              variant={vimEnabled ? 'default' : 'outline'}
+              data-testid="body-vim-toggle-btn"
+              onClick={() => {
+                setFoldedLines(new Set());
+                setVimEnabled((v) => {
+                  const next = !v;
+                  setVimState('NORMAL');
+                  setVimPendingOp('');
+                  setVimCmdOpen(false);
+                  return next;
+                });
+                textareaRef.current?.focus();
+              }}
+            >
+              <TerminalIcon data-icon="inline-start" />
+              {messages.bodyVimMode}
+            </Button>
           )}
 
           <Button
@@ -748,7 +784,7 @@ export function BodyViewerEditor({
             variant="ghost"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(mode === 'edit' ? draft : prettyText || body?.content || '');
+                await navigator.clipboard.writeText(draft);
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1500);
               } catch {
@@ -762,8 +798,8 @@ export function BodyViewerEditor({
         </div>
       </div>
 
-      {/* Inline 1-Click Direct Save to Mock Bar (when editing Response Body) */}
-      {editable && mode === 'edit' && onSaveDirectMock && (
+      {/* Inline 1-Click Direct Save to Mock Bar (always available when editing Response Body) */}
+      {editable && onSaveDirectMock && !hideInlineMockBar && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
           <label className="flex items-center gap-1.5">
             <span className="text-muted-foreground">{messages.fieldStatus}</span>
@@ -794,106 +830,303 @@ export function BodyViewerEditor({
         </p>
       )}
 
-      {/* Body Content Area */}
-      {mode === 'tree' && activeData !== null ? (
-        <div
-          data-testid="body-json-tree"
-          className="max-h-96 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs"
-        >
-          <JsonTreeNode
-            value={activeData}
-            depth={0}
-            collapseSignal={collapseSignal}
-            expandAll={expandAll}
-          />
-        </div>
-      ) : mode === 'pretty' ? (
-        body || prettyText ? (
-          <HighlightedJsonCode text={prettyText || body?.content || ''} />
-        ) : (
-          <p className="text-xs text-muted-foreground">{messages.noBody}</p>
-        )
-      ) : mode === 'raw' ? (
-        <pre
-          data-testid="body-raw-pre"
-          className="max-h-96 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs whitespace-pre-wrap break-words text-foreground"
-        >
-          {body?.content || messages.noBody}
-        </pre>
-      ) : (
-        <div className="flex flex-col overflow-hidden rounded-md border bg-background">
-          <textarea
-            ref={textareaRef}
-            data-testid="body-editor-textarea"
-            aria-label={title}
-            value={draft}
-            onChange={(e) => {
-              if (!vimEnabled || vimState === 'INSERT') {
-                setDraft(e.target.value);
-                setDraftError(null);
-              }
-            }}
-            onClick={(e) => {
-              const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-              setCursorInfo({ line: info.line, col: info.col });
-            }}
-            onKeyUp={(e) => {
-              const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
-              setCursorInfo({ line: info.line, col: info.col });
-            }}
-            onKeyDown={handleEditorKeyDown}
-            spellCheck={false}
-            rows={12}
-            className="w-full resize-y bg-background p-2.5 font-mono text-xs leading-5 text-foreground outline-none"
-          />
+      {/* Unified Always-Highlighted, Always-Editable, Gutter-Foldable Code Editor */}
+      <div className="flex flex-col overflow-hidden rounded-md border bg-background">
+        {foldedDisplayLines ? (
+          <div
+            data-testid="body-folded-code"
+            className="max-h-96 overflow-auto py-1 font-mono text-xs leading-5"
+          >
+            {foldedDisplayLines.map((item) => {
+              const hasFold = foldRanges.has(item.lineIdx);
+              const isFolded = item.foldedEnd !== undefined;
+              const hiddenCount = isFolded ? item.foldedEnd - item.lineIdx : 0;
+              const closeLine = isFolded ? (lines[item.foldedEnd]?.trim() ?? '') : '';
 
-          {vimEnabled && (
-            <div
-              data-testid="vim-status-bar"
-              className="flex items-center justify-between gap-2 border-t bg-muted/70 px-2.5 py-1 font-mono text-[11px]"
-            >
-              {vimCmdOpen ? (
-                <form
-                  className="flex flex-1 items-center gap-1"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleVimCommandSubmit();
-                  }}
+              return (
+                <div
+                  key={item.lineIdx}
+                  className="flex items-start px-1.5 hover:bg-muted/30"
                 >
-                  <span className="font-bold text-primary">:</span>
-                  <input
-                    autoFocus
-                    data-testid="vim-command-input"
-                    value={vimCmdText}
-                    onChange={(e) => setVimCmdText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        setVimCmdOpen(false);
-                        textareaRef.current?.focus();
+                  {(showLineNumbers || foldRanges.size > 0) && (
+                    <span
+                      className={cn(
+                        'flex shrink-0 items-center justify-end gap-0.5 pr-1.5 text-[10px] text-muted-foreground/70 select-none tabular-nums',
+                        showLineNumbers ? 'w-10' : 'w-5'
+                      )}
+                    >
+                      {showLineNumbers && <span data-testid="editor-line-number">{item.lineIdx + 1}</span>}
+                      {hasFold ? (
+                        <button
+                          type="button"
+                          data-testid={`fold-toggle-line-${item.lineIdx}`}
+                          aria-expanded={!isFolded}
+                          onClick={() => toggleFoldLine(item.lineIdx)}
+                          className="inline-flex size-4 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                        >
+                          {isFolded ? <ChevronRightIcon className="size-3" /> : <ChevronDownIcon className="size-3" />}
+                        </button>
+                      ) : (
+                        <span className="inline-block w-4" />
+                      )}
+                    </span>
+                  )}
+                  <div
+                    className={cn(
+                      'min-w-0 flex-1 cursor-text',
+                      wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+                    )}
+                    onClick={() => {
+                      if (editable && !isFolded) {
+                        setFoldedLines(new Set());
+                        window.setTimeout(() => textareaRef.current?.focus(), 0);
                       }
                     }}
-                    placeholder="w | fmt"
-                    className="flex-1 bg-transparent outline-none"
-                  />
-                </form>
-              ) : (
-                <span
-                  data-testid="vim-mode-badge"
-                  className={cn(
-                    'font-semibold',
-                    vimState === 'INSERT' ? 'text-status-ok' : 'text-primary'
-                  )}
-                >
-                  -- {vimState} --{vimPendingOp ? ` (${vimPendingOp})` : ''}
-                </span>
-              )}
-              <span className="text-muted-foreground tabular-nums">
-                Ln {cursorInfo.line}, Col {cursorInfo.col}
-              </span>
+                  >
+                    {renderHighlightedTokens(tokenizeJsonSyntax(item.text))}
+                    {isFolded && (
+                      <button
+                        type="button"
+                        data-testid={`fold-pill-line-${item.lineIdx}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFoldLine(item.lineIdx);
+                        }}
+                        className="mx-1 inline-flex items-center rounded bg-muted px-1.5 py-0 text-[10px] text-muted-foreground hover:bg-primary/15 hover:text-primary"
+                      >
+                        … {hiddenCount} lines {closeLine}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : wordWrap ? (
+          /* Word-Wrap Mode: Per-line gutter + wrapped text share exact same row height as textarea overlay */
+          <div className="relative h-72 w-full overflow-hidden">
+            <div
+              ref={highlightBackdropRef}
+              data-testid="body-highlighted-code"
+              className="absolute inset-0 overflow-hidden font-mono text-xs leading-5 text-foreground"
+            >
+              <div className="py-2.5">
+                {draft ? (
+                  lines.map((line, idx) => {
+                    const foldable = foldRanges.has(idx);
+                    const showGutter = showLineNumbers || foldRanges.size > 0;
+                    return (
+                      <div key={idx} className="flex min-h-5 items-start">
+                        {showGutter && (
+                          <span
+                            className={cn(
+                              'relative z-20 flex shrink-0 items-center justify-end gap-0.5 border-r bg-muted/25 pr-1 text-[10px] leading-5 text-muted-foreground/70 select-none tabular-nums',
+                              showLineNumbers ? 'w-11' : 'w-5'
+                            )}
+                          >
+                            {showLineNumbers && <span data-testid="editor-line-number">{idx + 1}</span>}
+                            {foldable ? (
+                              <button
+                                type="button"
+                                data-testid={`fold-toggle-line-${idx}`}
+                                aria-expanded={true}
+                                onClick={() => toggleFoldLine(idx)}
+                                className="inline-flex size-3.5 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                              >
+                                <ChevronDownIcon className="size-3" />
+                              </button>
+                            ) : (
+                              <span className="inline-block w-3.5" />
+                            )}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1 px-2.5 whitespace-pre-wrap break-words">
+                          {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="px-2.5 text-muted-foreground">{messages.noBody}</div>
+                )}
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {editable && (
+              <textarea
+                ref={textareaRef}
+                data-testid="body-editor-textarea"
+                aria-label={title}
+                value={draft}
+                style={{
+                  left: showLineNumbers ? '44px' : foldRanges.size > 0 ? '20px' : '0px'
+                }}
+                onScroll={(e) => {
+                  if (highlightBackdropRef.current) {
+                    highlightBackdropRef.current.scrollTop = e.currentTarget.scrollTop;
+                  }
+                }}
+                onChange={(e) => {
+                  if (!vimEnabled || vimState === 'INSERT') {
+                    setDraft(e.target.value);
+                    setDraftError(null);
+                  }
+                }}
+                onClick={(e) => {
+                  const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+                  setCursorInfo({ line: info.line, col: info.col });
+                }}
+                onKeyUp={(e) => {
+                  const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+                  setCursorInfo({ line: info.line, col: info.col });
+                }}
+                onKeyDown={handleEditorKeyDown}
+                spellCheck={false}
+                wrap="soft"
+                className="absolute top-0 right-0 bottom-0 z-10 resize-none overflow-y-auto overflow-x-hidden bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-transparent caret-foreground outline-none selection:bg-primary/25"
+              />
+            )}
+          </div>
+        ) : (
+          /* No-Wrap Mode: Pinned line-number gutter + horizontal scrolling highlighted code */
+          <div className="relative flex h-72 w-full overflow-hidden">
+            {(showLineNumbers || foldRanges.size > 0) && (
+              <div
+                ref={gutterRef}
+                className={cn(
+                  'shrink-0 overflow-hidden border-r bg-muted/25 py-2.5 pr-1 text-right font-mono text-[10px] leading-5 text-muted-foreground/70 select-none tabular-nums',
+                  showLineNumbers ? 'w-11' : 'w-5'
+                )}
+              >
+                {lines.map((_, idx) => {
+                  const foldable = foldRanges.has(idx);
+                  return (
+                    <div key={idx} className="flex h-5 items-center justify-end gap-0.5">
+                      {showLineNumbers && <span data-testid="editor-line-number">{idx + 1}</span>}
+                      {foldable ? (
+                        <button
+                          type="button"
+                          data-testid={`fold-toggle-line-${idx}`}
+                          aria-expanded={true}
+                          onClick={() => toggleFoldLine(idx)}
+                          className="inline-flex size-3.5 items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+                        >
+                          <ChevronDownIcon className="size-3" />
+                        </button>
+                      ) : (
+                        <span className="inline-block w-3.5" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="relative min-w-0 flex-1 overflow-hidden">
+              <div
+                ref={highlightBackdropRef}
+                aria-hidden="true"
+                data-testid="body-highlighted-code"
+                className="pointer-events-none absolute inset-0 overflow-hidden p-2.5 font-mono text-xs leading-5 whitespace-pre text-foreground"
+              >
+                {draft ? (
+                  lines.map((line, idx) => (
+                    <div key={idx} className="min-h-5">
+                      {line ? renderHighlightedTokens(tokenizeJsonSyntax(line)) : '\u00A0'}
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">{messages.noBody}</span>
+                )}
+              </div>
+
+              {editable && (
+                <textarea
+                  ref={textareaRef}
+                  data-testid="body-editor-textarea"
+                  aria-label={title}
+                  value={draft}
+                  onScroll={(e) => {
+                    const top = e.currentTarget.scrollTop;
+                    const left = e.currentTarget.scrollLeft;
+                    if (highlightBackdropRef.current) {
+                      highlightBackdropRef.current.scrollTop = top;
+                      highlightBackdropRef.current.scrollLeft = left;
+                    }
+                    if (gutterRef.current) {
+                      gutterRef.current.scrollTop = top;
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (!vimEnabled || vimState === 'INSERT') {
+                      setDraft(e.target.value);
+                      setDraftError(null);
+                    }
+                  }}
+                  onClick={(e) => {
+                    const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+                    setCursorInfo({ line: info.line, col: info.col });
+                  }}
+                  onKeyUp={(e) => {
+                    const info = getLineBounds(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+                    setCursorInfo({ line: info.line, col: info.col });
+                  }}
+                  onKeyDown={handleEditorKeyDown}
+                  spellCheck={false}
+                  wrap="off"
+                  className="relative z-10 size-full resize-none overflow-auto bg-transparent p-2.5 font-mono text-xs leading-5 whitespace-pre text-transparent caret-foreground outline-none selection:bg-primary/25"
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {editable && vimEnabled && (
+          <div
+            data-testid="vim-status-bar"
+            className="flex items-center justify-between gap-2 border-t bg-muted/70 px-2.5 py-1 font-mono text-[11px]"
+          >
+            {vimCmdOpen ? (
+              <form
+                className="flex flex-1 items-center gap-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleVimCommandSubmit();
+                }}
+              >
+                <span className="font-bold text-primary">:</span>
+                <input
+                  autoFocus
+                  data-testid="vim-command-input"
+                  value={vimCmdText}
+                  onChange={(e) => setVimCmdText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setVimCmdOpen(false);
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                  placeholder="w | fmt | revert"
+                  className="flex-1 bg-transparent outline-none"
+                />
+              </form>
+            ) : (
+              <span
+                data-testid="vim-mode-badge"
+                className={cn(
+                  'font-semibold',
+                  vimState === 'INSERT' ? 'text-status-ok' : 'text-primary'
+                )}
+              >
+                -- {vimState} --{vimPendingOp ? ` (${vimPendingOp})` : ''}
+              </span>
+            )}
+            <span className="text-muted-foreground tabular-nums">
+              Ln {cursorInfo.line}, Col {cursorInfo.col}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

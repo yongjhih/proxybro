@@ -138,7 +138,7 @@ describe('@proxybro/cli end-to-end commands', () => {
       // Built-in traffic simulator via CLI -> bulk archive list -> delete archived
       const simCli = await capture(['sim', '--rounds', '1']);
       expect(simCli.code).toBe(0);
-      expect(JSON.parse(simCli.stdout).sent).toBe(8);
+      expect(JSON.parse(simCli.stdout).sent).toBe(11);
 
       const archAll = await capture(['archive', '--json']);
       expect(archAll.code).toBe(0);

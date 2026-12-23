@@ -13,7 +13,8 @@ import {
   ExternalLinkIcon,
   SendHorizontalIcon,
   SparklesIcon,
-  WrenchIcon
+  WrenchIcon,
+  XIcon
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
@@ -80,6 +81,7 @@ interface AiChatPaneProps {
   readonly messages: AppMessages;
   readonly onFocusView: (view: Partial<ViewState>) => void;
   readonly onCreateQuickMock: (record: TrafficRecord, status: number) => Promise<void>;
+  readonly onClose?: () => void;
 }
 
 const MCP_PAGE_URL = 'https://yongjhih.github.io/proxybro/mcp.html';
@@ -181,7 +183,8 @@ export function AiChatPane({
   connected,
   messages,
   onFocusView,
-  onCreateQuickMock
+  onCreateQuickMock,
+  onClose
 }: AiChatPaneProps) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -471,6 +474,17 @@ export function AiChatPane({
             {messages.chatScopeList}: {records.length}
           </Badge>
           <span className="font-mono text-[11px] text-muted-foreground">/mcp</span>
+          {onClose && (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={messages.cancel}
+              data-testid="global-ai-chat-close-btn"
+              onClick={onClose}
+            >
+              <XIcon className="size-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 

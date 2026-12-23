@@ -72,30 +72,87 @@ afterEach(() => {
 describe('@proxybro/web full UX interactions', () => {
   const getTrafficRows = () => within(screen.getByRole('listbox')).getAllByRole('option');
 
+  it('expands stream items interleaved by time, groups consecutive identical items, and lets user toggle [stream] and [group]', async () => {
+    render(<App />);
+
+    // Both [stream] and [group] chips are selected by default
+    const streamChip = screen.getByTestId('toggle-stream-items-chip');
+    const groupChip = screen.getByTestId('toggle-group-items-chip');
+    expect(streamChip.getAttribute('aria-pressed')).toBe('true');
+    expect(groupChip.getAttribute('aria-pressed')).toBe('true');
+
+    // 3 records + 3 WS frames (f-3 & f-2 share same BTC-USD response key -> grouped x2!)
+    // Default rows = 5: group(#3.3 x2), #2, #3.1, #3, #1
+    expect(getTrafficRows()).toHaveLength(5);
+    expect(screen.getByTestId('group-count-badge').textContent).toBe('×2');
+    expect(screen.getAllByTestId('traffic-row-seq').map((el) => el.textContent)).toEqual([
+      '#3.3',
+      '#2',
+      '#3.1',
+      '#3',
+      '#1'
+    ]);
+
+    // Clicking the group toggle chevron expands the x2 BTC-USD group inline (5 + 2 = 7 rows)
+    fireEvent.click(screen.getByTestId('group-toggle-btn'));
+    expect(getTrafficRows()).toHaveLength(7);
+
+    // Clicking an expanded stream frame row (#3.3) inspects that frame in unified highlighted BodyViewerEditor
+    fireEvent.click(getTrafficRows()[1]!);
+    const frameCard = screen.getByTestId('inspector-selected-frame');
+    expect(frameCard.textContent).toContain('#3.3');
+    expect(frameCard.textContent).toContain('BTC-USD');
+    expect(within(frameCard).getByTestId('body-highlighted-code')).toBeTruthy();
+
+    // Unselecting [group] flattens all 6 entries (3 records + 3 stream frames)
+    fireEvent.click(groupChip);
+    expect(groupChip.getAttribute('aria-pressed')).toBe('false');
+    expect(getTrafficRows()).toHaveLength(6);
+
+    // Clicking [stream] unselects it -> collapses expanded stream items back to 3 records
+    fireEvent.click(streamChip);
+    expect(streamChip.getAttribute('aria-pressed')).toBe('false');
+    expect(getTrafficRows()).toHaveLength(3);
+    expect(screen.getAllByTestId('traffic-row-seq').map((el) => el.textContent)).toEqual([
+      '#2',
+      '#3',
+      '#1'
+    ]);
+
+    // Re-selecting [stream] and [group] restores the 5 grouped interleaved rows
+    fireEvent.click(streamChip);
+    fireEvent.click(groupChip);
+    expect(streamChip.getAttribute('aria-pressed')).toBe('true');
+    expect(groupChip.getAttribute('aria-pressed')).toBe('true');
+    expect(getTrafficRows()).toHaveLength(7); // group remained expanded
+    fireEvent.click(screen.getByTestId('group-toggle-btn'));
+    expect(getTrafficRows()).toHaveLength(5);
+  });
+
   it('supports search query, status/method/kind chips, sidebar client/host scoping, archive toggle, and clear filters', async () => {
     render(<App />);
 
-    // Sample preview records load initially (3 records)
-    expect(getTrafficRows()).toHaveLength(3);
+    // Sample preview records load initially (5 grouped interleaved rows)
+    expect(getTrafficRows()).toHaveLength(5);
 
     // Search filter narrows to checkout
     const filterInput = screen.getByPlaceholderText(/Filter:/i);
     fireEvent.change(filterInput, { target: { value: 'checkout' } });
     expect(getTrafficRows()).toHaveLength(1);
 
-    // Clear filters restores all 3
+    // Clear filters restores all 5 rows
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(getTrafficRows()).toHaveLength(3);
+    expect(getTrafficRows()).toHaveLength(5);
 
     // Filter by status chip 5xx
     fireEvent.click(screen.getByRole('button', { name: '5xx' }));
     expect(getTrafficRows()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '5xx' }));
-    expect(getTrafficRows()).toHaveLength(3);
+    expect(getTrafficRows()).toHaveLength(5);
 
-    // Filter by kind chip ws
+    // Filter by kind chip ws -> shows WS handshake + OUT frame + grouped IN x2 = 3 rows
     fireEvent.click(screen.getByRole('button', { name: 'ws' }));
-    expect(getTrafficRows()).toHaveLength(1);
+    expect(getTrafficRows()).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'ws' }));
 
     // Filter by sidebar client
@@ -129,11 +186,11 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.pointerUp(track, { clientX: 150, pointerId: 1 });
 
     expect(screen.getByTestId('timeline-selection-window')).toBeTruthy();
-    expect(getTrafficRows().length).toBeLessThan(3);
+    expect(getTrafficRows().length).toBeLessThan(5);
 
-    // Reset range restores all 3 records
+    // Reset range restores all 5 interleaved rows
     fireEvent.click(screen.getByTestId('timeline-reset-btn'));
-    expect(getTrafficRows()).toHaveLength(3);
+    expect(getTrafficRows()).toHaveLength(5);
   });
 
   it('supports toolbar Slow Network / Throttling selector and custom profile in Settings drawer', async () => {
@@ -163,12 +220,13 @@ describe('@proxybro/web full UX interactions', () => {
   it('inspects records, toggles masked secrets, opens 1-click Mock drawer, archives, deletes, and uses AI Chat', async () => {
     render(<App />);
 
-    // Select first record (#1 GET /v2/feed with masked Authorization secret)
-    const seqBadges = screen.getAllByTestId('traffic-row-seq');
-    expect(seqBadges.map((el) => el.textContent)).toEqual(['#1', '#2', '#3']);
-
+    // Select record #1 (GET /v2/feed with masked Authorization secret) — verify separate Path & Host columns
     const rows = getTrafficRows();
-    fireEvent.click(rows[0]!);
+    const record1Row = rows.find((el) => el.getAttribute('data-record-id') === 'sample-1' && el.getAttribute('data-entry-type') === 'record');
+    expect(record1Row).toBeTruthy();
+    expect(within(record1Row!).getByTestId('traffic-row-path').textContent).toBe('/v2/feed?cursor=0');
+    expect(within(record1Row!).getByTestId('traffic-row-host').textContent).toBe('api.example.test');
+    fireEvent.click(record1Row!);
     expect(screen.getByTestId('inspector-record-seq').textContent).toBe('#1');
 
     // Headers tab: secret is masked until clicked
@@ -178,13 +236,32 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(revealBtn);
     expect(screen.getByText(/Bearer sample-synthetic-token-001/i)).toBeTruthy();
 
-    // 1-click Mock Response opens RuleDrawer prefilled
-    fireEvent.click(screen.getByRole('button', { name: 'Mock Response' }));
-    expect(screen.getByText('Traffic Rules & Security Settings')).toBeTruthy();
+    // 1-click Mock Response adds mock item DIRECTLY without popping a modal!
+    const mocksBefore = screen.getAllByTestId('sidebar-mock-item').length;
+    fireEvent.click(screen.getByTestId('inspector-direct-mock-btn'));
+    await waitFor(() => {
+      expect(screen.getAllByTestId('sidebar-mock-item')).toHaveLength(mocksBefore + 1);
+    });
+    expect(screen.queryByTestId('pure-mock-dialog')).toBeNull();
+    expect(screen.queryByText('Rules & Security Settings')).toBeNull();
+
+    // Clicking Edit Mock (or clicking a sidebar mock item) opens the PURE Mock Dialog (NO Settings tabs!) with BodyViewerEditor
+    fireEvent.click(screen.getByTestId('inspector-edit-created-mock-btn'));
+    const pureMockDialog = screen.getByTestId('pure-mock-dialog');
+    expect(pureMockDialog).toBeTruthy();
+    expect(within(pureMockDialog).queryByRole('tab', { name: 'Security & Passkey' })).toBeNull();
+    expect(within(pureMockDialog).queryByRole('tab', { name: 'Connection' })).toBeNull();
+    const mockBodyEditor = within(pureMockDialog).getByTestId('mock-dialog-body-editor');
+    expect(within(mockBodyEditor).getByTestId('body-format-btn')).toBeTruthy();
+    expect(within(mockBodyEditor).getByTestId('body-vim-toggle-btn')).toBeTruthy();
+    expect(within(mockBodyEditor).getByTestId('body-highlighted-code')).toBeTruthy();
+    expect(within(mockBodyEditor).getByTestId('body-editor-textarea')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    // Switch right pane to AI Chat (scoped to whole traffic list, with optional @#N mention chip)
-    fireEvent.click(screen.getAllByRole('button', { name: 'AI Chat' })[0]!);
+    // Open Global AI Chat from the global top toolbar (NOT on Item Details!)
+    expect(screen.queryByTestId('global-ai-chat-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('global-ai-chat-btn'));
+    expect(screen.getByTestId('global-ai-chat-panel')).toBeTruthy();
     expect(screen.getByTestId('chat-list-scope-badge').textContent).toContain('3');
 
     // Run whole-list Summary & Failures recipe
@@ -206,27 +283,72 @@ describe('@proxybro/web full UX interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText(/Add to local ai-proxy/i)).toBeTruthy();
 
+    // Close Global AI Chat via its header close button
+    fireEvent.click(screen.getByTestId('global-ai-chat-close-btn'));
+    expect(screen.queryByTestId('global-ai-chat-panel')).toBeNull();
+
     // Active (unarchived) record in Inspector should NOT show Archive or Delete buttons
-    fireEvent.click(screen.getAllByRole('button', { name: 'Inspect' })[0]!);
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 
-    // Clear Failures filter from AI Chat so all 3 active records are in the list
+    // Clear Failures filter from AI Chat so all active records are in the list
     const clearBtn = screen.queryByRole('button', { name: 'Clear filters' });
     if (clearBtn) fireEvent.click(clearBtn);
 
-    // 1-click bulk Archive List clears active traffic list cleanly
+    // Before archiving: Archive button is shown for all 3 records, Unarchive & Delete Archived are NOT shown
+    expect(screen.getByTestId('archive-list-btn').textContent).toContain('Archive (3)');
+    expect(screen.queryByTestId('unarchive-all-btn')).toBeNull();
+    expect(screen.queryByTestId('delete-archived-btn')).toBeNull();
+
+    // Selecting 1 row via checkbox switches Archive button to "Archive Selected (1)" and archives ONLY that record!
+    const allCheckboxes = screen.getAllByTestId('row-select-checkbox');
+    const lastCheckbox = allCheckboxes[allCheckboxes.length - 1]!; // #1 GET /v2/feed
+    fireEvent.click(lastCheckbox);
+    expect(screen.getByTestId('archive-list-btn').textContent).toContain('Archive Selected (1)');
+    fireEvent.click(screen.getByTestId('archive-list-btn'));
+
+    // Only #1 was archived; the remaining 2 records (4 display rows) stay active!
+    expect(getTrafficRows()).toHaveLength(4);
+    expect(screen.getByTestId('unarchive-all-btn').textContent).toContain('Unarchive (1)');
+
+    // Restore #1 via Unarchive, then verify filtering narrows Archive strictly to the filtered list!
+    fireEvent.click(screen.getByTestId('unarchive-all-btn'));
+    expect(getTrafficRows()).toHaveLength(5);
+
+    const filterBox = screen.getByPlaceholderText(/Filter:/i);
+    fireEvent.change(filterBox, { target: { value: 'checkout' } });
+    expect(getTrafficRows()).toHaveLength(1);
+    expect(screen.getByTestId('archive-list-btn').textContent).toContain('Archive (1)');
     fireEvent.click(screen.getByTestId('archive-list-btn'));
     expect(screen.queryByRole('listbox')).toBeNull();
 
-    // Toggle Archived switch ON -> shows archived records + Delete Archived button
-    fireEvent.click(screen.getByRole('switch'));
-    expect(getTrafficRows()).toHaveLength(3);
+    // Clearing filter reveals the other 2 non-matching records were NOT archived!
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(getTrafficRows()).toHaveLength(4);
+    expect(screen.getByTestId('unarchive-all-btn').textContent).toContain('Unarchive (1)');
+
+    // Restore all, then 1-click Archive (with no filter or row selection) clears ALL active records
+    fireEvent.click(screen.getByTestId('unarchive-all-btn'));
+    expect(getTrafficRows()).toHaveLength(5);
+
+    // 1-click Archive (with no range selected) clears active list, timeline waterfall, AND selected archived item
+    fireEvent.click(screen.getByTestId('archive-list-btn'));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryAllByTestId('waterfall-bar')).toHaveLength(0);
+    expect(screen.getByTestId('unarchive-all-btn')).toBeTruthy();
     expect(screen.getByTestId('delete-archived-btn')).toBeTruthy();
 
-    // Clicking Delete Archived purges archived items to free space
+    // Clicking Unarchive restores all records immediately!
+    fireEvent.click(screen.getByTestId('unarchive-all-btn'));
+    expect(getTrafficRows()).toHaveLength(5);
+    expect(screen.queryByTestId('unarchive-all-btn')).toBeNull();
+
+    // Archive again, then click Delete Archived to permanently purge archived records
+    fireEvent.click(screen.getByTestId('archive-list-btn'));
     fireEvent.click(screen.getByTestId('delete-archived-btn'));
     expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByTestId('unarchive-all-btn')).toBeNull();
+    expect(screen.queryByTestId('delete-archived-btn')).toBeNull();
   });
 
   it('toggles theme, exposes CA download link, and switches mobile bottom navigation tabs', () => {
@@ -236,10 +358,30 @@ describe('@proxybro/web full UX interactions', () => {
     const caLink = screen.getByRole('button', { name: 'CA' });
     expect(caLink.getAttribute('href')).toContain('/ca.pem');
 
-    // 1-click Simulate Traffic button appends simulated record in preview mode
-    expect(getTrafficRows()).toHaveLength(3);
+    // 1-click Simulate Traffic button appends 3 consecutive identical heartbeat requests -> grouped as ×3!
+    expect(getTrafficRows()).toHaveLength(5);
     fireEvent.click(screen.getByTestId('simulate-traffic-btn'));
-    expect(getTrafficRows()).toHaveLength(4);
+    expect(getTrafficRows()).toHaveLength(6); // 5 existing + 1 new ×3 group row
+    expect(screen.getAllByTestId('group-count-badge').map((el) => el.textContent)).toContain('×3');
+
+    // Traffic columns can be edited (toggle visibility, reorder) and resized via drag handle
+    fireEvent.click(screen.getByTestId('columns-config-btn'));
+    expect(screen.getByTestId('columns-config-popover')).toBeTruthy();
+    expect(screen.getByTestId('col-header-host')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('col-toggle-host'));
+    expect(screen.queryByTestId('col-header-host')).toBeNull();
+    fireEvent.click(screen.getByTestId('col-move-up-method'));
+
+    const headerBeforeResize = screen.getByTestId('traffic-table-header').style.gridTemplateColumns;
+    const clientResizeHandle = screen.getByTestId('col-resize-client');
+    fireEvent.pointerDown(clientResizeHandle, { clientX: 200 });
+    fireEvent.pointerMove(window, { clientX: 260 });
+    fireEvent.pointerUp(window);
+    expect(screen.getByTestId('traffic-table-header').style.gridTemplateColumns).not.toBe(headerBeforeResize);
+
+    // Reset restores default columns and widths
+    fireEvent.click(screen.getByTestId('columns-reset-btn'));
+    expect(screen.getByTestId('col-header-host')).toBeTruthy();
 
     // Dark mode toggle switches documentElement class
     const themeBtn = screen.getByRole('button', { name: 'Toggle Light/Dark Theme' });

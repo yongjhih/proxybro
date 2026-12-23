@@ -14,7 +14,9 @@ export function createEmptyViewState(): ViewState {
     kinds: [],
     hosts: [],
     clients: [],
-    includeArchived: false
+    includeArchived: false,
+    expandStreams: true,
+    groupConsecutive: true
   };
 }
 
@@ -37,6 +39,8 @@ export function encodeViewParams(view: ViewState): URLSearchParams {
   if (view.clients.length > 0) params.set('client', view.clients.join(','));
   if (view.timeRange) params.set('range', `${view.timeRange[0]}..${view.timeRange[1]}`);
   if (view.includeArchived) params.set('archived', '1');
+  if (view.expandStreams === false) params.set('streams', '0');
+  if (view.groupConsecutive === false) params.set('group', '0');
   if (view.selectedRecordId) params.set('id', view.selectedRecordId);
   return params;
 }
@@ -61,6 +65,8 @@ export function decodeViewParams(params: URLSearchParams): ViewState {
     clients: splitCsv(params.get('client')),
     ...(timeRange ? { timeRange } : {}),
     includeArchived: params.get('archived') === '1',
+    expandStreams: params.get('streams') !== '0',
+    groupConsecutive: params.get('group') !== '0',
     ...(selectedRecordId ? { selectedRecordId } : {})
   };
 }

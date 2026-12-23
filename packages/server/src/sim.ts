@@ -110,7 +110,7 @@ function sendProxiedWs(proxyHost: string, proxyPort: number, targetPort: number)
           sock.destroy();
           clearTimeout(timer);
           resolve(true);
-        }, 120);
+        }, 160);
       }
     });
     sock.on('error', () => {
@@ -131,7 +131,12 @@ export async function runTrafficSimulation(options: SimTrafficOptions): Promise<
 
   const target = http.createServer(async (req, res) => {
     const url = req.url ?? '/';
-    if (url.startsWith('/v1/me')) {
+      if (url.startsWith('/v1/heartbeat')) {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ status: 'ok', service: 'proxybro-sim', ts: Date.now() }));
+        return;
+      }
+      if (url.startsWith('/v1/me')) {
       const gz = zlib.gzipSync(
         Buffer.from(JSON.stringify({ userId: 'usr_demo_01', plan: 'pro', locale: 'zh-TW' }))
       );
@@ -238,7 +243,21 @@ export async function runTrafficSimulation(options: SimTrafficOptions): Promise<
       masked: false
     });
     sock.write(welcome);
-    setTimeout(() => sock.destroy(), 180);
+    // Send 3 consecutive identical-schema price ticks so stream response-key grouping (×3) is testable immediately
+    const prices = [98210.5, 98225.0, 98240.25];
+    prices.forEach((price, idx) => {
+      setTimeout(() => {
+        if (sock.destroyed) return;
+        sock.write(
+          encodeWsFrame({
+            opcode: 1,
+            payload: Buffer.from(JSON.stringify({ symbol: 'BTC-USD', price })),
+            masked: false
+          })
+        );
+      }, 25 + idx * 25);
+    });
+    setTimeout(() => sock.destroy(), 220);
   });
 
   await new Promise<void>((resolve) => target.listen(0, '127.0.0.1', resolve));
@@ -247,6 +266,19 @@ export async function runTrafficSimulation(options: SimTrafficOptions): Promise<
   let sent = 0;
   try {
     for (let r = 0; r < rounds; r++) {
+      // 3 consecutive identical polling requests -> verifies HTTP request-key grouping (×3)
+      for (let h = 0; h < 3; h++) {
+        await sendProxiedHttp({
+          proxyHost,
+          proxyPort: options.proxyPort,
+          targetPort,
+          method: 'GET',
+          path: '/v1/heartbeat',
+          headers: { 'user-agent': 'Chrome/134.0' }
+        });
+        sent += 1;
+      }
+
       await sendProxiedHttp({
         proxyHost,
         proxyPort: options.proxyPort,
@@ -320,10 +352,13 @@ export async function runTrafficSimulation(options: SimTrafficOptions): Promise<
           method: 'GET',
           path: '/v1/events',
           headers: { 'user-agent': 'Chrome/134.0', accept: 'text/event-stream' }
-        }),
-        sendProxiedWs(proxyHost, options.proxyPort, targetPort)
+        })
       ]);
-      sent += 4;
+      sent += 3;
+
+      // Run WS last in a clean burst so its 3 consecutive BTC-USD ticks stay adjacent and group into ×3
+      await sendProxiedWs(proxyHost, options.proxyPort, targetPort);
+      sent += 1;
     }
   } finally {
     for (const sock of openSockets) sock.destroy();
@@ -334,6 +369,6 @@ export async function runTrafficSimulation(options: SimTrafficOptions): Promise<
   return {
     sent,
     rounds,
-    kinds: ['http:200-gzip', 'http:200-brotli', 'http:404', 'http:503', 'http:slow', 'protobuf', 'sse', 'ws']
+    kinds: ['http:heartbeat-group-x3', 'http:200-gzip', 'http:200-brotli', 'http:404', 'http:503', 'http:slow', 'protobuf', 'sse', 'ws:ticks-group-x3']
   };
 }

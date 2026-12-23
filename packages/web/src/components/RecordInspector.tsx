@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   isSensitiveHeader,
   maskSecretValue,
@@ -7,8 +7,10 @@ import {
 } from '@proxybro/core';
 import {
   ArchiveIcon,
+  CheckIcon,
   EyeIcon,
   EyeOffIcon,
+  PencilIcon,
   RadioIcon,
   RefreshCwIcon,
   SendIcon,
@@ -26,12 +28,14 @@ import type { AppMessages } from '@/i18n/messages';
 
 interface RecordInspectorProps {
   readonly record?: TrafficRecord;
+  readonly selectedFrameId?: string;
+  readonly onSelectFrame?: (frameId?: string) => void;
   readonly messages: AppMessages;
-  readonly onCreateMockFromRecord: (record: TrafficRecord) => void;
+  readonly onOpenMockEditor?: (mockId?: string) => void;
   readonly onSaveDirectMock?: (
     record: TrafficRecord,
     params: { readonly body: string; readonly status: number }
-  ) => Promise<void>;
+  ) => Promise<string | void>;
   readonly onResend: (record: TrafficRecord) => void;
   readonly onToggleArchive: (record: TrafficRecord) => void;
   readonly onDelete: (record: TrafficRecord) => void;
@@ -92,8 +96,10 @@ function HeaderSection({
 
 export function RecordInspector({
   record,
+  selectedFrameId,
+  onSelectFrame,
   messages,
-  onCreateMockFromRecord,
+  onOpenMockEditor,
   onSaveDirectMock,
   onResend,
   onToggleArchive,
@@ -104,11 +110,38 @@ export function RecordInspector({
   const [injectText, setInjectText] = useState('');
   const isStreamRecord = record?.kind === 'ws' || record?.kind === 'sse';
   const [activeTab, setActiveTab] = useState<string>(isStreamRecord ? 'stream' : 'body');
+  const [addingMock, setAddingMock] = useState(false);
+  const [addedMockId, setAddedMockId] = useState<string | null>(null);
+  const editedDraftRef = useRef<{ body: string; status: number } | null>(null);
 
   useEffect(() => {
     if (!record) return;
     setActiveTab(record.kind === 'ws' || record.kind === 'sse' ? 'stream' : 'body');
-  }, [record?.id, record?.kind]);
+    setAddedMockId(null);
+    editedDraftRef.current = {
+      body: record.responseBody?.content ?? '',
+      status: record.status ?? 200
+    };
+  }, [record?.id, record?.kind, selectedFrameId]);
+
+  const handleDraftChange = useCallback((params: { readonly body: string; readonly status: number }) => {
+    editedDraftRef.current = { body: params.body, status: params.status };
+  }, []);
+
+  const handleDirectAddMock = async () => {
+    if (!record || !onSaveDirectMock) return;
+    setAddingMock(true);
+    try {
+      const payload = editedDraftRef.current ?? {
+        body: record.responseBody?.content ?? '',
+        status: record.status ?? 200
+      };
+      const createdId = await onSaveDirectMock(record, payload);
+      setAddedMockId(typeof createdId === 'string' ? createdId : 'created');
+    } finally {
+      setAddingMock(false);
+    }
+  };
 
   if (!record) {
     return (
@@ -149,10 +182,26 @@ export function RecordInspector({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="xs" onClick={() => onCreateMockFromRecord(record)}>
-            <SparklesIcon data-icon="inline-start" />
-            {messages.actionMockFromResponse}
+          <Button
+            size="xs"
+            disabled={addingMock}
+            data-testid="inspector-direct-mock-btn"
+            onClick={() => void handleDirectAddMock()}
+          >
+            {addedMockId ? <CheckIcon data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
+            {addedMockId ? messages.bodySavedToMock : messages.actionMockFromResponse}
           </Button>
+          {addedMockId && onOpenMockEditor && (
+            <Button
+              size="xs"
+              variant="outline"
+              data-testid="inspector-edit-created-mock-btn"
+              onClick={() => onOpenMockEditor(addedMockId === 'created' ? undefined : addedMockId)}
+            >
+              <PencilIcon data-icon="inline-start" />
+              {messages.editMock}
+            </Button>
+          )}
           <Button size="xs" variant="outline" onClick={() => onResend(record)}>
             <RefreshCwIcon data-icon="inline-start" />
             {messages.actionResend}
@@ -251,8 +300,14 @@ export function RecordInspector({
               editable={true}
               defaultStatus={record.status ?? 200}
               messages={messages}
+              onDraftChange={handleDraftChange}
               {...(onSaveDirectMock
-                ? { onSaveDirectMock: (params) => onSaveDirectMock(record, params) }
+                ? {
+                    onSaveDirectMock: async (params) => {
+                      const createdId = await onSaveDirectMock(record, params);
+                      setAddedMockId(typeof createdId === 'string' ? createdId : 'created');
+                    }
+                  }
                 : {})}
             />
             <Separator />
@@ -268,6 +323,54 @@ export function RecordInspector({
         {isStream && (
           <TabsContent value="stream" className="min-h-0 flex-1 overflow-y-auto p-3">
             <div className="flex flex-col gap-3">
+              {(() => {
+                const frames = record.frames ?? [];
+                const activeFrameIdx = selectedFrameId
+                  ? frames.findIndex((f) => f.id === selectedFrameId)
+                  : -1;
+                const activeFrame = activeFrameIdx >= 0 ? frames[activeFrameIdx] : undefined;
+                if (!activeFrame) return null;
+                return (
+                  <div
+                    data-testid="inspector-selected-frame"
+                    className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/[0.03] p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="font-mono text-[11px] text-primary tabular-nums">
+                          #{record.seq ?? '?'}.{activeFrameIdx + 1}
+                        </Badge>
+                        <span className="font-mono font-semibold">
+                          {activeFrame.direction === 'in' ? '↓ IN' : '↑ OUT'} · {activeFrame.opcode}
+                          {activeFrame.event ? ` · ${activeFrame.event}` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {new Date(activeFrame.timestamp).toLocaleTimeString()}
+                        </span>
+                        {onSelectFrame && (
+                          <Button size="xs" variant="ghost" onClick={() => onSelectFrame(undefined)}>
+                            {messages.streamShowAllFrames}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <BodyViewerEditor
+                      title={messages.streamFrameSelected}
+                      body={{
+                        encoding: activeFrame.opcode === 'binary' ? 'base64' : 'utf8',
+                        content: activeFrame.data,
+                        byteLength: activeFrame.data.length,
+                        truncated: false
+                      }}
+                      editable={false}
+                      messages={messages}
+                    />
+                  </div>
+                );
+              })()}
+
               <div className="flex flex-wrap items-center gap-1.5">
                 <Input
                   value={injectText}
@@ -313,19 +416,32 @@ export function RecordInspector({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                {(record.frames ?? []).map((frame) => (
-                  <div key={frame.id} className="rounded-md border bg-background p-2 text-xs">
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span className="font-mono font-medium">
-                        {frame.direction === 'in' ? 'IN' : 'OUT'} · {frame.opcode}
-                      </span>
-                      <span className="tabular-nums">{new Date(frame.timestamp).toLocaleTimeString()}</span>
-                    </div>
-                    <pre className="overflow-x-auto font-mono whitespace-pre-wrap break-words text-foreground">
-                      {frame.data}
-                    </pre>
-                  </div>
-                ))}
+                {(record.frames ?? []).map((frame, idx) => {
+                  const isFocused = frame.id === selectedFrameId;
+                  return (
+                    <button
+                      key={frame.id}
+                      type="button"
+                      onClick={() => onSelectFrame?.(isFocused ? undefined : frame.id)}
+                      className={`w-full rounded-md border p-2 text-left text-xs transition-colors ${
+                        isFocused
+                          ? 'border-primary bg-primary/10'
+                          : 'bg-background hover:bg-muted/60'
+                      }`}
+                    >
+                      <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span className="font-mono font-medium">
+                          #{record.seq ?? '?'}.{idx + 1} · {frame.direction === 'in' ? 'IN' : 'OUT'} · {frame.opcode}
+                          {frame.event ? ` · ${frame.event}` : ''}
+                        </span>
+                        <span className="tabular-nums">{new Date(frame.timestamp).toLocaleTimeString()}</span>
+                      </div>
+                      <pre className="overflow-x-auto font-mono whitespace-pre-wrap break-words text-foreground">
+                        {frame.data}
+                      </pre>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </TabsContent>

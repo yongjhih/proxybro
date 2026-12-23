@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   HeaderRule,
-  MockRule,
   NetworkProfile,
   PairedSessionView,
   ProxySettings,
@@ -9,7 +8,6 @@ import type {
   StreamRule
 } from '@proxybro/core';
 import { DownloadIcon, FingerprintIcon, LockIcon, PlusIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -21,27 +19,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
 import type { AppMessages } from '@/i18n/messages';
-
-export interface MockDraft {
-  name: string;
-  method: string;
-  urlPattern: string;
-  action: 'respond' | 'block' | 'forward';
-  status: string;
-  body: string;
-  delayMs: string;
-  forwardTo: string;
-  clients: string;
-}
 
 interface RuleDrawerProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly initialTab?: 'mocks' | 'headers' | 'streams' | 'security' | 'settings';
-  readonly initialMockDraft?: MockDraft | null;
-  readonly mocks: readonly MockRule[];
+  readonly initialTab?: 'headers' | 'streams' | 'security' | 'settings';
   readonly headers: readonly HeaderRule[];
   readonly streamRules: readonly StreamRule[];
   readonly settings: ProxySettings | null;
@@ -50,9 +33,6 @@ interface RuleDrawerProps {
   readonly proxyUrl: string;
   readonly apiKey: string;
   readonly messages: AppMessages;
-  readonly onCreateMock: (payload: Record<string, unknown>) => Promise<void>;
-  readonly onToggleMock: (mock: MockRule) => Promise<void>;
-  readonly onDeleteMock: (id: string) => Promise<void>;
   readonly onCreateHeaderRule: (payload: Record<string, unknown>) => Promise<void>;
   readonly onDeleteHeaderRule: (id: string) => Promise<void>;
   readonly onCreateStreamRule: (payload: Record<string, unknown>) => Promise<void>;
@@ -63,18 +43,6 @@ interface RuleDrawerProps {
   readonly onUpdateConnection: (url: string, key: string) => void;
   readonly onSelectNetworkProfile: (profileId: string | null, customProfile?: NetworkProfile) => Promise<void>;
 }
-
-const EMPTY_MOCK: MockDraft = {
-  name: '',
-  method: 'GET',
-  urlPattern: 'https://api.example.com/v1/*',
-  action: 'respond',
-  status: '200',
-  body: '{"ok":true}',
-  delayMs: '0',
-  forwardTo: '',
-  clients: ''
-};
 
 function buildScope(clientsCsv: string) {
   const trimmed = clientsCsv.trim();
@@ -89,9 +57,7 @@ function buildScope(clientsCsv: string) {
 export function RuleDrawer({
   open,
   onOpenChange,
-  initialTab = 'mocks',
-  initialMockDraft,
-  mocks,
+  initialTab = 'headers',
   headers,
   streamRules,
   settings,
@@ -100,9 +66,6 @@ export function RuleDrawer({
   proxyUrl,
   apiKey,
   messages,
-  onCreateMock,
-  onToggleMock,
-  onDeleteMock,
   onCreateHeaderRule,
   onDeleteHeaderRule,
   onCreateStreamRule,
@@ -113,7 +76,7 @@ export function RuleDrawer({
   onUpdateConnection,
   onSelectNetworkProfile
 }: RuleDrawerProps) {
-  const [mockDraft, setMockDraft] = useState<MockDraft>(initialMockDraft ?? EMPTY_MOCK);
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [customLatency, setCustomLatency] = useState('500');
   const [customDownKbps, setCustomDownKbps] = useState('64');
   const [customUpKbps, setCustomUpKbps] = useState('32');
@@ -132,7 +95,9 @@ export function RuleDrawer({
   const [connKey, setConnKey] = useState(apiKey);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const activeDraft = initialMockDraft && mockDraft === EMPTY_MOCK ? initialMockDraft : mockDraft;
+  useEffect(() => {
+    if (open) setActiveTab(initialTab);
+  }, [open, initialTab]);
 
   const runGuarded = async (fn: () => Promise<void>) => {
     setErrorMsg(null);
@@ -158,155 +123,13 @@ export function RuleDrawer({
           </div>
         )}
 
-        <Tabs defaultValue={initialTab} className="flex flex-col gap-3">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-3">
           <TabsList className="flex-wrap">
-            <TabsTrigger value="mocks">{messages.tabMocks}</TabsTrigger>
             <TabsTrigger value="headers">{messages.tabHeaderRules}</TabsTrigger>
             <TabsTrigger value="streams">{messages.tabStreamRules}</TabsTrigger>
             <TabsTrigger value="security">{messages.tabSecurity}</TabsTrigger>
             <TabsTrigger value="settings">{messages.tabSettings}</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="mocks" className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-2.5 rounded-md border bg-muted/30 p-3">
-              <label className="flex flex-col gap-1 text-xs">
-                <span>{messages.fieldMethod}</span>
-                <Input
-                  value={activeDraft.method}
-                  onChange={(e) => setMockDraft({ ...activeDraft, method: e.target.value })}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span>{messages.fieldAction}</span>
-                <select
-                  value={activeDraft.action}
-                  onChange={(e) =>
-                    setMockDraft({
-                      ...activeDraft,
-                      action: e.target.value as 'respond' | 'block' | 'forward'
-                    })
-                  }
-                  className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
-                >
-                  <option value="respond">respond (mock)</option>
-                  <option value="forward">forward (forwardTo)</option>
-                  <option value="block">block (network error)</option>
-                </select>
-              </label>
-
-              <label className="col-span-2 flex flex-col gap-1 text-xs">
-                <span>{messages.fieldPattern}</span>
-                <Input
-                  value={activeDraft.urlPattern}
-                  onChange={(e) => setMockDraft({ ...activeDraft, urlPattern: e.target.value })}
-                />
-              </label>
-
-              {activeDraft.action === 'respond' && (
-                <>
-                  <label className="flex flex-col gap-1 text-xs">
-                    <span>{messages.fieldStatus}</span>
-                    <Input
-                      type="number"
-                      value={activeDraft.status}
-                      onChange={(e) => setMockDraft({ ...activeDraft, status: e.target.value })}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-xs">
-                    <span>{messages.fieldDelay}</span>
-                    <Input
-                      type="number"
-                      value={activeDraft.delayMs}
-                      onChange={(e) => setMockDraft({ ...activeDraft, delayMs: e.target.value })}
-                    />
-                  </label>
-                  <label className="col-span-2 flex flex-col gap-1 text-xs">
-                    <span>{messages.fieldBody}</span>
-                    <Textarea
-                      rows={3}
-                      value={activeDraft.body}
-                      onChange={(e) => setMockDraft({ ...activeDraft, body: e.target.value })}
-                      className="font-mono text-xs"
-                    />
-                  </label>
-                </>
-              )}
-
-              {activeDraft.action === 'forward' && (
-                <label className="col-span-2 flex flex-col gap-1 text-xs">
-                  <span>{messages.fieldForwardTo}</span>
-                  <Input
-                    value={activeDraft.forwardTo}
-                    onChange={(e) => setMockDraft({ ...activeDraft, forwardTo: e.target.value })}
-                    placeholder="https://staging.example.com/v2/"
-                  />
-                </label>
-              )}
-
-              <label className="col-span-2 flex flex-col gap-1 text-xs">
-                <span>{messages.fieldClients}</span>
-                <Input
-                  value={activeDraft.clients}
-                  onChange={(e) => setMockDraft({ ...activeDraft, clients: e.target.value })}
-                  placeholder="lan:192.168.1.42, local:Chrome"
-                />
-              </label>
-
-              <div className="col-span-2 flex justify-end">
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    void runGuarded(async () => {
-                      await onCreateMock({
-                        name: activeDraft.name || `${activeDraft.method} ${activeDraft.urlPattern}`,
-                        method: activeDraft.method,
-                        urlPattern: activeDraft.urlPattern,
-                        action: activeDraft.action,
-                        clientScope: buildScope(activeDraft.clients),
-                        ...(activeDraft.action === 'respond'
-                          ? { status: Number(activeDraft.status || 200), body: activeDraft.body }
-                          : {}),
-                        ...(Number(activeDraft.delayMs) > 0 ? { delayMs: Number(activeDraft.delayMs) } : {}),
-                        ...(activeDraft.action === 'forward' ? { forwardTo: activeDraft.forwardTo } : {})
-                      });
-                      setMockDraft(EMPTY_MOCK);
-                    })
-                  }
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  {messages.addMock}
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              {mocks.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs"
-                >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="secondary" className="font-mono text-[11px]">
-                        {m.action === 'forward' ? 'FWD' : m.action === 'block' ? 'BLOCK' : m.status}
-                      </Badge>
-                      <span className="truncate font-mono font-medium">{m.urlPattern}</span>
-                    </div>
-                    <span className="text-muted-foreground tabular-nums">
-                      {m.clientScope.mode === 'all' ? messages.allClients : m.clientScope.clients.join(', ')} ·{' '}
-                      {m.hitCount} {messages.hits}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch checked={m.enabled} onCheckedChange={() => void runGuarded(() => onToggleMock(m))} />
-                    <Button size="icon-xs" variant="ghost" onClick={() => void runGuarded(() => onDeleteMock(m.id))}>
-                      <Trash2Icon />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </TabsContent>
 
           <TabsContent value="headers" className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2.5 rounded-md border bg-muted/30 p-3">
