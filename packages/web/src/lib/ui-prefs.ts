@@ -47,6 +47,8 @@ export interface UiPreferences {
   readonly inspectorCollapsed?: boolean;
   readonly inspectorPosition?: InspectorPosition;
   readonly timelineCollapsed?: boolean;
+  readonly timelineShowHostTracks?: boolean;
+  readonly timelineShowClientTracks?: boolean;
   readonly expandStreams?: boolean;
   readonly groupConsecutive?: boolean;
   readonly restGroupKeyMode?: RestGroupKeyMode;
@@ -101,6 +103,8 @@ function sanitizePreferences(raw: unknown): UiPreferences {
     inspectorCollapsed?: boolean;
     inspectorPosition?: InspectorPosition;
     timelineCollapsed?: boolean;
+    timelineShowHostTracks?: boolean;
+    timelineShowClientTracks?: boolean;
     expandStreams?: boolean;
     groupConsecutive?: boolean;
     restGroupKeyMode?: RestGroupKeyMode;
@@ -128,6 +132,12 @@ function sanitizePreferences(raw: unknown): UiPreferences {
   if (typeof obj['inspectorCollapsed'] === 'boolean') prefs.inspectorCollapsed = obj['inspectorCollapsed'];
   if (isOneOf(INSPECTOR_POSITIONS, obj['inspectorPosition'])) prefs.inspectorPosition = obj['inspectorPosition'];
   if (typeof obj['timelineCollapsed'] === 'boolean') prefs.timelineCollapsed = obj['timelineCollapsed'];
+  if (typeof obj['timelineShowHostTracks'] === 'boolean') {
+    prefs.timelineShowHostTracks = obj['timelineShowHostTracks'];
+  }
+  if (typeof obj['timelineShowClientTracks'] === 'boolean') {
+    prefs.timelineShowClientTracks = obj['timelineShowClientTracks'];
+  }
   if (typeof obj['expandStreams'] === 'boolean') prefs.expandStreams = obj['expandStreams'];
   if (typeof obj['groupConsecutive'] === 'boolean') prefs.groupConsecutive = obj['groupConsecutive'];
   if (isOneOf(REST_GROUP_KEY_MODES, obj['restGroupKeyMode'])) prefs.restGroupKeyMode = obj['restGroupKeyMode'];

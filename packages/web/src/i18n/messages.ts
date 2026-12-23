@@ -34,6 +34,8 @@ export interface AppMessages {
   readonly timelineZoomOut: string;
   readonly timelineZoomReset: string;
   readonly timelineZoomToSelection: string;
+  readonly timelineTrackHosts: string;
+  readonly timelineTrackClients: string;
   readonly paneSidebar: string;
   readonly paneTraffic: string;
   readonly paneInspector: string;
@@ -304,6 +306,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineZoomOut: '縮小時間刻度',
     timelineZoomReset: '重設縮放 (1×)',
     timelineZoomToSelection: '縮放至選區',
+    timelineTrackHosts: '主機軌道',
+    timelineTrackClients: '來源軌道',
     paneSidebar: '範圍',
     paneTraffic: '流量',
     paneInspector: '檢視',
@@ -570,6 +574,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineZoomOut: 'Zoom out timeline',
     timelineZoomReset: 'Reset zoom (1×)',
     timelineZoomToSelection: 'Zoom to range',
+    timelineTrackHosts: 'Host Tracks',
+    timelineTrackClients: 'Client Tracks',
     paneSidebar: 'Scope',
     paneTraffic: 'Traffic',
     paneInspector: 'Inspect',
@@ -836,6 +842,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineZoomOut: 'タイムライン縮小',
     timelineZoomReset: 'ズーム解除 (1×)',
     timelineZoomToSelection: '選択範囲へズーム',
+    timelineTrackHosts: 'ホストトラック',
+    timelineTrackClients: 'クライアントトラック',
     paneSidebar: 'スコープ',
     paneTraffic: '通信',
     paneInspector: '詳細',
@@ -1102,6 +1110,8 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     timelineZoomOut: '타임라인 축소',
     timelineZoomReset: '배율 초기화 (1×)',
     timelineZoomToSelection: '선택 범위로 확대',
+    timelineTrackHosts: '호스트 트랙',
+    timelineTrackClients: '클라이언트 트랙',
     paneSidebar: '범위',
     paneTraffic: '트래픽',
     paneInspector: '검사',

@@ -214,6 +214,12 @@ export function App() {
   const [timelineCollapsed, setTimelineCollapsed] = useState<boolean>(
     () => savedPrefs.timelineCollapsed ?? false
   );
+  const [timelineShowHostTracks, setTimelineShowHostTracks] = useState<boolean>(
+    () => savedPrefs.timelineShowHostTracks ?? false
+  );
+  const [timelineShowClientTracks, setTimelineShowClientTracks] = useState<boolean>(
+    () => savedPrefs.timelineShowClientTracks ?? false
+  );
   const [restGroupKeyMode, setRestGroupKeyMode] = useState<RestGroupKeyMode>(
     () => savedPrefs.restGroupKeyMode ?? 'default'
   );
@@ -325,6 +331,8 @@ export function App() {
       inspectorCollapsed,
       inspectorPosition,
       timelineCollapsed,
+      timelineShowHostTracks,
+      timelineShowClientTracks,
       restGroupKeyMode,
       streamGroupKeyMode,
       streamGroupJsonFields,
@@ -345,6 +353,8 @@ export function App() {
     inspectorCollapsed,
     inspectorPosition,
     timelineCollapsed,
+    timelineShowHostTracks,
+    timelineShowClientTracks,
     restGroupKeyMode,
     streamGroupKeyMode,
     streamGroupJsonFields,
@@ -2432,6 +2442,19 @@ export function App() {
                 {...(view.timeRange ? { timeRange: view.timeRange } : {})}
                 {...(visibleTimeSpan ? { visibleTimeSpan } : {})}
                 {...(view.selectedRecordId ? { selectedId: view.selectedRecordId } : {})}
+                activeHosts={view.hosts}
+                activeClients={view.clients}
+                showHostTracks={timelineShowHostTracks}
+                showClientTracks={timelineShowClientTracks}
+                onToggleHostTracks={() => setTimelineShowHostTracks((v) => !v)}
+                onToggleClientTracks={() => setTimelineShowClientTracks((v) => !v)}
+                onToggleHostFilter={toggleHostFilter}
+                onToggleClientFilter={toggleClientFilter}
+                onSelectRecord={(recordId) => {
+                  setSelectedFrameId(undefined);
+                  setView((v) => ({ ...v, selectedRecordId: recordId }));
+                  setMobilePane('inspector');
+                }}
                 onChangeRange={(range) =>
                   setView((v) => {
                     const next = { ...v };
@@ -2448,6 +2471,8 @@ export function App() {
                 zoomOutLabel={t.timelineZoomOut}
                 zoomResetLabel={t.timelineZoomReset}
                 zoomToSelectionLabel={t.timelineZoomToSelection}
+                hostTracksLabel={t.timelineTrackHosts}
+                clientTracksLabel={t.timelineTrackClients}
               />
             )}
 

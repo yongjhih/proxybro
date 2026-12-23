@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TrafficRecord } from '@proxybro/core';
 import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  GlobeIcon,
+  LaptopIcon,
   Maximize2Icon,
   RotateCcwIcon,
   ZoomInIcon,
@@ -14,6 +18,15 @@ interface TimelineOverviewProps {
   readonly timeRange?: readonly [number, number];
   readonly visibleTimeSpan?: readonly [number, number];
   readonly selectedId?: string;
+  readonly activeHosts?: readonly string[];
+  readonly activeClients?: readonly string[];
+  readonly showHostTracks?: boolean;
+  readonly showClientTracks?: boolean;
+  readonly onToggleHostTracks?: () => void;
+  readonly onToggleClientTracks?: () => void;
+  readonly onToggleHostFilter?: (host: string) => void;
+  readonly onToggleClientFilter?: (clientId: string) => void;
+  readonly onSelectRecord?: (recordId: string) => void;
   readonly onChangeRange: (range?: readonly [number, number]) => void;
   readonly title: string;
   readonly clearLabel: string;
@@ -23,6 +36,8 @@ interface TimelineOverviewProps {
   readonly zoomOutLabel?: string;
   readonly zoomResetLabel?: string;
   readonly zoomToSelectionLabel?: string;
+  readonly hostTracksLabel?: string;
+  readonly clientTracksLabel?: string;
 }
 
 interface WaterfallItem {
@@ -35,9 +50,62 @@ interface WaterfallItem {
   readonly tone: 'err' | 'warn' | 'mutation' | 'stream' | 'ok';
 }
 
+interface DimensionTrack {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  readonly items: readonly WaterfallItem[];
+  readonly laneCount: number;
+}
+
 const MAX_LANES = 10;
+const MAX_TRACK_LANES = 3;
+const MAX_TRACKS_PER_GROUP = 24;
 const MAX_ZOOM = 64;
 const MIN_WINDOW_MS = 20;
+
+function packWaterfallItems(
+  sortedRecords: readonly TrafficRecord[],
+  maxLanes: number,
+  maxSamples: number
+): { readonly items: readonly WaterfallItem[]; readonly laneCount: number } {
+  const laneEnds = new Array<number>(maxLanes).fill(-Infinity);
+  const packed: WaterfallItem[] = [];
+  let highestLane = 0;
+
+  const step = sortedRecords.length > maxSamples ? Math.ceil(sortedRecords.length / maxSamples) : 1;
+  for (let i = 0; i < sortedRecords.length; i += step) {
+    const r = sortedRecords[i]!;
+    const startTs = r.timing.startedAt;
+    const dur = Math.max(1, r.timing.totalMs);
+    const endTs = startTs + dur;
+
+    let chosenLane = laneEnds.findIndex((end) => end <= startTs);
+    if (chosenLane === -1) {
+      chosenLane = packed.length % maxLanes;
+    }
+    laneEnds[chosenLane] = endTs;
+    if (chosenLane > highestLane) highestLane = chosenLane;
+
+    const waitPct =
+      dur > 0 ? Math.min(100, Math.max(12, Math.round((r.timing.waitingMs / dur) * 100))) : 50;
+
+    packed.push({
+      id: r.id,
+      label: `${r.seq !== undefined ? `#${r.seq} ` : ''}${r.method} ${r.path} · ${r.error ? 'ERR' : (r.status ?? '…')} · ${r.timing.totalMs}ms`,
+      lane: chosenLane,
+      startTs,
+      endTs,
+      waitPct,
+      tone: classifyTone(r)
+    });
+  }
+
+  return {
+    items: packed,
+    laneCount: Math.max(1, highestLane + 1)
+  };
+}
 
 function formatOffset(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
@@ -57,6 +125,15 @@ export function TimelineOverview({
   timeRange,
   visibleTimeSpan,
   selectedId,
+  activeHosts = [],
+  activeClients = [],
+  showHostTracks: controlledShowHostTracks,
+  showClientTracks: controlledShowClientTracks,
+  onToggleHostTracks,
+  onToggleClientTracks,
+  onToggleHostFilter,
+  onToggleClientFilter,
+  onSelectRecord,
   onChangeRange,
   title,
   clearLabel,
@@ -65,16 +142,42 @@ export function TimelineOverview({
   zoomInLabel = 'Zoom in timeline',
   zoomOutLabel = 'Zoom out timeline',
   zoomResetLabel = 'Reset zoom (1×)',
-  zoomToSelectionLabel = 'Zoom to range'
+  zoomToSelectionLabel = 'Zoom to range',
+  hostTracksLabel = 'Host Tracks',
+  clientTracksLabel = 'Client Tracks'
 }: TimelineOverviewProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const dragElRef = useRef<HTMLElement | null>(null);
   const [dragPct, setDragPct] = useState<{ start: number; current: number } | null>(null);
   const [zoomWindow, setZoomWindow] = useState<readonly [number, number] | null>(null);
+  const [internalShowHostTracks, setInternalShowHostTracks] = useState(false);
+  const [internalShowClientTracks, setInternalShowClientTracks] = useState(false);
+  const [hostsGroupOpen, setHostsGroupOpen] = useState(true);
+  const [clientsGroupOpen, setClientsGroupOpen] = useState(true);
 
-  const { minTs, maxTs, spanMs, items, laneCount } = useMemo(() => {
+  const showHostTracks = controlledShowHostTracks ?? internalShowHostTracks;
+  const showClientTracks = controlledShowClientTracks ?? internalShowClientTracks;
+  const toggleHostTracks = () => {
+    if (onToggleHostTracks) onToggleHostTracks();
+    else setInternalShowHostTracks((v) => !v);
+  };
+  const toggleClientTracks = () => {
+    if (onToggleClientTracks) onToggleClientTracks();
+    else setInternalShowClientTracks((v) => !v);
+  };
+  const hasExtraTracks = showHostTracks || showClientTracks;
+
+  const { minTs, maxTs, spanMs, items, laneCount, sortedRecords } = useMemo(() => {
     if (records.length === 0) {
-      return { minTs: 0, maxTs: 0, spanMs: 0, items: [] as WaterfallItem[], laneCount: 1 };
+      return {
+        minTs: 0,
+        maxTs: 0,
+        spanMs: 0,
+        items: [] as readonly WaterfallItem[],
+        laneCount: 1,
+        sortedRecords: [] as readonly TrafficRecord[]
+      };
     }
     const sorted = [...records].sort((a, b) => a.timing.startedAt - b.timing.startedAt);
     let min = Infinity;
@@ -91,47 +194,65 @@ export function TimelineOverview({
       if (e > max) max = e;
     }
     const span = Math.max(500, max - min);
-
-    const laneEnds = new Array<number>(MAX_LANES).fill(-Infinity);
-    const packed: WaterfallItem[] = [];
-    let highestLane = 0;
-
-    const step = sorted.length > 400 ? Math.ceil(sorted.length / 400) : 1;
-    for (let i = 0; i < sorted.length; i += step) {
-      const r = sorted[i]!;
-      const startTs = r.timing.startedAt;
-      const dur = Math.max(1, r.timing.totalMs);
-      const endTs = startTs + dur;
-
-      let chosenLane = laneEnds.findIndex((end) => end <= startTs);
-      if (chosenLane === -1) {
-        chosenLane = packed.length % MAX_LANES;
-      }
-      laneEnds[chosenLane] = endTs;
-      if (chosenLane > highestLane) highestLane = chosenLane;
-
-      const waitPct =
-        dur > 0 ? Math.min(100, Math.max(12, Math.round((r.timing.waitingMs / dur) * 100))) : 50;
-
-      packed.push({
-        id: r.id,
-        label: `${r.seq !== undefined ? `#${r.seq} ` : ''}${r.method} ${r.path} · ${r.error ? 'ERR' : (r.status ?? '…')} · ${r.timing.totalMs}ms`,
-        lane: chosenLane,
-        startTs,
-        endTs,
-        waitPct,
-        tone: classifyTone(r)
-      });
-    }
+    const packed = packWaterfallItems(sorted, MAX_LANES, 400);
 
     return {
       minTs: min,
       maxTs: min + span,
       spanMs: span,
-      items: packed,
-      laneCount: Math.max(3, highestLane + 1)
+      items: packed.items,
+      laneCount: Math.max(3, packed.laneCount),
+      sortedRecords: sorted
     };
   }, [records]);
+
+  const hostTracks = useMemo<readonly DimensionTrack[]>(() => {
+    if (!showHostTracks || sortedRecords.length === 0) return [];
+    const byHost = new Map<string, TrafficRecord[]>();
+    for (const r of sortedRecords) {
+      const key = r.host || '(unknown)';
+      const bucket = byHost.get(key);
+      if (bucket) bucket.push(r);
+      else byHost.set(key, [r]);
+    }
+    return [...byHost.entries()]
+      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+      .slice(0, MAX_TRACKS_PER_GROUP)
+      .map(([host, recs]) => {
+        const packed = packWaterfallItems(recs, MAX_TRACK_LANES, 150);
+        return {
+          key: host,
+          label: host,
+          count: recs.length,
+          items: packed.items,
+          laneCount: packed.laneCount
+        };
+      });
+  }, [showHostTracks, sortedRecords]);
+
+  const clientTracks = useMemo<readonly DimensionTrack[]>(() => {
+    if (!showClientTracks || sortedRecords.length === 0) return [];
+    const byClient = new Map<string, { label: string; recs: TrafficRecord[] }>();
+    for (const r of sortedRecords) {
+      const key = r.client.id || 'unknown';
+      const existing = byClient.get(key);
+      if (existing) existing.recs.push(r);
+      else byClient.set(key, { label: r.client.label || key, recs: [r] });
+    }
+    return [...byClient.entries()]
+      .sort((a, b) => b[1].recs.length - a[1].recs.length || a[1].label.localeCompare(b[1].label))
+      .slice(0, MAX_TRACKS_PER_GROUP)
+      .map(([id, entry]) => {
+        const packed = packWaterfallItems(entry.recs, MAX_TRACK_LANES, 150);
+        return {
+          key: id,
+          label: entry.label,
+          count: entry.recs.length,
+          items: packed.items,
+          laneCount: packed.laneCount
+        };
+      });
+  }, [showClientTracks, sortedRecords]);
 
   // Reset zoom if records cleared or span collapsed
   useEffect(() => {
@@ -196,8 +317,8 @@ export function TimelineOverview({
     setZoomWindow(clampZoomWindow(viewStart + deltaMs, viewEnd + deltaMs));
   };
 
-  const clientXToPct = (clientX: number): number => {
-    const el = trackRef.current;
+  const clientXToPct = (clientX: number, targetEl?: HTMLElement | null): number => {
+    const el = targetEl ?? dragElRef.current ?? trackRef.current;
     if (!el || !Number.isFinite(clientX)) return 50;
     const rect = el.getBoundingClientRect();
     const left = Number.isFinite(rect.left) ? rect.left : 0;
@@ -207,23 +328,26 @@ export function TimelineOverview({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (records.length === 0 || e.button !== 0) return;
-    const pct = clientXToPct(e.clientX);
+    dragElRef.current = e.currentTarget;
+    const pct = clientXToPct(e.clientX, e.currentTarget);
     setDragPct({ start: pct, current: pct });
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragPct) return;
-    const pct = clientXToPct(e.clientX);
+    const pct = clientXToPct(e.clientX, dragElRef.current ?? e.currentTarget);
     setDragPct((prev) => (prev ? { ...prev, current: pct } : null));
   };
 
   const finalizeDrag = (endClientX?: number) => {
     if (!dragPct) return;
-    const current = endClientX !== undefined ? clientXToPct(endClientX) : dragPct.current;
+    const current =
+      endClientX !== undefined ? clientXToPct(endClientX, dragElRef.current) : dragPct.current;
     const loPct = Math.min(dragPct.start, current);
     const hiPct = Math.max(dragPct.start, current);
     setDragPct(null);
+    dragElRef.current = null;
 
     if (hiPct - loPct < 1.0) {
       const half = 4;
@@ -333,9 +457,42 @@ export function TimelineOverview({
       className="flex touch-none overscroll-contain flex-col gap-1 border-b bg-card px-3 py-2 select-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-medium text-foreground">{title}</span>
-          <span className="text-[11px] text-muted-foreground max-sm:hidden">{dragHint}</span>
+          {/* Perfetto-style Dimensional Track Toggles (Hosts / Clients) */}
+          <div className="inline-flex items-center gap-1" role="group" aria-label="Timeline tracks">
+            <button
+              type="button"
+              data-testid="timeline-toggle-hosts-tracks"
+              aria-pressed={showHostTracks}
+              onClick={toggleHostTracks}
+              className={cn(
+                'inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium transition-colors',
+                showHostTracks
+                  ? 'border-primary/60 bg-primary/15 text-primary'
+                  : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <GlobeIcon className="size-2.5" />
+              <span>{hostTracksLabel}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="timeline-toggle-clients-tracks"
+              aria-pressed={showClientTracks}
+              onClick={toggleClientTracks}
+              className={cn(
+                'inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium transition-colors',
+                showClientTracks
+                  ? 'border-primary/60 bg-primary/15 text-primary'
+                  : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <LaptopIcon className="size-2.5" />
+              <span>{clientTracksLabel}</span>
+            </button>
+          </div>
+          <span className="text-[11px] text-muted-foreground max-lg:hidden">{dragHint}</span>
           {visibleFramePct && (
             <span
               data-testid="timeline-viewport-legend"
@@ -432,59 +589,76 @@ export function TimelineOverview({
         </div>
       </div>
 
-      {/* Dynamic Time Ruler (re-scales live as user zooms) */}
+      {/* Dynamic Time Ruler (re-scales live as user zooms; aligns with Perfetto left label rail when tracks are open) */}
       {spanMs > 0 && (
-        <div
-          data-testid="timeline-ruler"
-          className="relative flex h-3.5 items-center justify-between px-0.5 font-mono text-[10px] text-muted-foreground tabular-nums"
-        >
-          {ticks.map((t) => (
-            <span key={t}>{formatOffset(viewStart - minTs + viewSpanMs * t)}</span>
-          ))}
+        <div className="flex items-center">
+          {hasExtraTracks && (
+            <div className="w-36 shrink-0 pr-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Tracks
+            </div>
+          )}
+          <div
+            data-testid="timeline-ruler"
+            className="relative flex h-3.5 flex-1 items-center justify-between px-0.5 font-mono text-[10px] text-muted-foreground tabular-nums"
+          >
+            {ticks.map((t) => (
+              <span key={t}>{formatOffset(viewStart - minTs + viewSpanMs * t)}</span>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* Chrome DevTools-Style Zoomable Waterfall Canvas */}
-      <div
-        ref={trackRef}
-        role="slider"
-        tabIndex={0}
-        aria-label={title}
-        aria-valuemin={minTs}
-        aria-valuemax={maxTs}
-        aria-valuenow={timeRange ? timeRange[0] : viewStart}
-        data-testid="timeline-waterfall-track"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={(e) => finalizeDrag(e.clientX)}
-        onDoubleClick={() => {
-          setDragPct(null);
-          setZoomWindow(null);
-          onChangeRange(undefined);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === '+' || e.key === '=') {
-            e.preventDefault();
-            applyZoomFactor(2);
-          } else if (e.key === '-' || e.key === '_') {
-            e.preventDefault();
-            applyZoomFactor(0.5);
-          } else if (e.key === '0') {
-            e.preventDefault();
+      {/* Chrome DevTools-Style Zoomable Overview Waterfall Canvas */}
+      <div className="flex items-stretch">
+        {hasExtraTracks && (
+          <div className="flex w-36 shrink-0 items-center justify-between rounded-l-md border border-r-0 bg-sidebar/60 px-2 text-[11px] font-medium text-foreground">
+            <span className="truncate">{title}</span>
+            <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{records.length}</span>
+          </div>
+        )}
+        <div
+          ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={title}
+          aria-valuemin={minTs}
+          aria-valuemax={maxTs}
+          aria-valuenow={timeRange ? timeRange[0] : viewStart}
+          data-testid="timeline-waterfall-track"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finalizeDrag(e.clientX)}
+          onDoubleClick={() => {
+            setDragPct(null);
             setZoomWindow(null);
-          } else if (e.key === 'ArrowLeft' && isZoomed) {
-            e.preventDefault();
-            panByRatio(-0.2);
-          } else if (e.key === 'ArrowRight' && isZoomed) {
-            e.preventDefault();
-            panByRatio(0.2);
-          } else if (e.key === 'Escape' && timeRange) {
-            e.preventDefault();
             onChangeRange(undefined);
-          }
-        }}
-        className="relative h-16 w-full cursor-crosshair touch-none overscroll-contain overflow-hidden rounded-md border bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
-      >
+          }}
+          onKeyDown={(e) => {
+            if (e.key === '+' || e.key === '=') {
+              e.preventDefault();
+              applyZoomFactor(2);
+            } else if (e.key === '-' || e.key === '_') {
+              e.preventDefault();
+              applyZoomFactor(0.5);
+            } else if (e.key === '0') {
+              e.preventDefault();
+              setZoomWindow(null);
+            } else if (e.key === 'ArrowLeft' && isZoomed) {
+              e.preventDefault();
+              panByRatio(-0.2);
+            } else if (e.key === 'ArrowRight' && isZoomed) {
+              e.preventDefault();
+              panByRatio(0.2);
+            } else if (e.key === 'Escape' && timeRange) {
+              e.preventDefault();
+              onChangeRange(undefined);
+            }
+          }}
+          className={cn(
+            'relative h-16 flex-1 cursor-crosshair touch-none overscroll-contain overflow-hidden border bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring',
+            hasExtraTracks ? 'rounded-r-md' : 'w-full rounded-md'
+          )}
+        >
         {/* Vertical ruler grid lines */}
         {ticks.slice(1, -1).map((t) => (
           <div
@@ -583,7 +757,225 @@ export function TimelineOverview({
             />
           </>
         )}
+        </div>
       </div>
+
+      {/* Perfetto-Style Synchronized Dimension Tracks (Hosts & Clients) */}
+      {hasExtraTracks && (
+        <div
+          data-testid="timeline-perfetto-tracks"
+          className="flex max-h-48 flex-col overflow-y-auto rounded-md border bg-background"
+        >
+          {[
+            ...(showHostTracks
+              ? [
+                  {
+                    group: 'hosts' as const,
+                    label: hostTracksLabel,
+                    open: hostsGroupOpen,
+                    toggleOpen: () => setHostsGroupOpen((o) => !o),
+                    tracks: hostTracks,
+                    activeKeys: activeHosts,
+                    onToggleKey: onToggleHostFilter
+                  }
+                ]
+              : []),
+            ...(showClientTracks
+              ? [
+                  {
+                    group: 'clients' as const,
+                    label: clientTracksLabel,
+                    open: clientsGroupOpen,
+                    toggleOpen: () => setClientsGroupOpen((o) => !o),
+                    tracks: clientTracks,
+                    activeKeys: activeClients,
+                    onToggleKey: onToggleClientFilter
+                  }
+                ]
+              : [])
+          ].map((section, sectionIdx) => (
+            <div key={section.group} className={cn(sectionIdx > 0 && 'border-t')}>
+              <button
+                type="button"
+                data-testid={`timeline-track-group-header-${section.group}`}
+                onClick={section.toggleOpen}
+                className="flex w-full items-center gap-1.5 bg-muted/50 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground hover:bg-muted"
+              >
+                {section.open ? (
+                  <ChevronDownIcon className="size-3 shrink-0" />
+                ) : (
+                  <ChevronRightIcon className="size-3 shrink-0" />
+                )}
+                <span>{section.label}</span>
+                <span className="font-mono tabular-nums opacity-80">({section.tracks.length})</span>
+              </button>
+
+              {section.open &&
+                section.tracks.map((track) => {
+                  const isActive = section.activeKeys.includes(track.key);
+                  const trackVisibleBars: {
+                    readonly item: WaterfallItem;
+                    readonly leftPct: number;
+                    readonly widthPct: number;
+                  }[] = [];
+                  if (viewSpanMs > 0) {
+                    for (const item of track.items) {
+                      if (item.endTs < viewStart || item.startTs > viewEnd) continue;
+                      const rawLeft = tsToPct(item.startTs);
+                      const rawRight = tsToPct(item.endTs);
+                      const leftPct = Math.max(0, Math.min(99.2, rawLeft));
+                      const rightPct = Math.max(leftPct + 1.2, Math.min(100, rawRight));
+                      trackVisibleBars.push({
+                        item,
+                        leftPct,
+                        widthPct: Math.max(1.2, rightPct - leftPct)
+                      });
+                    }
+                  }
+                  const laneHeight = Math.max(4, Math.min(8, Math.floor(20 / track.laneCount)));
+
+                  return (
+                    <div
+                      key={`${section.group}:${track.key}`}
+                      data-testid="timeline-track-row"
+                      data-track-group={section.group}
+                      data-track-key={track.key}
+                      className="flex h-7 items-stretch border-t border-border/60"
+                    >
+                      <button
+                        type="button"
+                        data-testid="timeline-track-label-btn"
+                        aria-pressed={isActive}
+                        title={`${track.label} (${track.count})`}
+                        onClick={() => section.onToggleKey?.(track.key)}
+                        className={cn(
+                          'flex w-36 shrink-0 items-center justify-between gap-1 border-r px-2 text-left text-[11px] transition-colors',
+                          isActive
+                            ? 'bg-primary text-primary-foreground font-medium'
+                            : 'bg-sidebar/40 text-foreground hover:bg-accent'
+                        )}
+                      >
+                        <span className="truncate font-mono text-[10.5px]">{track.label}</span>
+                        <span className="shrink-0 font-mono text-[10px] opacity-75 tabular-nums">
+                          {track.count}
+                        </span>
+                      </button>
+
+                      <div
+                        data-testid="timeline-track-swimlane"
+                        onPointerDown={handlePointerDown}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={(e) => finalizeDrag(e.clientX)}
+                        onDoubleClick={() => {
+                          setDragPct(null);
+                          setZoomWindow(null);
+                          onChangeRange(undefined);
+                        }}
+                        className="relative flex-1 cursor-crosshair overflow-hidden bg-muted/20"
+                      >
+                        {ticks.slice(1, -1).map((t) => (
+                          <div
+                            key={t}
+                            aria-hidden="true"
+                            style={{ left: `${t * 100}%` }}
+                            className="pointer-events-none absolute inset-y-0 w-px bg-border/45"
+                          />
+                        ))}
+
+                        {trackVisibleBars.map(({ item: bar, leftPct, widthPct }) => {
+                          const topPct = (bar.lane / track.laneCount) * 76 + 12;
+                          const isSelected = bar.id === selectedId;
+                          const toneBar =
+                            bar.tone === 'err'
+                              ? 'bg-status-err'
+                              : bar.tone === 'warn'
+                                ? 'bg-status-warn'
+                                : bar.tone === 'mutation'
+                                  ? 'bg-mutation'
+                                  : bar.tone === 'stream'
+                                    ? 'bg-primary'
+                                    : 'bg-status-ok';
+                          const toneWait =
+                            bar.tone === 'err'
+                              ? 'bg-status-err/45'
+                              : bar.tone === 'warn'
+                                ? 'bg-status-warn/45'
+                                : bar.tone === 'mutation'
+                                  ? 'bg-mutation/45'
+                                  : bar.tone === 'stream'
+                                    ? 'bg-primary/45'
+                                    : 'bg-status-ok/45';
+
+                          return (
+                            <button
+                              key={bar.id}
+                              type="button"
+                              data-testid="timeline-track-bar"
+                              data-record-id={bar.id}
+                              title={bar.label}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectRecord?.(bar.id);
+                              }}
+                              style={{
+                                left: `${leftPct}%`,
+                                width: `${widthPct}%`,
+                                top: `${topPct}%`,
+                                height: `${laneHeight}px`
+                              }}
+                              className={cn(
+                                'absolute flex cursor-pointer overflow-hidden rounded-[2px] p-0',
+                                isSelected && 'z-10 ring-1 ring-foreground'
+                              )}
+                            >
+                              <span style={{ width: `${bar.waitPct}%` }} className={cn('h-full shrink-0', toneWait)} />
+                              <span className={cn('h-full flex-1', toneBar)} />
+                            </button>
+                          );
+                        })}
+
+                        {visibleFramePct && (
+                          <div
+                            aria-hidden="true"
+                            style={{
+                              left: `${visibleFramePct.left}%`,
+                              width: `${Math.min(100 - visibleFramePct.left, visibleFramePct.width)}%`
+                            }}
+                            className="pointer-events-none absolute inset-y-0 z-10 border-x border-dashed border-primary/70 bg-primary/5"
+                          />
+                        )}
+
+                        {activeRangePct && (
+                          <>
+                            <div
+                              aria-hidden="true"
+                              style={{ left: 0, width: `${activeRangePct[0]}%` }}
+                              className="pointer-events-none absolute inset-y-0 z-20 bg-background/60"
+                            />
+                            <div
+                              aria-hidden="true"
+                              style={{ left: `${activeRangePct[1]}%`, right: 0 }}
+                              className="pointer-events-none absolute inset-y-0 z-20 bg-background/60"
+                            />
+                            <div
+                              aria-hidden="true"
+                              style={{
+                                left: `${activeRangePct[0]}%`,
+                                width: `${Math.max(0.5, activeRangePct[1] - activeRangePct[0])}%`
+                              }}
+                              className="pointer-events-none absolute inset-y-0 z-30 border-x border-primary/80 bg-primary/6"
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

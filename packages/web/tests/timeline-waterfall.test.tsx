@@ -174,4 +174,69 @@ describe('TimelineOverview Chrome DevTools waterfall UX', () => {
     fireEvent.click(screen.getByTestId('timeline-zoom-reset-btn'));
     expect(zoomReadout.textContent).toBe('1.0×');
   });
+
+  it('renders Perfetto-style Host and Client timeline tracks with synchronized bars, track-label filtering, and record selection', () => {
+    const multiRecords: TrafficRecord[] = [
+      { ...makeRecord('h1', base, 60, 40, 200), host: 'api.alpha.test', client: { id: 'local:Chrome', kind: 'local', label: 'local:Chrome' } },
+      { ...makeRecord('h2', base + 150, 80, 50, 503), host: 'cdn.beta.test', client: { id: 'lan:192.168.1.42', kind: 'lan', label: 'QA Phone' } },
+      { ...makeRecord('h3', base + 350, 40, 60, 200), host: 'api.alpha.test', client: { id: 'lan:192.168.1.42', kind: 'lan', label: 'QA Phone' } }
+    ];
+    const onToggleHost = vi.fn();
+    const onToggleClient = vi.fn();
+    const onSelectRecord = vi.fn();
+    const onChangeRange = vi.fn();
+
+    render(
+      <TimelineOverview
+        records={multiRecords}
+        onChangeRange={onChangeRange}
+        onToggleHostFilter={onToggleHost}
+        onToggleClientFilter={onToggleClient}
+        onSelectRecord={onSelectRecord}
+        title="Timeline Waterfall"
+        clearLabel="Reset range"
+        hostTracksLabel="Host Tracks"
+        clientTracksLabel="Client Tracks"
+      />
+    );
+
+    // Extra tracks are hidden by default until toggled on
+    expect(screen.queryByTestId('timeline-perfetto-tracks')).toBeNull();
+
+    // Enable Host Tracks
+    fireEvent.click(screen.getByTestId('timeline-toggle-hosts-tracks'));
+    expect(screen.getByTestId('timeline-perfetto-tracks')).toBeTruthy();
+    const hostRows = screen.getAllByTestId('timeline-track-row');
+    expect(hostRows).toHaveLength(2);
+    expect(hostRows[0]?.getAttribute('data-track-group')).toBe('hosts');
+    expect(hostRows[0]?.getAttribute('data-track-key')).toBe('api.alpha.test');
+
+    // Click host track label -> toggles host filter
+    const hostLabelBtns = screen.getAllByTestId('timeline-track-label-btn');
+    fireEvent.click(hostLabelBtns[0]!);
+    expect(onToggleHost).toHaveBeenCalledWith('api.alpha.test');
+
+    // Enable Client Tracks alongside Host Tracks (both dimensions visible simultaneously!)
+    fireEvent.click(screen.getByTestId('timeline-toggle-clients-tracks'));
+    const allTrackRows = screen.getAllByTestId('timeline-track-row');
+    expect(allTrackRows).toHaveLength(4); // 2 hosts + 2 clients
+    const clientRows = allTrackRows.filter((r) => r.getAttribute('data-track-group') === 'clients');
+    expect(clientRows).toHaveLength(2);
+    expect(clientRows.map((r) => r.getAttribute('data-track-key'))).toContain('lan:192.168.1.42');
+
+    // Click client track label -> toggles client filter
+    const allLabelBtns = screen.getAllByTestId('timeline-track-label-btn');
+    fireEvent.click(allLabelBtns[2]!);
+    expect(onToggleClient).toHaveBeenCalledWith('lan:192.168.1.42');
+
+    // Click a request slice bar inside a Perfetto track -> selects that record
+    const trackBars = screen.getAllByTestId('timeline-track-bar');
+    expect(trackBars.length).toBeGreaterThanOrEqual(6); // 3 bars in host tracks + 3 in client tracks
+    fireEvent.click(trackBars[0]!);
+    expect(onSelectRecord).toHaveBeenCalledWith('h1');
+
+    // Collapse Host group header -> leaves only the 2 Client rows visible
+    fireEvent.click(screen.getByTestId('timeline-track-group-header-hosts'));
+    expect(screen.getAllByTestId('timeline-track-row')).toHaveLength(2);
+  });
 });
