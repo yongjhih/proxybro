@@ -2,6 +2,13 @@ import {
   DEFAULT_BIND_HOST,
   DEFAULT_PORT,
   encodeViewParams,
+  type ApiCollection,
+  type ApiCollectionRunResult,
+  type ApiEnvVariable,
+  type ApiEnvironment,
+  type ApiRequestItem,
+  type ApiResponseSnapshot,
+  type ApiRunItemResult,
   type FailoverRelayConfig,
   type HeaderRule,
   type MockRule,
@@ -19,7 +26,10 @@ import {
   type StreamCloseRequest,
   type StreamRule,
   type TrafficRecord,
-  type ViewState
+  type ViewState,
+  type WorkbenchAiSkillName,
+  type WorkbenchAiSkillResult,
+  type WorkbenchSnapshot
 } from '@proxybro/core';
 
 export interface ProxybroClientOptions {
@@ -408,7 +418,13 @@ export class ProxybroClient {
 
   async resendRecord(
     id: string,
-    overrides?: { method?: string; url?: string; headers?: Record<string, string | string[]>; body?: string },
+    overrides?: {
+      method?: string;
+      url?: string;
+      query?: Record<string, string>;
+      headers?: Record<string, string | string[]>;
+      body?: string;
+    },
     writeToken?: string
   ): Promise<TrafficRecord> {
     const res = await this.request<{ record: TrafficRecord }>(
@@ -602,6 +618,150 @@ export class ProxybroClient {
       method: 'POST',
       body: JSON.stringify(view)
     });
+  }
+
+  // === API Workbench (Collections, Environments, Request Runner, Importer & AI Skills) ===
+
+  getWorkbench(): Promise<WorkbenchSnapshot> {
+    return this.request<WorkbenchSnapshot>('/api/workbench');
+  }
+
+  async upsertCollection(
+    input: { readonly id?: string; readonly name: string; readonly description?: string; readonly requests?: readonly ApiRequestItem[] },
+    writeToken?: string
+  ): Promise<ApiCollection> {
+    const res = await this.request<{ collection: ApiCollection }>(
+      '/api/workbench/collections',
+      { method: 'POST', body: JSON.stringify(input) },
+      writeToken
+    );
+    return res.collection;
+  }
+
+  deleteCollection(id: string, writeToken?: string): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>(
+      `/api/workbench/collections/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      writeToken
+    );
+  }
+
+  async saveRequestToCollection(
+    collectionId: string,
+    request: ApiRequestItem,
+    writeToken?: string
+  ): Promise<ApiCollection> {
+    const res = await this.request<{ collection: ApiCollection }>(
+      `/api/workbench/collections/${encodeURIComponent(collectionId)}/requests`,
+      { method: 'POST', body: JSON.stringify({ request }) },
+      writeToken
+    );
+    return res.collection;
+  }
+
+  async deleteRequestFromCollection(
+    collectionId: string,
+    requestId: string,
+    writeToken?: string
+  ): Promise<ApiCollection> {
+    const res = await this.request<{ collection: ApiCollection }>(
+      `/api/workbench/collections/${encodeURIComponent(collectionId)}/requests/${encodeURIComponent(requestId)}`,
+      { method: 'DELETE' },
+      writeToken
+    );
+    return res.collection;
+  }
+
+  async upsertEnvironment(
+    input: { readonly id?: string; readonly name: string; readonly variables: readonly ApiEnvVariable[] },
+    writeToken?: string
+  ): Promise<ApiEnvironment> {
+    const res = await this.request<{ environment: ApiEnvironment }>(
+      '/api/workbench/environments',
+      { method: 'POST', body: JSON.stringify(input) },
+      writeToken
+    );
+    return res.environment;
+  }
+
+  deleteEnvironment(id: string, writeToken?: string): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>(
+      `/api/workbench/environments/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      writeToken
+    );
+  }
+
+  async setActiveEnvironment(environmentId: string | null, writeToken?: string): Promise<string | null> {
+    const res = await this.request<{ activeEnvironmentId: string | null }>(
+      '/api/workbench/active-environment',
+      { method: 'PATCH', body: JSON.stringify({ environmentId }) },
+      writeToken
+    );
+    return res.activeEnvironmentId;
+  }
+
+  async sendApiRequest(
+    request: ApiRequestItem,
+    opts?: { readonly environmentId?: string; readonly viaProxy?: boolean },
+    writeToken?: string
+  ): Promise<ApiRunItemResult> {
+    const res = await this.request<{ result: ApiRunItemResult }>(
+      '/api/workbench/send',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          request,
+          ...(opts?.environmentId ? { environmentId: opts.environmentId } : {}),
+          ...(opts?.viaProxy !== undefined ? { viaProxy: opts.viaProxy } : {})
+        })
+      },
+      writeToken
+    );
+    return res.result;
+  }
+
+  async runCollection(
+    collectionId: string,
+    opts?: { readonly environmentId?: string; readonly viaProxy?: boolean },
+    writeToken?: string
+  ): Promise<ApiCollectionRunResult> {
+    const res = await this.request<{ result: ApiCollectionRunResult }>(
+      `/api/workbench/collections/${encodeURIComponent(collectionId)}/run`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(opts?.environmentId ? { environmentId: opts.environmentId } : {}),
+          ...(opts?.viaProxy !== undefined ? { viaProxy: opts.viaProxy } : {})
+        })
+      },
+      writeToken
+    );
+    return res.result;
+  }
+
+  importWorkbench(
+    source: string,
+    writeToken?: string
+  ): Promise<{ format: string; collection: ApiCollection; environment?: ApiEnvironment }> {
+    return this.request(
+      '/api/workbench/import',
+      { method: 'POST', body: JSON.stringify({ source }) },
+      writeToken
+    );
+  }
+
+  async runWorkbenchAiSkill(input: {
+    readonly skill: WorkbenchAiSkillName;
+    readonly request: ApiRequestItem;
+    readonly response?: ApiResponseSnapshot;
+    readonly missingVars?: readonly string[];
+  }): Promise<WorkbenchAiSkillResult> {
+    const res = await this.request<{ result: WorkbenchAiSkillResult }>('/api/workbench/ai/skill', {
+      method: 'POST',
+      body: JSON.stringify(input)
+    });
+    return res.result;
   }
 }
 

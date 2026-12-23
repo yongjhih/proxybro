@@ -764,13 +764,15 @@ export class ProxyEngine {
   }
 
   /**
-   * Resends a captured request (as-is or edited), preserving original client attribution.
+   * Resends a captured request (as-is or edited with URL, query params, headers, method, or body overrides),
+   * preserving original client attribution.
    */
   async resendRequest(
     original: TrafficRecord,
     overrides: {
       readonly method?: string;
       readonly url?: string;
+      readonly query?: Record<string, string>;
       readonly headers?: Record<string, string | string[]>;
       readonly body?: string;
       readonly callerClientIp?: string;
@@ -778,8 +780,13 @@ export class ProxyEngine {
   ): Promise<TrafficRecord> {
     const startedAt = Date.now();
     const method = (overrides.method ?? original.method).toUpperCase();
-    const url = overrides.url ?? original.url;
-    const parsed = new URL(url);
+    const parsed = new URL(overrides.url ?? original.url);
+    if (overrides.query) {
+      for (const [k, v] of Object.entries(overrides.query)) {
+        if (k.trim()) parsed.searchParams.set(k, v);
+      }
+    }
+    const url = parsed.toString();
     if (
       this.options.blockRemoteLocalhost &&
       overrides.callerClientIp &&
@@ -787,7 +794,15 @@ export class ProxyEngine {
     ) {
       throw new Error('proxybro: remote resend target blocked by localhost SSRF guard');
     }
-    const headers = overrides.headers ?? original.requestHeaders;
+    const rawHeaders = overrides.headers ?? original.requestHeaders;
+    const headers: Record<string, string | string[]> = {};
+    for (const [k, v] of Object.entries(rawHeaders)) {
+      const lk = k.toLowerCase();
+      // Drop stale Host / Content-Length when URL or body is edited so upstream receives accurate values
+      if (lk === 'host' || lk === 'content-length') continue;
+      headers[k] = v;
+    }
+    headers['host'] = parsed.host;
     const bodyBuf =
       overrides.body !== undefined
         ? Buffer.from(overrides.body, 'utf8')

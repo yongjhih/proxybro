@@ -12,7 +12,8 @@
   "dependencies": {
     "@proxybro/core": "*",
     "@proxybro/devices": "*",
-    "@proxybro/proxy": "*"
+    "@proxybro/proxy": "*",
+    "@proxybro/workbench": "*"
   },
   "scripts": {
     "build": "tsc -b"

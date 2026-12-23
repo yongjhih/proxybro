@@ -24,6 +24,7 @@ export {
 } from './hooks/use-layout-posture';
 export { VimProvider, useGlobalVimMode } from './lib/vim-context';
 export { AiChatPane } from './components/AiChatPane';
+export { ApiWorkbenchPane, type ApiWorkbenchPaneProps } from './components/ApiWorkbenchPane';
 export { BodyViewerEditor } from './components/BodyViewerEditor';
 export { MockDialog } from './components/MockDialog';
 export {

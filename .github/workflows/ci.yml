@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck & Build all 8 packages
+      - name: Typecheck & Build all 9 packages
         run: |
           npm run build
           npm run typecheck

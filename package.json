@@ -19,7 +19,7 @@
     "docker:build": "docker build -t proxybro:local .",
     "build:docs-app": "npm --workspace=@proxybro/web run build && node -e \"const fs=require('node:fs');fs.rmSync('docs/app',{recursive:true,force:true});fs.cpSync('packages/web/dist','docs/app',{recursive:true});\"",
     "build:dmg": "node scripts/build-macos-dmg.mjs",
-    "typecheck": "tsc -b packages/core packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/ui run typecheck && npm --workspace=@proxybro/web run typecheck",
+    "typecheck": "tsc -b packages/core packages/workbench packages/proxy packages/devices packages/client packages/server packages/cli && npm --workspace=@proxybro/ui run typecheck && npm --workspace=@proxybro/web run typecheck",
     "test": "vitest run",
     "test:boundaries": "vitest run tests/boundaries.test.ts",
     "test:coverage": "vitest run --coverage",

@@ -28,14 +28,15 @@
 
 ## Architecture & Packages
 
-One Node.js process on port `8888`, structured as eight strictly isolated npm workspaces (cross-boundary imports fail automated tests):
+One Node.js process on port `8888`, structured as nine strictly isolated npm workspaces (cross-boundary imports fail automated tests):
 
 | Package | Purpose |
 |---|---|
-| `packages/core` | Zero-dependency isomorphic domain types, i18n locales (`zh-TW`/`en`/`ja`/`ko`), URL pattern matcher, query parser, decoders, recipes, validation helpers |
+| `packages/core` | Zero-dependency isomorphic domain types, i18n locales (`zh-TW`/`en`/`ja`/`ko`), URL pattern matcher, query parser, decoders, recipes, Workbench interpolation/assertions/cURL, validation helpers |
 | `packages/proxy` | HTTP/1.1 + HTTPS MITM proxy, WS/SSE capture, mock/forward/header/stream engines, throttling, upstream proxy, SSRF guard |
 | `packages/devices` | USB (`adb reverse`) tunnel orchestration, LAN device registry, and passkey approval state |
-| `packages/server` | Unified `:8888` multiplexer, `~/.proxybro` persistence, bounded 50,000-record store, `/api/*`, `/mcp`, `/app/mcp` |
+| `packages/workbench` | Postman-style API Workbench engine: Collections & Environments store, request/collection runner with variable chaining & SSRF guard, Postman v2.1 / OpenAPI 3 / cURL importer, AI Agent Skills (`/gen-tests`, `/parameterize`, `/diagnose`, `/to-mock`) |
+| `packages/server` | Unified `:8888` multiplexer, `~/.proxybro` persistence, bounded 50,000-record store, `/api/*`, `/api/workbench/*`, `/mcp`, `/app/mcp` |
 | `packages/client` | Zero-React typed HTTP API, live SSE, loopback port discovery, WebAuthn Passkey helpers, and offline sample fixtures shared by CLI, Web, Mobile WebView, and e2e tests |
 | `packages/cli` | `proxybro` CLI executable |
 | `packages/ui` | Reusable React + Tailwind v4 + `shadcn/ui` (Base UI) components, Vim Mode, Shiki highlighting, 4-language i18n, and `HostBridge` shared across Web, Desktop, and Mobile WebView |

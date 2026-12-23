@@ -370,10 +370,22 @@ export async function runCli(
       const method = flagOne(flags, 'method');
       const url = flagOne(flags, 'url');
       const body = flagOne(flags, 'body');
+      const query: Record<string, string> = {};
+      for (const q of flags.get('query') ?? []) {
+        const idx = q.indexOf('=');
+        if (idx > 0) query[q.slice(0, idx)] = q.slice(idx + 1);
+      }
+      const headers: Record<string, string> = {};
+      for (const h of flags.get('header') ?? []) {
+        const idx = h.indexOf(':');
+        if (idx > 0) headers[h.slice(0, idx).trim()] = h.slice(idx + 1).trim();
+      }
       const rec = await client.resendRecord(id, {
         ...(method ? { method } : {}),
         ...(url ? { url } : {}),
-        ...(body ? { body } : {})
+        ...(Object.keys(query).length > 0 ? { query } : {}),
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        ...(body !== undefined ? { body } : {})
       });
       io.stdout(asJson ? JSON.stringify(rec, null, 2) : `Resent -> ${rec.id} (${rec.status ?? 'ERR'})`);
       return 0;
@@ -654,6 +666,92 @@ export async function runCli(
         )
       );
       return 0;
+    }
+
+    if (cmd === 'send') {
+      const method = (positional[1] ?? 'GET').toUpperCase();
+      const urlArg = positional[2] ?? '';
+      if (!urlArg) {
+        io.stderr('Usage: proxybro send <METHOD> <URL> [--header "K: V"] [--body "..."] [--env <envId>] [--direct]');
+        return 1;
+      }
+      const headers: Record<string, string> = {};
+      for (const h of flags.get('header') ?? []) {
+        const idx = h.indexOf(':');
+        if (idx > 0) headers[h.slice(0, idx).trim()] = h.slice(idx + 1).trim();
+      }
+      const bodyStr = flagOne(flags, 'body');
+      const envId = flagOne(flags, 'env');
+      const result = await client.sendApiRequest(
+        {
+          id: `cli-${Date.now().toString(36)}`,
+          name: `${method} ${urlArg}`,
+          method,
+          url: urlArg,
+          headers,
+          ...(bodyStr !== undefined ? { body: bodyStr } : {}),
+          assertions: [],
+          extractors: [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        },
+        { ...(envId ? { environmentId: envId } : {}), viaProxy: !flags.has('direct') }
+      );
+      io.stdout(JSON.stringify(result, null, 2));
+      return result.passed && !result.error ? 0 : 1;
+    }
+
+    if (cmd === 'run') {
+      const colId = positional[1];
+      if (!colId) {
+        io.stderr('Usage: proxybro run <collectionId> [--env <envId>] [--direct]');
+        return 1;
+      }
+      const envId = flagOne(flags, 'env');
+      const result = await client.runCollection(colId, {
+        ...(envId ? { environmentId: envId } : {}),
+        viaProxy: !flags.has('direct')
+      });
+      io.stdout(JSON.stringify(result, null, 2));
+      return result.passed ? 0 : 1;
+    }
+
+    if (cmd === 'collection' || cmd === 'collections') {
+      const sub = positional[1] ?? 'list';
+      if (sub === 'list') {
+        const wb = await client.getWorkbench();
+        io.stdout(JSON.stringify(wb.collections, null, 2));
+        return 0;
+      }
+      if (sub === 'import' && positional[2]) {
+        const arg = positional[2];
+        const source = existsSync(arg) ? readFileSync(arg, 'utf8') : arg;
+        const imported = await client.importWorkbench(source);
+        io.stdout(JSON.stringify(imported, null, 2));
+        return 0;
+      }
+      if (sub === 'delete' && positional[2]) {
+        io.stdout(JSON.stringify(await client.deleteCollection(positional[2])));
+        return 0;
+      }
+      io.stderr('Usage: proxybro collection <list|import <file-or-source>|delete <id>>');
+      return 1;
+    }
+
+    if (cmd === 'env' || cmd === 'envs') {
+      const sub = positional[1] ?? 'list';
+      if (sub === 'list') {
+        const wb = await client.getWorkbench();
+        io.stdout(JSON.stringify({ activeEnvironmentId: wb.activeEnvironmentId, environments: wb.environments }, null, 2));
+        return 0;
+      }
+      if (sub === 'use' && positional[2]) {
+        const activeEnvironmentId = await client.setActiveEnvironment(positional[2] === 'none' ? null : positional[2]);
+        io.stdout(JSON.stringify({ activeEnvironmentId }));
+        return 0;
+      }
+      io.stderr('Usage: proxybro env <list|use <envId|none>>');
+      return 1;
     }
 
     io.stderr(`Unknown command: ${cmd}. Run "proxybro help".`);

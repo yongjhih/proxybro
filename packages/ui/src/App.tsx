@@ -13,8 +13,13 @@ import {
   matchMethod,
   matchUrlPattern,
   matchesViewFilter,
+  parseCurlCommand,
   resolveLocale,
   summarizeSidebar,
+  trafficRecordToApiRequest,
+  type ApiCollection,
+  type ApiEnvironment,
+  type ApiRequestItem,
   type FailoverRelayConfig,
   type HeaderRule,
   type Locale,
@@ -83,6 +88,7 @@ import {
   WifiOffIcon
 } from 'lucide-react';
 import { AiChatPane } from './components/AiChatPane';
+import { ApiWorkbenchPane } from './components/ApiWorkbenchPane';
 import { MockDialog } from './components/MockDialog';
 import {
   HostPasskeyApprovalDialog,
@@ -279,6 +285,24 @@ export function App(props?: ProxybroAppProps) {
   const [sessions, setSessions] = useState<readonly PairedSessionView[]>([]);
 
   // Responsive layout states (Desktop / Duo Foldable / Tablet / Narrow Phone)
+  const [workspaceMode, setWorkspaceMode] = useState<'traffic' | 'workbench'>('traffic');
+  const [wbCollections, setWbCollections] = useState<readonly ApiCollection[]>([]);
+  const [wbEnvironments, setWbEnvironments] = useState<readonly ApiEnvironment[]>([]);
+  const [wbActiveEnvId, setWbActiveEnvId] = useState<string | null>(null);
+  const [wbActiveColId, setWbActiveColId] = useState<string | null>(null);
+  const [wbDraft, setWbDraft] = useState<ApiRequestItem>(() => ({
+    id: 'req-draft-1',
+    name: 'GET /v2/feed',
+    method: 'GET',
+    url: 'https://api.example.test/v2/feed',
+    headers: { accept: 'application/json' },
+    assertions: [
+      { id: 'a-init', name: 'Status is 200', source: 'status', operator: 'eq', expected: '200', enabled: true }
+    ],
+    extractors: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  }));
   const [tabletSidebarOpen, setTabletSidebarOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'sidebar' | 'traffic' | 'inspector' | 'chat'>('traffic');
@@ -411,6 +435,14 @@ export function App(props?: ProxybroAppProps) {
       setHeaderRules(hList);
       setStreamRules(sList);
       setSettings(cfg);
+      void client
+        .getWorkbench()
+        .then((wb) => {
+          setWbCollections(wb.collections);
+          setWbEnvironments(wb.environments);
+          setWbActiveEnvId(wb.activeEnvironmentId);
+        })
+        .catch(() => {});
 
       if (health.isLoopback) {
         const [sessList, pending, pendingSec] = await Promise.all([
@@ -1754,6 +1786,40 @@ export function App(props?: ProxybroAppProps) {
                 </span>
               </Badge>
             </button>
+            <div
+              role="group"
+              aria-label="Workspace mode"
+              className="flex items-center rounded-md border bg-background p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                data-testid="topbar-mode-traffic"
+                aria-pressed={workspaceMode === 'traffic'}
+                onClick={() => setWorkspaceMode('traffic')}
+                className={cn(
+                  'rounded px-2 py-0.5 font-medium transition-colors',
+                  workspaceMode === 'traffic'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {t.workspaceModeTraffic}
+              </button>
+              <button
+                type="button"
+                data-testid="topbar-mode-workbench"
+                aria-pressed={workspaceMode === 'workbench'}
+                onClick={() => setWorkspaceMode('workbench')}
+                className={cn(
+                  'rounded px-2 py-0.5 font-medium transition-colors',
+                  workspaceMode === 'workbench'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {t.workspaceModeWorkbench}
+              </button>
+            </div>
           </div>
 
           <div className="relative flex min-w-36 flex-1 items-center">
@@ -1967,6 +2033,7 @@ export function App(props?: ProxybroAppProps) {
         </header>
 
         {/* Filter Chips Bar (horizontally scrollable on narrow phone, zero page overflow) */}
+        {workspaceMode === 'traffic' && (
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b bg-card px-2.5 py-1.5 text-xs sm:px-3">
           <ToggleGroup
             multiple
@@ -2191,8 +2258,271 @@ export function App(props?: ProxybroAppProps) {
             )}
           </div>
         </div>
+        )}
 
-        {/* Multi-Form-Factor Workspace (Desktop 3-pane, Tablet Landscape 3-pane, Tablet Portrait Split, Foldable Book & Tabletop, Phone) */}
+        {workspaceMode === 'workbench' ? (
+          <ApiWorkbenchPane
+            collections={wbCollections}
+            environments={wbEnvironments}
+            activeEnvironmentId={wbActiveEnvId}
+            draftRequest={wbDraft}
+            activeCollectionId={wbActiveColId}
+            connected={connected}
+            messages={t}
+            onChangeDraft={setWbDraft}
+            onSelectRequest={(colId, req) => {
+              setWbActiveColId(colId);
+              setWbDraft(req);
+            }}
+            onCreateCollection={async (name) => {
+              if (!connected) {
+                const now = Date.now();
+                const created: ApiCollection = {
+                  id: `col-local-${now.toString(36)}`,
+                  name,
+                  requests: [],
+                  createdAt: now,
+                  updatedAt: now
+                };
+                setWbCollections((prev) => [...prev, created]);
+                setWbActiveColId(created.id);
+                return created;
+              }
+              let created: ApiCollection | undefined;
+              await executeWithWritePasskey(`POST /api/workbench/collections (${name})`, async (wt) => {
+                created = await client.upsertCollection({ name }, wt);
+                const wb = await client.getWorkbench();
+                setWbCollections(wb.collections);
+                setWbActiveColId(created.id);
+              });
+              return created;
+            }}
+            onDeleteCollection={async (id) => {
+              if (!connected) {
+                setWbCollections((prev) => prev.filter((c) => c.id !== id));
+                return;
+              }
+              await executeWithWritePasskey(`DELETE /api/workbench/collections/${id}`, async (wt) => {
+                await client.deleteCollection(id, wt);
+                const wb = await client.getWorkbench();
+                setWbCollections(wb.collections);
+              });
+            }}
+            onSaveRequest={async (collectionId, request) => {
+              if (!connected) {
+                setWbCollections((prev) =>
+                  prev.map((c) => {
+                    if (c.id !== collectionId) return c;
+                    const exists = c.requests.some((r) => r.id === request.id);
+                    return {
+                      ...c,
+                      requests: exists
+                        ? c.requests.map((r) => (r.id === request.id ? request : r))
+                        : [...c.requests, request],
+                      updatedAt: Date.now()
+                    };
+                  })
+                );
+                setWbActiveColId(collectionId);
+                return;
+              }
+              await executeWithWritePasskey(`POST /api/workbench/collections/${collectionId}/requests`, async (wt) => {
+                await client.saveRequestToCollection(collectionId, request, wt);
+                const wb = await client.getWorkbench();
+                setWbCollections(wb.collections);
+                setWbActiveColId(collectionId);
+              });
+            }}
+            onDeleteRequest={async (collectionId, requestId) => {
+              if (!connected) {
+                setWbCollections((prev) =>
+                  prev.map((c) =>
+                    c.id === collectionId ? { ...c, requests: c.requests.filter((r) => r.id !== requestId) } : c
+                  )
+                );
+                return;
+              }
+              await executeWithWritePasskey(
+                `DELETE /api/workbench/collections/${collectionId}/requests/${requestId}`,
+                async (wt) => {
+                  await client.deleteRequestFromCollection(collectionId, requestId, wt);
+                  const wb = await client.getWorkbench();
+                  setWbCollections(wb.collections);
+                }
+              );
+            }}
+            onSelectEnvironment={async (envId) => {
+              setWbActiveEnvId(envId);
+              if (!connected) return;
+              await executeWithWritePasskey('PATCH /api/workbench/active-environment', async (wt) => {
+                setWbActiveEnvId(await client.setActiveEnvironment(envId, wt));
+              });
+            }}
+            onUpsertEnvironment={async (input) => {
+              if (!connected) {
+                const now = Date.now();
+                const env: ApiEnvironment = {
+                  id: input.id ?? `env-local-${now.toString(36)}`,
+                  name: input.name,
+                  variables: input.variables,
+                  createdAt: now,
+                  updatedAt: now
+                };
+                setWbEnvironments((prev) =>
+                  prev.some((e) => e.id === env.id) ? prev.map((e) => (e.id === env.id ? env : e)) : [...prev, env]
+                );
+                setWbActiveEnvId(env.id);
+                return env;
+              }
+              let saved: ApiEnvironment | undefined;
+              await executeWithWritePasskey(`POST /api/workbench/environments (${input.name})`, async (wt) => {
+                saved = await client.upsertEnvironment(input, wt);
+                const wb = await client.getWorkbench();
+                setWbEnvironments(wb.environments);
+                setWbActiveEnvId(wb.activeEnvironmentId);
+              });
+              return saved;
+            }}
+            onSendRequest={async (request, viaProxy) => {
+              if (!connected) {
+                return {
+                  requestId: request.id,
+                  requestName: request.name,
+                  method: request.method,
+                  resolvedUrl: request.url,
+                  missingVars: [],
+                  response: {
+                    status: 200,
+                    statusText: 'OK (Offline Preview)',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ ok: true, preview: true, url: request.url }, null, 2),
+                    byteLength: 64,
+                    durationMs: 12,
+                    url: request.url,
+                    method: request.method
+                  },
+                  assertions: [],
+                  extractedVars: {},
+                  passed: true,
+                  durationMs: 12
+                };
+              }
+              return client.sendApiRequest(request, {
+                ...(wbActiveEnvId ? { environmentId: wbActiveEnvId } : {}),
+                viaProxy
+              });
+            }}
+            onRunCollection={async (collectionId, viaProxy) => {
+              if (!connected) {
+                const col = wbCollections.find((c) => c.id === collectionId);
+                const now = Date.now();
+                return {
+                  collectionId,
+                  collectionName: col?.name ?? 'Collection',
+                  startedAt: now,
+                  finishedAt: now + 10,
+                  totalRequests: col?.requests.length ?? 0,
+                  passedRequests: col?.requests.length ?? 0,
+                  failedRequests: 0,
+                  totalAssertions: 0,
+                  passedAssertions: 0,
+                  passed: true,
+                  items: []
+                };
+              }
+              return client.runCollection(collectionId, {
+                ...(wbActiveEnvId ? { environmentId: wbActiveEnvId } : {}),
+                viaProxy
+              });
+            }}
+            onImportSource={async (source) => {
+              if (!connected) {
+                const parsed = parseCurlCommand(source);
+                if (!parsed) throw new Error('Offline mode supports cURL import; connect server for Postman/OpenAPI.');
+                const now = Date.now();
+                const col: ApiCollection = {
+                  id: `col-curl-${now.toString(36)}`,
+                  name: `cURL (${parsed.name})`,
+                  requests: [parsed],
+                  createdAt: now,
+                  updatedAt: now
+                };
+                setWbCollections((prev) => [...prev, col]);
+                setWbActiveColId(col.id);
+                return { format: 'curl', collection: col };
+              }
+              const res = await client.importWorkbench(source);
+              const wb = await client.getWorkbench();
+              setWbCollections(wb.collections);
+              setWbEnvironments(wb.environments);
+              setWbActiveEnvId(wb.activeEnvironmentId);
+              setWbActiveColId(res.collection.id);
+              return { format: res.format, collection: res.collection };
+            }}
+            onRunAiSkill={async (input) => {
+              if (!connected) {
+                if (input.skill === 'parameterize') {
+                  try {
+                    const u = new URL(input.request.url);
+                    return {
+                      skill: 'parameterize',
+                      summary: 'Extracted {{baseUrl}} from URL.',
+                      suggestedEnvVars: [{ key: 'baseUrl', value: u.origin, enabled: true }],
+                      suggestedRequest: { url: `{{baseUrl}}${u.pathname}${u.search}` }
+                    };
+                  } catch {
+                    return { skill: 'parameterize', summary: 'URL already parameterized.' };
+                  }
+                }
+                return {
+                  skill: input.skill,
+                  summary: `Preview ${input.skill} completed for ${input.request.method} ${input.request.url}.`,
+                  ...(input.skill === 'gen-tests'
+                    ? {
+                        suggestedAssertions: [
+                          { id: 'ai-s', name: 'Status is 200', source: 'status', operator: 'eq', expected: '200', enabled: true },
+                          { id: 'ai-l', name: 'Latency <= 500ms', source: 'latencyMs', operator: 'lte', expected: '500', enabled: true }
+                        ]
+                      }
+                    : {})
+                };
+              }
+              return client.runWorkbenchAiSkill(input);
+            }}
+            onCreateMockFromSuggestion={async (mock) => {
+              const payload = {
+                name: mock.name,
+                method: mock.method,
+                urlPattern: mock.urlPattern,
+                action: 'respond' as const,
+                status: mock.status,
+                body: mock.body,
+                headers: mock.headers ?? { 'content-type': 'application/json' },
+                clientScope: { mode: 'all' as const }
+              };
+              if (!connected) {
+                const now = Date.now();
+                setMocks((prev) => [
+                  {
+                    id: `mock-wb-${now.toString(36)}`,
+                    ...payload,
+                    enabled: true,
+                    hitCount: 0,
+                    createdAt: now,
+                    updatedAt: now
+                  },
+                  ...prev
+                ]);
+                return;
+              }
+              await executeWithWritePasskey(`POST /api/mocks (${mock.name})`, async (wt) => {
+                await client.createMock(payload, wt);
+                setMocks(await client.listMocks());
+              });
+            }}
+          />
+        ) : (
+        /* Multi-Form-Factor Workspace (Desktop 3-pane, Tablet Landscape 3-pane, Tablet Portrait Split, Foldable Book & Tabletop, Phone) */
         <div
           data-testid="workspace-root"
           data-inspector-position={effectiveInspectorPosition}
@@ -2669,25 +2999,65 @@ export function App(props?: ProxybroAppProps) {
                 });
                 return createdId;
               }}
-              onResend={(rec) => {
+              onResend={(rec, overrides) => {
                 if (!connected) {
                   const now = Date.now();
+                  let nextUrl = overrides?.url ?? rec.url;
+                  let nextHost = rec.host;
+                  let nextPath = rec.path;
+                  let nextQuery = rec.query;
+                  let nextScheme = rec.scheme;
+                  try {
+                    const parsed = new URL(nextUrl);
+                    nextUrl = parsed.toString();
+                    nextScheme = parsed.protocol.replace(/:$/, '');
+                    nextHost = parsed.host;
+                    nextPath = parsed.pathname || '/';
+                    nextQuery = parsed.search.startsWith('?') ? parsed.search.slice(1) : '';
+                  } catch {
+                    // keep original parts if custom url invalid
+                  }
+                  const nextMethod = (overrides?.method ?? rec.method).toUpperCase();
+                  const nextHeaders = overrides?.headers ?? rec.requestHeaders;
+                  const nextBody =
+                    overrides?.body !== undefined
+                      ? {
+                          encoding: 'utf8' as const,
+                          content: overrides.body,
+                          byteLength: overrides.body.length,
+                          truncated: false
+                        }
+                      : rec.requestBody;
+                  const clonedId = `resend-local-${now}`;
                   setRecords((prev) => {
                     const nextSeq = prev.reduce((max, r) => Math.max(max, r.seq ?? 0), 0) + 1;
                     const cloned: TrafficRecord = {
                       ...rec,
-                      id: `resend-local-${now}`,
+                      id: clonedId,
                       seq: nextSeq,
+                      method: nextMethod,
+                      url: nextUrl,
+                      scheme: nextScheme,
+                      host: nextHost,
+                      path: nextPath,
+                      query: nextQuery,
+                      requestHeaders: nextHeaders,
+                      ...(nextBody ? { requestBody: nextBody } : {}),
                       timing: { ...rec.timing, startedAt: now }
                     };
                     return [cloned, ...prev];
                   });
+                  setView((v) => ({ ...v, selectedRecordId: clonedId }));
                   return;
                 }
                 void executeWithWritePasskey(`POST /api/records/${rec.id}/resend`, async (wt) => {
-                  const resent = await client.resendRecord(rec.id, undefined, wt);
+                  const resent = await client.resendRecord(rec.id, overrides, wt);
                   setView((v) => ({ ...v, selectedRecordId: resent.id }));
                 });
+              }}
+              onOpenInWorkbench={(rec) => {
+                setWbDraft(trafficRecordToApiRequest(rec));
+                setWorkspaceMode('workbench');
               }}
               onToggleArchive={(rec) => {
                 const nextArchived = !rec.archived;
@@ -2801,6 +3171,7 @@ export function App(props?: ProxybroAppProps) {
             </div>
           )}
         </div>
+        )}
 
         {/* Global Vim Mode Status & Command Line Bar (Esc, /, : commands across entire App) */}
         {(vimMode || globalVimCmdOpen) && (

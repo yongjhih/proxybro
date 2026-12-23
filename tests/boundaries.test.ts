@@ -9,8 +9,9 @@ const ALLOWED_WORKSPACE_DEPS: Record<string, readonly string[]> = {
   core: [],
   proxy: ['@proxybro/core'],
   devices: ['@proxybro/core'],
+  workbench: ['@proxybro/core'],
   client: ['@proxybro/core'],
-  server: ['@proxybro/core', '@proxybro/proxy', '@proxybro/devices'],
+  server: ['@proxybro/core', '@proxybro/proxy', '@proxybro/devices', '@proxybro/workbench'],
   cli: ['@proxybro/core', '@proxybro/client', '@proxybro/server'],
   ui: ['@proxybro/core', '@proxybro/client'],
   web: ['@proxybro/core', '@proxybro/client', '@proxybro/ui']
@@ -43,7 +44,7 @@ function extractImportSpecifiers(source: string): string[] {
 }
 
 describe('package import boundaries', () => {
-  it('contains exactly the 8 architectural packages', () => {
+  it('contains exactly the 9 architectural packages', () => {
     const actual = readdirSync(PACKAGES_DIR)
       .filter((name) => statSync(join(PACKAGES_DIR, name)).isDirectory())
       .sort();

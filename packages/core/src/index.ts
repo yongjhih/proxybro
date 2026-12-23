@@ -6,3 +6,4 @@ export * from './decoders.js';
 export * from './secrets.js';
 export * from './view-link.js';
 export * from './recipes.js';
+export * from './workbench.js';

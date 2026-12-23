@@ -16,16 +16,27 @@ import {
   validateHeaderRuleInput,
   validateMockRuleInput,
   validateStreamRuleInput,
+  type ApiEnvironment,
+  type ApiRequestItem,
+  type ApiResponseSnapshot,
   type Locale,
   type PasskeyProof,
   type ProxySettings,
   type RecipeName,
   type SecurityPolicy,
   type StreamCloseMode,
-  type ViewState
+  type ViewState,
+  type WorkbenchAiSkillName
 } from '@proxybro/core';
 import { DeviceRegistry, type ConnectedDevice } from '@proxybro/devices';
 import { ProxyEngine, isLoopbackIp, normalizeIp, type ProxyEngineOptions } from '@proxybro/proxy';
+import {
+  WorkbenchStore,
+  importWorkbenchSource,
+  runApiCollection,
+  runApiRequest,
+  runWorkbenchAiSkill
+} from '@proxybro/workbench';
 import { PasskeyAuthManager, safeStringEqual } from './auth.js';
 import { handleMcpRequest, isMcpWriteTool, type JsonRpcRequest } from './mcp.js';
 import { runTrafficSimulation } from './sim.js';
@@ -117,6 +128,7 @@ function getHeaderStr(req: IncomingMessage, name: string): string | undefined {
 export class ProxybroServer {
   readonly config: ServerConfig;
   readonly store: ProxybroStore;
+  readonly workbench: WorkbenchStore;
   readonly auth: PasskeyAuthManager;
   readonly devices: DeviceRegistry;
   readonly engine: ProxyEngine;
@@ -128,6 +140,7 @@ export class ProxybroServer {
     this.config = config;
     this.actualPort = config.port;
     this.store = new ProxybroStore(config.dataDir, config.maxRecords);
+    this.workbench = new WorkbenchStore(config.dataDir);
     this.auth = new PasskeyAuthManager(config.dataDir);
     this.devices = new DeviceRegistry();
 
@@ -509,6 +522,7 @@ export class ProxybroServer {
 
         const rpcRes = await handleMcpRequest(rpcReq, {
           store: this.store,
+          workbench: this.workbench,
           engine: this.engine,
           proxyPort: this.actualPort,
           readOnly: pathname === '/app/mcp',
@@ -978,6 +992,9 @@ export class ProxybroServer {
           const resent = await this.engine.resendRequest(orig, {
             ...(typeof body.method === 'string' ? { method: body.method } : {}),
             ...(typeof body.url === 'string' ? { url: body.url } : {}),
+            ...(body.query && typeof body.query === 'object'
+              ? { query: body.query as Record<string, string> }
+              : {}),
             ...(typeof body.body === 'string' ? { body: body.body } : {}),
             ...(body.headers && typeof body.headers === 'object'
               ? { headers: body.headers as Record<string, string | string[]> }
@@ -1248,6 +1265,195 @@ export class ProxybroServer {
           rounds
         });
         return sendJson(res, 200, { ok: true, ...result });
+      }
+
+      // === API Workbench (Postman-style Collections, Environments, Runner, Importers & AI Skills) ===
+      if (pathname === '/api/workbench' && method === 'GET') {
+        return sendJson(res, 200, this.workbench.snapshot());
+      }
+
+      if (pathname === '/api/workbench/collections') {
+        if (method === 'GET') {
+          return sendJson(res, 200, { collections: this.workbench.listCollections() });
+        }
+        if (method === 'POST') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const col = this.workbench.upsertCollection({
+            ...(typeof body.id === 'string' ? { id: body.id } : {}),
+            name: typeof body.name === 'string' ? body.name : 'Untitled Collection',
+            ...(typeof body.description === 'string' ? { description: body.description } : {}),
+            ...(Array.isArray(body.requests) ? { requests: body.requests as ApiRequestItem[] } : {})
+          });
+          return sendJson(res, 201, { collection: col });
+        }
+      }
+
+      const wbColDelMatch = /^\/api\/workbench\/collections\/([^/]+)$/.exec(pathname);
+      if (wbColDelMatch && method === 'DELETE') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const ok = this.workbench.deleteCollection(decodeURIComponent(wbColDelMatch[1]!));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+
+      const wbColReqMatch = /^\/api\/workbench\/collections\/([^/]+)\/requests$/.exec(pathname);
+      if (wbColReqMatch && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const colId = decodeURIComponent(wbColReqMatch[1]!);
+        const body = await readJsonBody(req);
+        const reqItem = (body.request ?? body) as ApiRequestItem;
+        if (!reqItem || typeof reqItem.url !== 'string' || !reqItem.url.trim()) {
+          return sendJson(res, 400, { error: 'request.url is required.' });
+        }
+        const col = this.workbench.saveRequestToCollection(colId, {
+          ...reqItem,
+          method: reqItem.method || 'GET',
+          headers: reqItem.headers ?? {},
+          assertions: Array.isArray(reqItem.assertions) ? reqItem.assertions : [],
+          extractors: Array.isArray(reqItem.extractors) ? reqItem.extractors : []
+        });
+        return sendJson(res, 200, { collection: col });
+      }
+
+      const wbColReqDelMatch = /^\/api\/workbench\/collections\/([^/]+)\/requests\/([^/]+)$/.exec(pathname);
+      if (wbColReqDelMatch && method === 'DELETE') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const col = this.workbench.deleteRequestFromCollection(
+          decodeURIComponent(wbColReqDelMatch[1]!),
+          decodeURIComponent(wbColReqDelMatch[2]!)
+        );
+        return sendJson(res, col ? 200 : 404, col ? { collection: col } : { error: 'Collection not found' });
+      }
+
+      const wbColRunMatch = /^\/api\/workbench\/collections\/([^/]+)\/run$/.exec(pathname);
+      if (wbColRunMatch && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const col = this.workbench.getCollection(decodeURIComponent(wbColRunMatch[1]!));
+        if (!col) return sendJson(res, 404, { error: 'Collection not found' });
+        const body = await readJsonBody(req);
+        const env =
+          typeof body.environmentId === 'string'
+            ? this.workbench.getEnvironment(body.environmentId)
+            : this.workbench.getActiveEnvironment();
+        const result = await runApiCollection(col, {
+          ...(env ? { environment: env } : {}),
+          blockLoopbackTargets: !isLoopback,
+          ...(body.viaProxy !== false ? { proxyUrl: `http://127.0.0.1:${this.actualPort}` } : {})
+        });
+        return sendJson(res, 200, { result });
+      }
+
+      if (pathname === '/api/workbench/environments') {
+        if (method === 'GET') {
+          return sendJson(res, 200, {
+            environments: this.workbench.listEnvironments(),
+            activeEnvironmentId: this.workbench.snapshot().activeEnvironmentId
+          });
+        }
+        if (method === 'POST') {
+          if (!this.checkWriteAuth(req, res)) return;
+          const body = await readJsonBody(req);
+          const env = this.workbench.upsertEnvironment({
+            ...(typeof body.id === 'string' ? { id: body.id } : {}),
+            name: typeof body.name === 'string' ? body.name : 'Default Environment',
+            variables: Array.isArray(body.variables) ? (body.variables as ApiEnvironment['variables']) : []
+          });
+          return sendJson(res, 201, { environment: env });
+        }
+      }
+
+      const wbEnvDelMatch = /^\/api\/workbench\/environments\/([^/]+)$/.exec(pathname);
+      if (wbEnvDelMatch && method === 'DELETE') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const ok = this.workbench.deleteEnvironment(decodeURIComponent(wbEnvDelMatch[1]!));
+        return sendJson(res, ok ? 200 : 404, { ok });
+      }
+
+      if (pathname === '/api/workbench/active-environment' && method === 'PATCH') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const activeEnvironmentId = this.workbench.setActiveEnvironment(
+          typeof body.environmentId === 'string' ? body.environmentId : null
+        );
+        return sendJson(res, 200, { activeEnvironmentId });
+      }
+
+      if (pathname === '/api/workbench/send' && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const reqItem = (body.request ?? body) as ApiRequestItem;
+        if (!reqItem || typeof reqItem.url !== 'string' || !reqItem.url.trim()) {
+          return sendJson(res, 400, { error: 'request.url is required.' });
+        }
+        const env =
+          typeof body.environmentId === 'string'
+            ? this.workbench.getEnvironment(body.environmentId)
+            : this.workbench.getActiveEnvironment();
+        const result = await runApiRequest(
+          {
+            id: reqItem.id || `adhoc-${Date.now().toString(36)}`,
+            name: reqItem.name || `${reqItem.method || 'GET'} ${reqItem.url}`,
+            method: reqItem.method || 'GET',
+            url: reqItem.url,
+            headers: reqItem.headers ?? {},
+            ...(reqItem.body !== undefined ? { body: reqItem.body } : {}),
+            assertions: Array.isArray(reqItem.assertions) ? reqItem.assertions : [],
+            extractors: Array.isArray(reqItem.extractors) ? reqItem.extractors : [],
+            createdAt: reqItem.createdAt || Date.now(),
+            updatedAt: Date.now()
+          },
+          {
+            ...(env ? { environment: env } : {}),
+            blockLoopbackTargets: !isLoopback,
+            ...(body.viaProxy !== false ? { proxyUrl: `http://127.0.0.1:${this.actualPort}` } : {})
+          }
+        );
+        return sendJson(res, 200, { result });
+      }
+
+      if (pathname === '/api/workbench/import' && method === 'POST') {
+        if (!this.checkWriteAuth(req, res)) return;
+        const body = await readJsonBody(req);
+        const raw = typeof body.source === 'string' ? body.source : '';
+        const imported = importWorkbenchSource(raw);
+        const savedCollection = this.workbench.upsertCollection(imported.collection);
+        let savedEnv: ApiEnvironment | undefined;
+        if (imported.suggestedEnvVars.length > 0) {
+          savedEnv = this.workbench.upsertEnvironment({
+            name: `${savedCollection.name} Env`,
+            variables: imported.suggestedEnvVars
+          });
+        }
+        return sendJson(res, 201, {
+          format: imported.format,
+          collection: savedCollection,
+          ...(savedEnv ? { environment: savedEnv } : {})
+        });
+      }
+
+      if (pathname === '/api/workbench/ai/skill' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const skill = body.skill as WorkbenchAiSkillName;
+        if (skill !== 'gen-tests' && skill !== 'parameterize' && skill !== 'diagnose' && skill !== 'to-mock') {
+          return sendJson(res, 400, {
+            error: 'skill must be one of "gen-tests", "parameterize", "diagnose", or "to-mock".'
+          });
+        }
+        const request = body.request as ApiRequestItem | undefined;
+        if (!request || typeof request.url !== 'string') {
+          return sendJson(res, 400, { error: 'request object with url is required.' });
+        }
+        const response = body.response as ApiResponseSnapshot | undefined;
+        const missingVars = Array.isArray(body.missingVars)
+          ? body.missingVars.filter((v): v is string => typeof v === 'string')
+          : undefined;
+        const result = runWorkbenchAiSkill({
+          skill,
+          request,
+          ...(response ? { response } : {}),
+          ...(missingVars ? { missingVars } : {})
+        });
+        return sendJson(res, 200, { result });
       }
 
       // === Focus App View ===

@@ -5,11 +5,22 @@ import {
   validateHeaderRuleInput,
   validateMockRuleInput,
   validateStreamRuleInput,
+  type ApiEnvironment,
+  type ApiRequestItem,
+  type ApiResponseSnapshot,
   type RecipeName,
   type StreamCloseMode,
-  type ViewState
+  type ViewState,
+  type WorkbenchAiSkillName
 } from '@proxybro/core';
 import type { ProxyEngine } from '@proxybro/proxy';
+import {
+  importWorkbenchSource,
+  runApiCollection,
+  runApiRequest,
+  runWorkbenchAiSkill,
+  type WorkbenchStore
+} from '@proxybro/workbench';
 import { runTrafficSimulation } from './sim.js';
 import type { ProxybroStore } from './store.js';
 
@@ -292,7 +303,7 @@ const ALL_TOOLS: readonly McpToolDef[] = [
   },
   {
     name: 'resend_record',
-    description: 'Resend a captured request (as-is or edited), keeping original client attribution.',
+    description: 'Resend a captured request (as-is or edited with URL, query params, headers, method, or body), keeping original client attribution.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -300,6 +311,8 @@ const ALL_TOOLS: readonly McpToolDef[] = [
         id: { type: 'string' },
         method: { type: 'string' },
         url: { type: 'string' },
+        query: { type: 'object', additionalProperties: { type: 'string' } },
+        headers: { type: 'object', additionalProperties: { type: 'string' } },
         body: { type: 'string' }
       },
       required: ['id']
@@ -366,6 +379,94 @@ const ALL_TOOLS: readonly McpToolDef[] = [
         rounds: { type: 'number' }
       }
     }
+  },
+  {
+    name: 'list_workbench',
+    description: 'List Postman-style API Collections, saved requests, and Environments (with active environment ID).',
+    readOnly: true,
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'save_collection_request',
+    description: 'Create or update a request inside an API Collection (creates the collection if needed).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        collectionId: { type: 'string' },
+        collectionName: { type: 'string' },
+        request: { type: 'object' }
+      },
+      required: ['request']
+    }
+  },
+  {
+    name: 'upsert_environment',
+    description: 'Create or update a Workbench Environment with {{variable}} entries (supports secret: true).',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        variables: { type: 'array', items: { type: 'object' } }
+      },
+      required: ['name', 'variables']
+    }
+  },
+  {
+    name: 'send_api_request',
+    description: 'Execute an HTTP/HTTPS request through proxybro API Workbench with {{env}} interpolation and declarative assertions.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        request: { type: 'object' },
+        environmentId: { type: 'string' },
+        viaProxy: { type: 'boolean' }
+      },
+      required: ['request']
+    }
+  },
+  {
+    name: 'run_collection',
+    description: 'Run all requests in a saved API Collection sequentially with variable chaining and assertion verification.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        collectionId: { type: 'string' },
+        environmentId: { type: 'string' },
+        viaProxy: { type: 'boolean' }
+      },
+      required: ['collectionId']
+    }
+  },
+  {
+    name: 'import_api_collection',
+    description: 'Auto-import a Postman Collection v2.1 JSON, OpenAPI 3.x JSON, or cURL command into proxybro Workbench.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string' }
+      },
+      required: ['source']
+    }
+  },
+  {
+    name: 'run_workbench_ai_skill',
+    description: 'Run a built-in Postman Agent Mode AI Skill (gen-tests, parameterize, diagnose, to-mock) on a request/response.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        skill: { type: 'string', enum: ['gen-tests', 'parameterize', 'diagnose', 'to-mock'] },
+        request: { type: 'object' },
+        response: { type: 'object' }
+      },
+      required: ['skill', 'request']
+    }
   }
 ];
 
@@ -399,6 +500,7 @@ export async function handleMcpRequest(
   req: JsonRpcRequest,
   ctx: {
     readonly store: ProxybroStore;
+    readonly workbench?: WorkbenchStore;
     readonly engine: ProxyEngine;
     readonly proxyPort?: number;
     readonly readOnly: boolean;
@@ -701,6 +803,12 @@ export async function handleMcpRequest(
       const resent = await ctx.engine.resendRequest(orig, {
         ...(typeof args.method === 'string' ? { method: args.method } : {}),
         ...(typeof args.url === 'string' ? { url: args.url } : {}),
+        ...(args.query && typeof args.query === 'object'
+          ? { query: args.query as Record<string, string> }
+          : {}),
+        ...(args.headers && typeof args.headers === 'object'
+          ? { headers: args.headers as Record<string, string | string[]> }
+          : {}),
         ...(typeof args.body === 'string' ? { body: args.body } : {}),
         ...(ctx.callerClientIp ? { callerClientIp: ctx.callerClientIp } : {})
       });
@@ -732,6 +840,113 @@ export async function handleMcpRequest(
       }
       const rounds = typeof args.rounds === 'number' ? args.rounds : 1;
       const result = await runTrafficSimulation({ proxyHost: '127.0.0.1', proxyPort: ctx.proxyPort, rounds });
+      return { jsonrpc: '2.0', id, result: toolResult(result) };
+    }
+
+    if (name === 'list_workbench') {
+      if (!ctx.workbench) return { jsonrpc: '2.0', id, result: toolResult('Workbench unavailable', true) };
+      return { jsonrpc: '2.0', id, result: toolResult(ctx.workbench.snapshot()) };
+    }
+
+    if (name === 'save_collection_request') {
+      if (!ctx.workbench) return { jsonrpc: '2.0', id, result: toolResult('Workbench unavailable', true) };
+      const reqItem = args.request as ApiRequestItem | undefined;
+      if (!reqItem || typeof reqItem.url !== 'string') {
+        return { jsonrpc: '2.0', id, result: toolResult('request.url is required', true) };
+      }
+      let colId = typeof args.collectionId === 'string' ? args.collectionId : '';
+      if (!colId) {
+        const col = ctx.workbench.upsertCollection({
+          name: typeof args.collectionName === 'string' ? args.collectionName : 'AI Collection'
+        });
+        colId = col.id;
+      }
+      const updated = ctx.workbench.saveRequestToCollection(colId, {
+        ...reqItem,
+        method: reqItem.method || 'GET',
+        headers: reqItem.headers ?? {},
+        assertions: Array.isArray(reqItem.assertions) ? reqItem.assertions : [],
+        extractors: Array.isArray(reqItem.extractors) ? reqItem.extractors : []
+      });
+      return { jsonrpc: '2.0', id, result: toolResult({ collection: updated }) };
+    }
+
+    if (name === 'upsert_environment') {
+      if (!ctx.workbench) return { jsonrpc: '2.0', id, result: toolResult('Workbench unavailable', true) };
+      const env = ctx.workbench.upsertEnvironment({
+        ...(typeof args.id === 'string' ? { id: args.id } : {}),
+        name: typeof args.name === 'string' ? args.name : 'Default Environment',
+        variables: Array.isArray(args.variables) ? (args.variables as ApiEnvironment['variables']) : []
+      });
+      return { jsonrpc: '2.0', id, result: toolResult({ environment: env }) };
+    }
+
+    if (name === 'send_api_request') {
+      const reqItem = args.request as ApiRequestItem | undefined;
+      if (!reqItem || typeof reqItem.url !== 'string') {
+        return { jsonrpc: '2.0', id, result: toolResult('request.url is required', true) };
+      }
+      const env =
+        typeof args.environmentId === 'string'
+          ? ctx.workbench?.getEnvironment(args.environmentId)
+          : ctx.workbench?.getActiveEnvironment();
+      const result = await runApiRequest(
+        {
+          id: reqItem.id || `mcp-${Date.now().toString(36)}`,
+          name: reqItem.name || `${reqItem.method || 'GET'} ${reqItem.url}`,
+          method: reqItem.method || 'GET',
+          url: reqItem.url,
+          headers: reqItem.headers ?? {},
+          ...(reqItem.body !== undefined ? { body: reqItem.body } : {}),
+          assertions: Array.isArray(reqItem.assertions) ? reqItem.assertions : [],
+          extractors: Array.isArray(reqItem.extractors) ? reqItem.extractors : [],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        },
+        {
+          ...(env ? { environment: env } : {}),
+          blockLoopbackTargets: Boolean(ctx.callerClientIp),
+          ...(ctx.proxyPort && args.viaProxy !== false ? { proxyUrl: `http://127.0.0.1:${ctx.proxyPort}` } : {})
+        }
+      );
+      return { jsonrpc: '2.0', id, result: toolResult(result, !result.passed && Boolean(result.error)) };
+    }
+
+    if (name === 'run_collection') {
+      if (!ctx.workbench) return { jsonrpc: '2.0', id, result: toolResult('Workbench unavailable', true) };
+      const col = ctx.workbench.getCollection(String(args.collectionId ?? ''));
+      if (!col) return { jsonrpc: '2.0', id, result: toolResult('Collection not found', true) };
+      const env =
+        typeof args.environmentId === 'string'
+          ? ctx.workbench.getEnvironment(args.environmentId)
+          : ctx.workbench.getActiveEnvironment();
+      const result = await runApiCollection(col, {
+        ...(env ? { environment: env } : {}),
+        blockLoopbackTargets: Boolean(ctx.callerClientIp),
+        ...(ctx.proxyPort && args.viaProxy !== false ? { proxyUrl: `http://127.0.0.1:${ctx.proxyPort}` } : {})
+      });
+      return { jsonrpc: '2.0', id, result: toolResult(result) };
+    }
+
+    if (name === 'import_api_collection') {
+      if (!ctx.workbench) return { jsonrpc: '2.0', id, result: toolResult('Workbench unavailable', true) };
+      const imported = importWorkbenchSource(String(args.source ?? ''));
+      const collection = ctx.workbench.upsertCollection(imported.collection);
+      const environment =
+        imported.suggestedEnvVars.length > 0
+          ? ctx.workbench.upsertEnvironment({ name: `${collection.name} Env`, variables: imported.suggestedEnvVars })
+          : undefined;
+      return { jsonrpc: '2.0', id, result: toolResult({ format: imported.format, collection, ...(environment ? { environment } : {}) }) };
+    }
+
+    if (name === 'run_workbench_ai_skill') {
+      const skill = args.skill as WorkbenchAiSkillName;
+      const request = args.request as ApiRequestItem | undefined;
+      if (!request || typeof request.url !== 'string') {
+        return { jsonrpc: '2.0', id, result: toolResult('request.url is required', true) };
+      }
+      const response = args.response as ApiResponseSnapshot | undefined;
+      const result = runWorkbenchAiSkill({ skill, request, ...(response ? { response } : {}) });
       return { jsonrpc: '2.0', id, result: toolResult(result) };
     }
   }

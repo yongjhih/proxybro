@@ -156,6 +156,39 @@ export interface AppMessages {
   readonly postureLabelFoldBook: string;
   readonly postureLabelFoldTabletop: string;
   readonly postureLabelDesktop: string;
+  readonly workspaceModeTraffic: string;
+  readonly workspaceModeWorkbench: string;
+  readonly actionOpenInWorkbench: string;
+  readonly workbenchEnvs: string;
+  readonly workbenchNoEnv: string;
+  readonly workbenchEditEnv: string;
+  readonly workbenchNewEnv: string;
+  readonly workbenchCollections: string;
+  readonly workbenchImport: string;
+  readonly workbenchImportPlaceholder: string;
+  readonly workbenchImportAction: string;
+  readonly workbenchNewCollectionPlaceholder: string;
+  readonly workbenchEmptyCollections: string;
+  readonly workbenchRunCollection: string;
+  readonly workbenchViaProxy: string;
+  readonly workbenchSend: string;
+  readonly workbenchSending: string;
+  readonly workbenchSaved: string;
+  readonly workbenchAiSkills: string;
+  readonly workbenchAiApply: string;
+  readonly workbenchAiApplied: string;
+  readonly workbenchAssertions: string;
+  readonly workbenchExtractors: string;
+  readonly workbenchAddAssertion: string;
+  readonly workbenchAddExtractor: string;
+  readonly workbenchEmptyResponse: string;
+  readonly workbenchParams: string;
+  readonly actionEditResend: string;
+  readonly resendEditorTitle: string;
+  readonly resendQueryParams: string;
+  readonly resendAddQuery: string;
+  readonly resendAddHeader: string;
+  readonly resendSendEdited: string;
   readonly toggleTimelineLabel: string;
   readonly groupingSectionTitle: string;
   readonly streamGroupKeyLabel: string;
@@ -440,6 +473,39 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     postureLabelFoldBook: '雙屏書本',
     postureLabelFoldTabletop: '上下折疊',
     postureLabelDesktop: '桌面',
+    workspaceModeTraffic: '流量監控',
+    workspaceModeWorkbench: 'API 工作台',
+    actionOpenInWorkbench: '在工作台編輯',
+    workbenchEnvs: '環境變數',
+    workbenchNoEnv: '無作用中環境',
+    workbenchEditEnv: '編輯環境',
+    workbenchNewEnv: '新增環境',
+    workbenchCollections: 'API 集合 (Collections)',
+    workbenchImport: '匯入',
+    workbenchImportPlaceholder: '貼上 Postman v2.1 JSON、OpenAPI 3.x JSON 或 cURL 指令…',
+    workbenchImportAction: '匯入集合',
+    workbenchNewCollectionPlaceholder: '新增集合名稱…',
+    workbenchEmptyCollections: '尚無集合，可從抓包詳情一鍵開啟或匯入 Postman / OpenAPI / cURL。',
+    workbenchRunCollection: '執行整組集合測試',
+    workbenchViaProxy: '經由 Proxy',
+    workbenchSend: '發送',
+    workbenchSending: '發送中…',
+    workbenchSaved: '已儲存',
+    workbenchAiSkills: 'AI 技能',
+    workbenchAiApply: '一鍵套用',
+    workbenchAiApplied: '已套用 AI 建議',
+    workbenchAssertions: '斷言測試',
+    workbenchExtractors: '變數擷取',
+    workbenchAddAssertion: '新增斷言',
+    workbenchAddExtractor: '新增變數擷取',
+    workbenchEmptyResponse: '輸入 URL 或從左側集合／抓包詳情載入請求後，點擊「發送」查看回應與斷言結果。',
+    workbenchParams: '查詢參數',
+    actionEditResend: '編輯並重送',
+    resendEditorTitle: '編輯並重新發送請求（修改 URL / Query / Headers / Body）',
+    resendQueryParams: 'Query 參數',
+    resendAddQuery: '新增 Query',
+    resendAddHeader: '新增 Header',
+    resendSendEdited: '發送修改後的請求',
     toggleTimelineLabel: '時間軸',
     groupingSectionTitle: '連續項目分組鍵（Group Key）',
     streamGroupKeyLabel: '串流事件分組鍵（Stream Event Group Key）',
@@ -720,6 +786,39 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     postureLabelFoldBook: 'Book Fold',
     postureLabelFoldTabletop: 'Tabletop Fold',
     postureLabelDesktop: 'Desktop',
+    workspaceModeTraffic: 'Traffic',
+    workspaceModeWorkbench: 'Workbench',
+    actionOpenInWorkbench: 'Open in Workbench',
+    workbenchEnvs: 'Environments',
+    workbenchNoEnv: 'No Environment',
+    workbenchEditEnv: 'Edit Env',
+    workbenchNewEnv: 'New Env',
+    workbenchCollections: 'Collections',
+    workbenchImport: 'Import',
+    workbenchImportPlaceholder: 'Paste Postman v2.1 JSON, OpenAPI 3.x JSON, or a cURL command…',
+    workbenchImportAction: 'Import Collection',
+    workbenchNewCollectionPlaceholder: 'New collection name…',
+    workbenchEmptyCollections: 'No collections yet. Open any captured request in Workbench or import Postman / OpenAPI / cURL.',
+    workbenchRunCollection: 'Run Collection',
+    workbenchViaProxy: 'Via Proxy',
+    workbenchSend: 'Send',
+    workbenchSending: 'Sending…',
+    workbenchSaved: 'Saved',
+    workbenchAiSkills: 'AI Skills',
+    workbenchAiApply: 'Apply Suggestion',
+    workbenchAiApplied: 'Applied AI suggestion',
+    workbenchAssertions: 'Tests',
+    workbenchExtractors: 'Extractors',
+    workbenchAddAssertion: 'Add Assertion',
+    workbenchAddExtractor: 'Add Extractor',
+    workbenchEmptyResponse: 'Enter a URL or open any captured request, then click Send to inspect response & assertion results.',
+    workbenchParams: 'Params',
+    actionEditResend: 'Edit & Resend',
+    resendEditorTitle: 'Edit & Resend Request (URL / Query Params / Headers / Body)',
+    resendQueryParams: 'Query Params',
+    resendAddQuery: 'Add Query',
+    resendAddHeader: 'Add Header',
+    resendSendEdited: 'Send Edited Request',
     toggleTimelineLabel: 'Timeline',
     groupingSectionTitle: 'Grouping Key Rules',
     streamGroupKeyLabel: 'Stream Event Group Key',
@@ -1000,6 +1099,39 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     postureLabelFoldBook: 'ブック折りたたみ',
     postureLabelFoldTabletop: '上下折りたたみ',
     postureLabelDesktop: 'デスクトップ',
+    workspaceModeTraffic: 'トラフィック',
+    workspaceModeWorkbench: 'API ワークベンチ',
+    actionOpenInWorkbench: 'ワークベンチで開く',
+    workbenchEnvs: '環境変数',
+    workbenchNoEnv: '環境なし',
+    workbenchEditEnv: '環境を編集',
+    workbenchNewEnv: '新規環境',
+    workbenchCollections: 'コレクション',
+    workbenchImport: 'インポート',
+    workbenchImportPlaceholder: 'Postman v2.1 JSON / OpenAPI 3.x JSON / cURL を貼り付け…',
+    workbenchImportAction: 'インポート実行',
+    workbenchNewCollectionPlaceholder: '新しいコレクション名…',
+    workbenchEmptyCollections: 'コレクションがありません。捕捉済みリクエストから開くか Postman / OpenAPI / cURL を取り込んでください。',
+    workbenchRunCollection: 'コレクション一括実行',
+    workbenchViaProxy: 'Proxy 経由',
+    workbenchSend: '送信',
+    workbenchSending: '送信中…',
+    workbenchSaved: '保存済み',
+    workbenchAiSkills: 'AI スキル',
+    workbenchAiApply: '提案を適用',
+    workbenchAiApplied: 'AI 提案を適用しました',
+    workbenchAssertions: 'テスト',
+    workbenchExtractors: '変数抽出',
+    workbenchAddAssertion: 'アサーション追加',
+    workbenchAddExtractor: '抽出ルール追加',
+    workbenchEmptyResponse: 'URL を入力するか捕捉リクエストを開いて「送信」を押すと応答とテスト結果が表示されます。',
+    workbenchParams: 'クエリ',
+    actionEditResend: '編集して再送信',
+    resendEditorTitle: 'リクエストを編集して再送信（URL / Query / Headers / Body）',
+    resendQueryParams: 'クエリパラメータ',
+    resendAddQuery: 'クエリ追加',
+    resendAddHeader: 'ヘッダー追加',
+    resendSendEdited: '編集したリクエストを送信',
     toggleTimelineLabel: 'タイムライン',
     groupingSectionTitle: 'グループ化キー設定',
     streamGroupKeyLabel: 'ストリームイベントのグループキー',
@@ -1280,6 +1412,39 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     postureLabelFoldBook: '북 폴드',
     postureLabelFoldTabletop: '상하 폴드',
     postureLabelDesktop: '데스크톱',
+    workspaceModeTraffic: '트래픽',
+    workspaceModeWorkbench: 'API 워크벤치',
+    actionOpenInWorkbench: '워크벤치에서 열기',
+    workbenchEnvs: '환경 변수',
+    workbenchNoEnv: '환경 없음',
+    workbenchEditEnv: '환경 편집',
+    workbenchNewEnv: '새 환경',
+    workbenchCollections: '컬렉션',
+    workbenchImport: '가져오기',
+    workbenchImportPlaceholder: 'Postman v2.1 JSON, OpenAPI 3.x JSON 또는 cURL 명령 붙여넣기…',
+    workbenchImportAction: '컬렉션 가져오기',
+    workbenchNewCollectionPlaceholder: '새 컬렉션 이름…',
+    workbenchEmptyCollections: '컬렉션이 없습니다. 캡처된 요청을 워크벤치에서 열거나 Postman / OpenAPI / cURL을 가져오세요.',
+    workbenchRunCollection: '컬렉션 전체 실행',
+    workbenchViaProxy: 'Proxy 경유',
+    workbenchSend: '전송',
+    workbenchSending: '전송 중…',
+    workbenchSaved: '저장됨',
+    workbenchAiSkills: 'AI 스킬',
+    workbenchAiApply: '제안 적용',
+    workbenchAiApplied: 'AI 제안을 적용했습니다',
+    workbenchAssertions: '테스트',
+    workbenchExtractors: '변수 추출',
+    workbenchAddAssertion: '검증 추가',
+    workbenchAddExtractor: '추출기 추가',
+    workbenchEmptyResponse: 'URL을 입력하거나 캡처된 요청을 연 뒤 전송을 누르면 응답과 테스트 결과가 표시됩니다.',
+    workbenchParams: '쿼리',
+    actionEditResend: '편집 후 재전송',
+    resendEditorTitle: '요청 편집 후 재전송 (URL / Query / Headers / Body)',
+    resendQueryParams: '쿼리 파라미터',
+    resendAddQuery: '쿼리 추가',
+    resendAddHeader: '헤더 추가',
+    resendSendEdited: '수정된 요청 전송',
     toggleTimelineLabel: '타임라인',
     groupingSectionTitle: '그룹화 키 설정',
     streamGroupKeyLabel: '스트림 이벤트 그룹 키',

@@ -37,7 +37,7 @@ mkdirSync(APP_PAYLOAD_DIR, { recursive: true });
 mkdirSync(BIN_DIR, { recursive: true });
 
 // 1. Copy compiled workspace packages (zero external runtime npm dependencies!)
-const WORKSPACES = ['core', 'proxy', 'devices', 'client', 'server', 'cli', 'web'];
+const WORKSPACES = ['core', 'proxy', 'devices', 'workbench', 'client', 'server', 'cli', 'web'];
 mkdirSync(join(APP_PAYLOAD_DIR, 'packages'), { recursive: true });
 mkdirSync(join(APP_PAYLOAD_DIR, 'node_modules', '@proxybro'), { recursive: true });
 
