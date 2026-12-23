@@ -29,6 +29,7 @@ interface TrafficTableProps {
   readonly rows: readonly TrafficDisplayRow[];
   readonly selectedRecordId?: string;
   readonly selectedFrameId?: string;
+  readonly scrollToSelectedToken?: number;
   readonly checkedRecordIds?: ReadonlySet<string>;
   readonly onChangeCheckedRecordIds?: (next: ReadonlySet<string>) => void;
   readonly onSelectRecord: (record: TrafficRecord) => void;
@@ -173,6 +174,7 @@ export function TrafficTable({
   rows,
   selectedRecordId,
   selectedFrameId,
+  scrollToSelectedToken = 0,
   checkedRecordIds,
   onChangeCheckedRecordIds,
   onSelectRecord,
@@ -190,6 +192,7 @@ export function TrafficTable({
   const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
   const [draggingColId, setDraggingColId] = useState<TrafficColumnId | null>(null);
   const [dragOverColId, setDragOverColId] = useState<TrafficColumnId | null>(null);
+  const [flashRowKey, setFlashRowKey] = useState<string | null>(null);
 
   const isFirstColumnsRender = useRef(true);
   useEffect(() => {
@@ -338,6 +341,40 @@ export function TrafficTable({
     }
     return { tableMinTs: min, tableSpanMs: Math.max(1, max - min) };
   }, [rows]);
+
+  // 1-click scroll & flash back to the currently selected traffic row (even when virtualized off-screen)
+  useEffect(() => {
+    if (!scrollToSelectedToken || !selectedRecordId) return;
+    const targetIdx = rows.findIndex((row) => {
+      if (row.rowType === 'group') {
+        return row.entries.some((e) =>
+          selectedFrameId
+            ? e.entryType === 'stream_frame' && e.record.id === selectedRecordId && e.frame.id === selectedFrameId
+            : e.entryType === 'record' && e.record.id === selectedRecordId
+        );
+      }
+      const e = row.entry;
+      return selectedFrameId
+        ? e.entryType === 'stream_frame' && e.record.id === selectedRecordId && e.frame.id === selectedFrameId
+        : e.entryType === 'record' && e.record.id === selectedRecordId;
+    });
+    if (targetIdx < 0) return;
+
+    const targetTop = Math.max(
+      0,
+      targetIdx * ROW_HEIGHT - Math.floor(viewportHeight / 2) + Math.floor(ROW_HEIGHT / 2)
+    );
+    if (containerRef.current) {
+      containerRef.current.scrollTop = targetTop;
+    }
+    setScrollTop(targetTop);
+    const key = rows[targetIdx]!.key;
+    setFlashRowKey(key);
+    const timer = window.setTimeout(() => {
+      setFlashRowKey((prev) => (prev === key ? null : prev));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [scrollToSelectedToken, rows, selectedRecordId, selectedFrameId, viewportHeight]);
 
   // Report the exact time span of rows currently visible in the viewport to TimelineOverview
   useEffect(() => {
@@ -957,6 +994,7 @@ export function TrafficTable({
                       data-group-count={count}
                       data-record-id={record.id}
                       data-multi-selected={checked ? 'true' : undefined}
+                      data-jump-highlighted={flashRowKey === row.key ? 'true' : undefined}
                       tabIndex={-1}
                       onClick={(e) => handleRowPointerClick(rowIdx, latest, e)}
                       style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
@@ -969,6 +1007,7 @@ export function TrafficTable({
                           ? 'bg-accent text-accent-foreground border-l-primary'
                           : 'hover:bg-muted/70 text-foreground',
                         checked && 'bg-primary/15 border-l-primary ring-1 ring-inset ring-primary/35',
+                        flashRowKey === row.key && 'ring-2 ring-inset ring-primary',
                         record.archived && 'opacity-55'
                       )}
                     >
@@ -993,6 +1032,7 @@ export function TrafficTable({
                       data-record-id={record.id}
                       data-frame-id={frame.id}
                       data-multi-selected={checked ? 'true' : undefined}
+                      data-jump-highlighted={flashRowKey === row.key ? 'true' : undefined}
                       tabIndex={-1}
                       onClick={(e) => handleRowPointerClick(rowIdx, entry, e)}
                       style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
@@ -1003,6 +1043,7 @@ export function TrafficTable({
                           ? 'bg-accent text-accent-foreground border-l-primary'
                           : 'bg-primary/[0.03] text-foreground hover:bg-muted/60',
                         checked && 'bg-primary/15 border-l-primary ring-1 ring-inset ring-primary/35',
+                        flashRowKey === row.key && 'ring-2 ring-inset ring-primary',
                         record.archived && 'opacity-55'
                       )}
                     >
@@ -1024,6 +1065,7 @@ export function TrafficTable({
                     data-group-member={groupMember ? 'true' : undefined}
                     data-record-id={record.id}
                     data-multi-selected={checked ? 'true' : undefined}
+                    data-jump-highlighted={flashRowKey === row.key ? 'true' : undefined}
                     tabIndex={-1}
                     onClick={(e) => handleRowPointerClick(rowIdx, entry, e)}
                     style={{ height: `${ROW_HEIGHT}px`, gridTemplateColumns }}
@@ -1034,6 +1076,7 @@ export function TrafficTable({
                         ? 'bg-accent text-accent-foreground border-l-2 border-l-primary'
                         : 'hover:bg-muted/60 text-foreground',
                       checked && 'bg-primary/15 border-l-2 border-l-primary ring-1 ring-inset ring-primary/35',
+                      flashRowKey === row.key && 'ring-2 ring-inset ring-primary',
                       record.archived && 'opacity-55'
                     )}
                   >

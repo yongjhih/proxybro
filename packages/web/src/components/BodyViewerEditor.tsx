@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   decodeBase64ToBytes,
   decodeProtobufSchemaless,
   deepDecodeJson,
   formatSmartBody,
   protobufFieldsToObject,
+  reencodeRejsonDocument,
   renderRejsonAnnotated,
   tryDecodeBase64Text,
   type BodySnapshot,
@@ -438,10 +439,17 @@ export function BodyViewerEditor({
     const res = formatSmartBody(originalText);
     return res.ok ? res.formatted : originalText;
   }, [originalText]);
+  const defaultDecodedText = useMemo(() => {
+    if (analyzed && analyzed.baseParsed !== null && analyzed.rejsonCount > 0) {
+      const doc = renderRejsonAnnotated(analyzed.baseParsed, { decodeAll: true });
+      if (doc.totalCount > 0) return doc.text;
+    }
+    return defaultFormattedText;
+  }, [analyzed, defaultFormattedText]);
 
-  const [draft, setDraft] = useState(defaultFormattedText);
+  const [draft, setDraft] = useState(defaultDecodedText);
   const [mockStatus, setMockStatus] = useState(String(defaultStatus));
-  const [rejsonDecodeAll, setRejsonDecodeAll] = useState(false);
+  const [rejsonDecodeAll, setRejsonDecodeAll] = useState(true);
   const [rejsonDecodedPaths, setRejsonDecodedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [rejsonRawPaths, setRejsonRawPaths] = useState<ReadonlySet<string>>(() => new Set());
   const [foldedLines, setFoldedLines] = useState<ReadonlySet<number>>(() => new Set());
@@ -638,9 +646,9 @@ export function BodyViewerEditor({
   useEffect(() => {
     if (lastBodyRef.current === body) return;
     lastBodyRef.current = body;
-    setDraft(defaultFormattedText);
+    setDraft(defaultDecodedText);
     setMockStatus(String(defaultStatus));
-    setRejsonDecodeAll(false);
+    setRejsonDecodeAll(true);
     setRejsonDecodedPaths(new Set());
     setRejsonRawPaths(new Set());
     setFoldedLines(new Set());
@@ -651,13 +659,28 @@ export function BodyViewerEditor({
     setVimPendingOp('');
     setVimCmdOpen(false);
     setVimSearchOpen(false);
-  }, [body, defaultFormattedText, defaultStatus]);
+  }, [body, defaultDecodedText, defaultStatus]);
+
+  const encodeDraftForMock = useCallback(
+    (text: string): string => {
+      if (rejsonDoc && rejsonDoc.decodedCount > 0) {
+        if (text === rejsonDoc.text) {
+          return originalText;
+        }
+        return reencodeRejsonDocument(text, rejsonDoc.annotations, {
+          compact: !originalText.includes('\n')
+        });
+      }
+      return text;
+    },
+    [rejsonDoc, originalText]
+  );
 
   useEffect(() => {
     if (!onDraftChange) return;
     const statusNum = Math.max(100, Math.min(599, Number(mockStatus) || defaultStatus));
-    onDraftChange({ body: draft, status: statusNum });
-  }, [draft, mockStatus, defaultStatus, onDraftChange]);
+    onDraftChange({ body: encodeDraftForMock(draft), status: statusNum });
+  }, [draft, mockStatus, defaultStatus, onDraftChange, encodeDraftForMock]);
 
   const setTextareaSelection = (pos: number) => {
     const el = textareaRef.current;
@@ -785,7 +808,7 @@ export function BodyViewerEditor({
     setDraftError(null);
     try {
       const parsedStatus = Math.max(100, Math.min(599, Number(mockStatus) || defaultStatus || 200));
-      await onSaveDirectMock({ body: draft, status: parsedStatus });
+      await onSaveDirectMock({ body: encodeDraftForMock(draft), status: parsedStatus });
       setSavedMock(true);
       window.setTimeout(() => setSavedMock(false), 2000);
     } catch (err) {
@@ -1184,17 +1207,27 @@ export function BodyViewerEditor({
       {/* Inline 1-Click Direct Save to Mock Bar (always available when editing Response Body) */}
       {editable && onSaveDirectMock && !hideInlineMockBar && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs">
-          <label className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">{messages.fieldStatus}</span>
-            <Input
-              type="number"
-              aria-label={messages.fieldStatus}
-              data-testid="inline-mock-status-input"
-              value={mockStatus}
-              onChange={(e) => setMockStatus(e.target.value)}
-              className="h-6 w-20 bg-background font-mono text-xs"
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">{messages.fieldStatus}</span>
+              <Input
+                type="number"
+                aria-label={messages.fieldStatus}
+                data-testid="inline-mock-status-input"
+                value={mockStatus}
+                onChange={(e) => setMockStatus(e.target.value)}
+                className="h-6 w-20 bg-background font-mono text-xs"
+              />
+            </label>
+            {rejsonActive && (
+              <span
+                data-testid="rejson-reencode-hint"
+                className="text-[11px] text-mutation"
+              >
+                {messages.bodyReencodeMockHint}
+              </span>
+            )}
+          </div>
           <Button
             size="xs"
             disabled={savingMock}

@@ -537,6 +537,21 @@ describe('@proxybro/web full UX interactions', () => {
     expect(screen.queryByTestId('col-header-host')).toBeNull();
     expect(screen.getByTestId('body-wrap-toggle-btn').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('body-line-numbers-toggle-btn').getAttribute('aria-pressed')).toBe('false');
+
+    // 1-click Locate Selected returns straight back to #1 even if a filter temporarily hid it, and flashes highlight!
+    const jumpBtn = screen.getByTestId('jump-to-selected-btn');
+    expect(jumpBtn.textContent).toContain('#1');
+    const filterInput = screen.getByPlaceholderText(/Filter:/i);
+    fireEvent.change(filterInput, { target: { value: 'checkout' } });
+    expect(getTrafficRows()).toHaveLength(1);
+    expect(getTrafficRows()[0]?.getAttribute('data-record-id')).toBe('sample-2');
+
+    fireEvent.click(jumpBtn);
+    const restoredRow = getTrafficRows().find(
+      (el) => el.getAttribute('data-record-id') === 'sample-1' && el.getAttribute('data-entry-type') === 'record'
+    );
+    expect(restoredRow).toBeTruthy();
+    expect(restoredRow?.getAttribute('data-jump-highlighted')).toBe('true');
   });
 
   it('requires ZERO auth to read on localhost, prompts Host Passkey ONCE on first write, and reuses token on second write', async () => {

@@ -15,6 +15,7 @@ export interface AppMessages {
   readonly themeToggle: string;
   readonly showArchived: string;
   readonly archiveCurrentList: string;
+  readonly jumpToSelected: string;
   readonly archiveSelected: string;
   readonly archiveRange: string;
   readonly unarchiveAll: string;
@@ -82,6 +83,7 @@ export interface AppMessages {
   readonly bodyDecodedBase64: string;
   readonly bodyRaw: string;
   readonly bodyRejsonLabel: string;
+  readonly bodyReencodeMockHint: string;
   readonly bodyFormat: string;
   readonly bodyRevert: string;
   readonly bodyWrap: string;
@@ -225,6 +227,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     themeToggle: '切換明暗主題',
     showArchived: '顯示封存',
     archiveCurrentList: '封存',
+    jumpToSelected: '回到選取',
     archiveSelected: '封存已選',
     archiveRange: '封存選區',
     unarchiveAll: '取消封存',
@@ -292,6 +295,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 解碼',
     bodyRaw: '原始內容',
     bodyRejsonLabel: 'ReJSON 遞迴解碼',
+    bodyReencodeMockHint: 'Mock 將自動還原原始編碼送出',
     bodyFormat: '美化',
     bodyRevert: '還原',
     bodyWrap: '自動換行',
@@ -431,6 +435,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     themeToggle: 'Toggle Light/Dark Theme',
     showArchived: 'Archived',
     archiveCurrentList: 'Archive',
+    jumpToSelected: 'Locate Selected',
     archiveSelected: 'Archive Selected',
     archiveRange: 'Archive Range',
     unarchiveAll: 'Unarchive',
@@ -498,6 +503,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 Decoded',
     bodyRaw: 'Raw Payload',
     bodyRejsonLabel: 'ReJSON',
+    bodyReencodeMockHint: 'Mock auto re-encodes to original wire format',
     bodyFormat: 'Format',
     bodyRevert: 'Revert',
     bodyWrap: 'Wrap',
@@ -637,6 +643,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     themeToggle: 'ライト／ダーク切替',
     showArchived: 'アーカイブ表示',
     archiveCurrentList: 'アーカイブ',
+    jumpToSelected: '選択へ移動',
     archiveSelected: '選択分をアーカイブ',
     archiveRange: '選択範囲をアーカイブ',
     unarchiveAll: 'アーカイブ解除',
@@ -704,6 +711,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 デコード',
     bodyRaw: '生データ',
     bodyRejsonLabel: 'ReJSON 再帰デコード',
+    bodyReencodeMockHint: 'Mock保存時は元のエンコード形式で送信',
     bodyFormat: '整形',
     bodyRevert: '元に戻す',
     bodyWrap: '折り返し',
@@ -843,6 +851,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     themeToggle: '라이트/다크 전환',
     showArchived: '보관함',
     archiveCurrentList: '보관',
+    jumpToSelected: '선택 항목으로',
     archiveSelected: '선택 항목 보관',
     archiveRange: '선택 범위 보관',
     unarchiveAll: '보관 해제',
@@ -910,6 +919,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
     bodyDecodedBase64: 'Base64 디코딩',
     bodyRaw: '원본 데이터',
     bodyRejsonLabel: 'ReJSON 재귀 디코딩',
+    bodyReencodeMockHint: 'Mock 저장 시 원래 인코딩 형식으로 전송',
     bodyFormat: '정렬',
     bodyRevert: '되돌리기',
     bodyWrap: '줄 바꿈',

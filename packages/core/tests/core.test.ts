@@ -13,6 +13,7 @@ import {
   deepDecodeJson,
   formatSmartBody,
   groupConsecutiveTrafficEntries,
+  reencodeRejsonDocument,
   renderRejsonAnnotated,
   isSensitiveFieldName,
   isSensitiveHeader,
@@ -372,6 +373,45 @@ describe('decoders, secrets, and recipes', () => {
     });
     expect(nestedDecoded.decodedCount).toBe(2);
     expect(nestedDecoded.text).toContain('"fast": true');
+
+    // Re-encoding edited ReJSON preview preserves the exact original codecs (nested JSON string, Base64 JSON, URL JSON, JWT)
+    const fullSample = {
+      metaJson: JSON.stringify({ experiment: 'v2', flags: JSON.stringify({ fast: true }) }),
+      configB64: Buffer.from(JSON.stringify({ region: 'ap-east-1' })).toString('base64'),
+      urlJson: urlEncoded,
+      token: jwt
+    };
+    const allDecoded = renderRejsonAnnotated(fullSample, { decodeAll: true });
+    expect(allDecoded.decodedCount).toBeGreaterThanOrEqual(5);
+    const editedDecoded = allDecoded.text
+      .replace('"experiment": "v2"', '"experiment": "v3"')
+      .replace('"fast": true', '"fast": false')
+      .replace('"region": "ap-east-1"', '"region": "us-west-2"')
+      .replace('"escaped": true', '"escaped": false')
+      .replace('"role": "qa"', '"role": "admin"');
+
+    const reencodedStr = reencodeRejsonDocument(editedDecoded, allDecoded.annotations, { compact: true });
+    const reencodedObj = JSON.parse(reencodedStr) as Record<string, string>;
+    // Nested JSON strings were re-stringified bottom-up!
+    expect(typeof reencodedObj.metaJson).toBe('string');
+    const parsedMeta = JSON.parse(reencodedObj.metaJson!) as { experiment: string; flags: string };
+    expect(parsedMeta.experiment).toBe('v3');
+    expect(typeof parsedMeta.flags).toBe('string');
+    expect(JSON.parse(parsedMeta.flags)).toEqual({ fast: false });
+    // Base64 JSON was re-encoded back to Base64!
+    expect(Buffer.from(reencodedObj.configB64!, 'base64').toString('utf8')).toBe('{"region":"us-west-2"}');
+    // URL-encoded JSON was re-encoded back to %7B...%7D!
+    expect(reencodedObj.urlJson).toBe(encodeURIComponent('{"escaped":false}'));
+    // JWT payload + nested JSON inside JWT were re-encoded back to 3-segment JWT!
+    const jwtParts = reencodedObj.token!.split('.');
+    expect(jwtParts).toHaveLength(3);
+    expect(jwtParts[2]).toBe('sig');
+    const reencodedJwtPayload = JSON.parse(Buffer.from(jwtParts[1]!, 'base64url').toString('utf8')) as {
+      sub: string;
+      nested: string;
+    };
+    expect(typeof reencodedJwtPayload.nested).toBe('string');
+    expect(JSON.parse(reencodedJwtPayload.nested)).toEqual({ role: 'admin' });
 
     // formatSmartBody distinguishes SSE metadata (`event: order`) from embedded JSON (`data: {...}`)
     const sseRaw = 'event: order\ndata: {"orderId":"ord_881","step":"packed"}\n\nevent: order\ndata: {"orderId":"ord_881","step":"shipped"}';

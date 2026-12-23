@@ -30,6 +30,7 @@ interface RecordInspectorProps {
   readonly record?: TrafficRecord;
   readonly selectedFrameId?: string;
   readonly onSelectFrame?: (frameId?: string) => void;
+  readonly onJumpToSelected?: () => void;
   readonly vimMode?: boolean;
   readonly onToggleVimMode?: () => void;
   readonly messages: AppMessages;
@@ -100,6 +101,7 @@ export function RecordInspector({
   record,
   selectedFrameId,
   onSelectFrame,
+  onJumpToSelected,
   vimMode,
   onToggleVimMode,
   messages,
@@ -166,11 +168,22 @@ export function RecordInspector({
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
-              {record.seq !== undefined && (
-                <Badge variant="outline" data-testid="inspector-record-seq" className="font-mono text-[11px] text-primary tabular-nums">
-                  #{record.seq}
-                </Badge>
-              )}
+              {record.seq !== undefined &&
+                (onJumpToSelected ? (
+                  <button
+                    type="button"
+                    data-testid="inspector-record-seq"
+                    title={messages.jumpToSelected}
+                    onClick={onJumpToSelected}
+                    className="inline-flex h-5 cursor-pointer items-center rounded-full border border-border px-2 font-mono text-[11px] font-medium text-primary tabular-nums transition-colors hover:border-primary/60 hover:bg-primary/10"
+                  >
+                    #{record.seq}
+                  </button>
+                ) : (
+                  <Badge variant="outline" data-testid="inspector-record-seq" className="font-mono text-[11px] text-primary tabular-nums">
+                    #{record.seq}
+                  </Badge>
+                ))}
               <Badge variant="secondary" className="font-mono text-[11px]">
                 {record.method}
               </Badge>

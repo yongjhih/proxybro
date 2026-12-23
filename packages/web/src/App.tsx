@@ -43,6 +43,7 @@ import {
   LanguagesIcon,
   LayersIcon,
   Link2Icon,
+  LocateFixedIcon,
   MessageSquareIcon,
   MoonIcon,
   PanelLeftIcon,
@@ -166,6 +167,7 @@ export function App() {
       : {})
   }));
   const [selectedFrameId, setSelectedFrameId] = useState<string | undefined>(undefined);
+  const [scrollToSelectedToken, setScrollToSelectedToken] = useState(0);
   const [checkedRecordIds, setCheckedRecordIds] = useState<ReadonlySet<string>>(() => new Set());
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [visibleTimeSpan, setVisibleTimeSpan] = useState<readonly [number, number] | undefined>(undefined);
@@ -685,6 +687,48 @@ export function App() {
       records.find((r) => r.id === view.selectedRecordId),
     [filteredRecords, records, view.selectedRecordId]
   );
+
+  const handleJumpToSelected = useCallback(() => {
+    if (!selectedRecord) return;
+    const isVisibleInFiltered = filteredRecords.some((r) => r.id === selectedRecord.id);
+    if (!isVisibleInFiltered || (selectedFrameId && !expandStreams)) {
+      setView((v) => {
+        if (!isVisibleInFiltered) {
+          return {
+            ...createEmptyViewState(),
+            selectedRecordId: selectedRecord.id,
+            includeArchived: selectedRecord.archived || v.includeArchived,
+            expandStreams: selectedFrameId ? true : v.expandStreams,
+            groupConsecutive: v.groupConsecutive
+          };
+        }
+        return { ...v, expandStreams: true };
+      });
+    } else {
+      // If selected item is buried inside a collapsed group (not its head), expand that group so it's directly visible
+      const hiddenInGroup = trafficRows.find(
+        (row) =>
+          row.rowType === 'group' &&
+          !row.expanded &&
+          row.entries.some((e) =>
+            selectedFrameId
+              ? e.entryType === 'stream_frame' &&
+                e.record.id === selectedRecord.id &&
+                e.frame.id === selectedFrameId
+              : e.entryType === 'record' && e.record.id === selectedRecord.id
+          )
+      );
+      if (hiddenInGroup) {
+        setExpandedGroupKeys((prev) => {
+          const next = new Set(prev);
+          next.add(hiddenInGroup.key);
+          return next;
+        });
+      }
+    }
+    setMobilePane('traffic');
+    setScrollToSelectedToken((n) => n + 1);
+  }, [selectedRecord, filteredRecords, selectedFrameId, expandStreams, trafficRows]);
 
   const handleSimulateTraffic = useCallback(async () => {
     setSimulating(true);
@@ -1310,6 +1354,20 @@ export function App() {
           </Button>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
+            {selectedRecord && (
+              <Button
+                size="xs"
+                variant="outline"
+                data-testid="jump-to-selected-btn"
+                title={t.jumpToSelected}
+                onClick={handleJumpToSelected}
+              >
+                <LocateFixedIcon data-icon="inline-start" />
+                {t.jumpToSelected}
+                {selectedRecord.seq !== undefined ? ` #${selectedRecord.seq}` : ''}
+              </Button>
+            )}
+
             {archiveTargetIds.length > 0 && (
               <Button
                 size="xs"
@@ -1550,6 +1608,7 @@ export function App() {
               rows={trafficRows}
               {...(view.selectedRecordId ? { selectedRecordId: view.selectedRecordId } : {})}
               {...(selectedFrameId ? { selectedFrameId } : {})}
+              scrollToSelectedToken={scrollToSelectedToken}
               checkedRecordIds={checkedRecordIds}
               onChangeCheckedRecordIds={setCheckedRecordIds}
               onVisibleTimeSpanChange={setVisibleTimeSpan}
@@ -1582,6 +1641,7 @@ export function App() {
               {...(selectedRecord ? { record: selectedRecord } : {})}
               {...(selectedFrameId ? { selectedFrameId } : {})}
               onSelectFrame={setSelectedFrameId}
+              onJumpToSelected={handleJumpToSelected}
               vimMode={vimMode}
               onToggleVimMode={() => setVimMode((v) => !v)}
               messages={t}

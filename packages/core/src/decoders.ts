@@ -575,3 +575,135 @@ export function formatSmartBody(raw: string): SmartFormatResult {
   }
   return { ok: false, error: topLevelError };
 }
+
+const BASE64_STD_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64_URL_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+function encodeBytesToBase64(bytes: Uint8Array, urlSafe = false, padded = !urlSafe): string {
+  const alpha = urlSafe ? BASE64_URL_ALPHA : BASE64_STD_ALPHA;
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i]!;
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1]! : 0;
+    const b2 = has2 ? bytes[i + 2]! : 0;
+    const triple = (b0 << 16) | (b1 << 8) | b2;
+    out += alpha[(triple >>> 18) & 63]!;
+    out += alpha[(triple >>> 12) & 63]!;
+    out += has1 ? alpha[(triple >>> 6) & 63]! : padded ? '=' : '';
+    out += has2 ? alpha[triple & 63]! : padded ? '=' : '';
+  }
+  return out;
+}
+
+export function encodeUtf8ToBase64(text: string, urlSafe = false, padded = !urlSafe): string {
+  const bytes = new TextEncoder().encode(text);
+  return encodeBytesToBase64(bytes, urlSafe, padded);
+}
+
+function parseRejsonPath(path: string): readonly (string | number)[] {
+  if (path === '$') return [];
+  const segments: (string | number)[] = [];
+  const rest = path.startsWith('$') ? path.slice(1) : path;
+  const re = /\.([^.[\]]+)|\[(\d+)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rest)) !== null) {
+    if (m[1] !== undefined) segments.push(m[1]);
+    else if (m[2] !== undefined) segments.push(Number(m[2]));
+  }
+  return segments;
+}
+
+function getAtPath(root: unknown, segments: readonly (string | number)[]): unknown {
+  let cur: unknown = root;
+  for (const seg of segments) {
+    if (cur === null || cur === undefined || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string | number, unknown>)[seg];
+  }
+  return cur;
+}
+
+function setAtPath(root: unknown, segments: readonly (string | number)[], value: unknown): unknown {
+  if (segments.length === 0) return value;
+  let cur: unknown = root;
+  for (let i = 0; i < segments.length - 1; i += 1) {
+    if (cur === null || cur === undefined || typeof cur !== 'object') return root;
+    cur = (cur as Record<string | number, unknown>)[segments[i]!];
+  }
+  if (cur !== null && cur !== undefined && typeof cur === 'object') {
+    (cur as Record<string | number, unknown>)[segments[segments.length - 1]!] = value;
+  }
+  return root;
+}
+
+function reencodeSingleValue(val: unknown, ann: RejsonInlineAnnotation): string {
+  switch (ann.codec) {
+    case 'json-string':
+      return JSON.stringify(val);
+    case 'url-json':
+      return encodeURIComponent(JSON.stringify(val));
+    case 'base64-json': {
+      const urlSafe = /[-_]/.test(ann.rawValue) && !/[+/]/.test(ann.rawValue);
+      const padded = ann.rawValue.endsWith('=') || (!urlSafe && ann.rawValue.length % 4 === 0);
+      return encodeUtf8ToBase64(JSON.stringify(val), urlSafe, padded);
+    }
+    case 'jwt': {
+      if (val && typeof val === 'object') {
+        const obj = val as Record<string, unknown>;
+        if (obj['header'] !== undefined && obj['payload'] !== undefined) {
+          const h = encodeUtf8ToBase64(JSON.stringify(obj['header']), true, false);
+          const p = encodeUtf8ToBase64(JSON.stringify(obj['payload']), true, false);
+          const sig = typeof obj['signature'] === 'string' ? obj['signature'] : '';
+          return `${h}.${p}.${sig}`;
+        }
+      }
+      return ann.rawValue;
+    }
+    case 'base64-protobuf':
+    default:
+      // Schema-less protobuf cannot reliably re-serialize arbitrary edits without a .proto schema
+      return ann.rawValue;
+  }
+}
+
+/**
+ * Re-encodes an edited ReJSON preview document back into its exact original wire encoding
+ * (nested JSON strings, Base64/Base64URL JSON, URL-encoded JSON, JWT, etc.), processing
+ * deepest paths first so multi-level nested encodings round-trip accurately for Mock responses.
+ */
+export function reencodeRejsonDocument(
+  editedText: string,
+  annotations: readonly RejsonInlineAnnotation[],
+  options: { readonly compact?: boolean } = {}
+): string {
+  const decodedAnns = annotations.filter((a) => a.state === 'decoded');
+  if (decodedAnns.length === 0) return editedText;
+
+  let root: unknown;
+  try {
+    root = JSON.parse(editedText) as unknown;
+  } catch {
+    return editedText;
+  }
+
+  // Deepest nested paths first so inner fields are stringified/encoded before their parents
+  const ordered = [...decodedAnns].sort((a, b) => {
+    const segDiff = parseRejsonPath(b.path).length - parseRejsonPath(a.path).length;
+    if (segDiff !== 0) return segDiff;
+    return b.depth - a.depth;
+  });
+
+  for (const ann of ordered) {
+    const segs = parseRejsonPath(ann.path);
+    const currentVal = getAtPath(root, segs);
+    if (currentVal === undefined || typeof currentVal === 'string') continue;
+    const encoded = reencodeSingleValue(currentVal, ann);
+    root = setAtPath(root, segs, encoded);
+  }
+
+  if (typeof root === 'string' && ordered.some((a) => a.path === '$')) {
+    return root;
+  }
+  return options.compact ? JSON.stringify(root) : JSON.stringify(root, null, 2);
+}

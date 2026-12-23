@@ -18,7 +18,7 @@ const SAMPLE_PROTO_B64 = Buffer.concat([
 ]).toString('base64');
 
 describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
-  it('provides one unified always-highlighted editable editor with inline folding, ReJSON toggle, Format, and conditional Revert', () => {
+  it('provides one unified always-highlighted editable editor with default ReJSON decoded preview, re-encoded mock save, inline folding, and mutually exclusive Format/Revert', async () => {
     const nested = JSON.stringify({
       user: 'alice',
       meta: JSON.stringify({ level: 2, deep: JSON.stringify({ ok: true }) }),
@@ -51,10 +51,13 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
       mutations: []
     };
 
+    const onSaveDirectMock = vi.fn().mockResolvedValue(undefined);
+
     render(
       <RecordInspector
         record={record}
         messages={MESSAGES.en}
+        onSaveDirectMock={onSaveDirectMock}
         onResend={() => {}}
         onToggleArchive={() => {}}
         onDelete={() => {}}
@@ -71,17 +74,43 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     expect(screen.queryByRole('button', { name: 'Tree' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Code' })).toBeNull();
 
-    // Formatted by default! Format and Revert are mutually exclusive — only Revert is shown initially.
+    // Formatted AND ReJSON-decoded by default! Format and Revert are mutually exclusive — only Revert is shown initially.
     expect(screen.queryByTestId('body-format-btn')).toBeNull();
     expect(screen.getByTestId('body-revert-btn')).toBeTruthy();
+    expect(screen.getByTestId('rejson-reencode-hint')).toBeTruthy();
 
-    // Pre-formatted JSON with syntax highlighting AND inline ReJSON pills right after "key":
+    // All nested JSON strings & Base64 JSON are ALREADY decoded on initial load for preview & editing!
     const textarea = screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement;
     expect(textarea.value).toContain('\n  "user": "alice"');
+    expect(textarea.value).toContain('"level": 2');
+    expect(textarea.value).toContain('"ok": true');
+    expect(textarea.value).toContain('"region": "ap-east-1"');
     const highlightedCode = screen.getByTestId('body-highlighted-code');
     expect(highlightedCode.textContent).toContain('"user": "alice"');
     const initialInlinePills = screen.getAllByTestId('rejson-inline-pill');
-    expect(initialInlinePills.map((el) => el.getAttribute('data-rejson-path'))).toEqual(['$.meta', '$.b64']);
+    expect(initialInlinePills.map((el) => el.getAttribute('data-rejson-path'))).toEqual([
+      '$.meta',
+      '$.meta.deep',
+      '$.b64'
+    ]);
+
+    // Edit decoded JSON directly and click Save to Mock -> sends response mock data RE-ENCODED in the exact original codecs!
+    const editedDecoded = textarea.value
+      .replace('"level": 2', '"level": 99')
+      .replace('"ok": true', '"ok": false')
+      .replace('"region": "ap-east-1"', '"region": "us-west-2"');
+    fireEvent.change(textarea, { target: { value: editedDecoded } });
+    fireEvent.click(screen.getByTestId('inspector-quick-mock-save'));
+    await waitFor(() => expect(onSaveDirectMock).toHaveBeenCalledTimes(1));
+    const savedMockBody = (onSaveDirectMock.mock.calls[0]?.[1] as { body: string }).body;
+    const savedParsed = JSON.parse(savedMockBody) as { user: string; meta: string; b64: string };
+    expect(savedParsed.user).toBe('alice');
+    expect(typeof savedParsed.meta).toBe('string');
+    const savedMeta = JSON.parse(savedParsed.meta) as { level: number; deep: string };
+    expect(savedMeta.level).toBe(99);
+    expect(typeof savedMeta.deep).toBe('string');
+    expect(JSON.parse(savedMeta.deep)).toEqual({ ok: false });
+    expect(Buffer.from(savedParsed.b64, 'base64').toString('utf8')).toBe('{"region":"us-west-2"}');
 
     // Wrap & Line Numbers toggle buttons work cleanly
     const wrapBtn = screen.getByTestId('body-wrap-toggle-btn');
@@ -102,7 +131,7 @@ describe('BodyViewerEditor & RecordInspector Response Body UX', () => {
     fireEvent.click(wrapBtn);
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).getAttribute('wrap')).toBe('soft');
 
-    // Clicking Revert restores exact raw minified JSON and mutually swaps to ONLY the Format button
+    // Clicking Revert restores exact raw minified JSON (undecoded) and mutually swaps to ONLY the Format button
     fireEvent.click(screen.getByTestId('body-revert-btn'));
     expect((screen.getByTestId('body-editor-textarea') as HTMLTextAreaElement).value).toBe(nested);
     expect(screen.queryByTestId('body-revert-btn')).toBeNull();
